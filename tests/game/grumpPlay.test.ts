@@ -31,10 +31,10 @@ const run = (t: ReturnType<typeof setup>, seconds: number, over: Partial<PlayEnv
 };
 
 describe('GrumpPlay', () => {
-  it('the first grump arrives after 45 s near the farm with a crop planted, 8 or more blocks from him', () => {
-    const t = setup();
+  it('the first grump arrives after 20 s near the farm, 8 or more blocks from him', () => {
+    const t = setup(undefined, false); // no planting needed
     t.player.x = 20.5; t.player.z = 28.5;
-    run(t, 44);
+    run(t, 19);
     expect(t.play.system.grumps.length).toBe(0);
     run(t, 3);
     expect(t.play.system.grumps.length).toBe(1);
@@ -42,9 +42,9 @@ describe('GrumpPlay', () => {
     expect(Math.hypot(g.x - t.player.x, g.z - t.player.z)).toBeGreaterThanOrEqual(8);
   });
 
-  it('no spawn with no planted crop, far from the farm, in the caves, or with a menu open or the game paused', () => {
-    for (const over of [{}, { deep: true }, { overlayOpen: true }, { paused: true }]) {
-      const t = setup(undefined, Object.keys(over).length > 0);
+  it('no spawn far from the farm, in the caves, or with a menu open or the game paused', () => {
+    for (const over of [{ deep: true }, { overlayOpen: true }, { paused: true }]) {
+      const t = setup();
       t.player.x = 20.5; t.player.z = 28.5;
       run(t, 600, over);
       expect(t.play.system.grumps.length, JSON.stringify(over)).toBe(0);
