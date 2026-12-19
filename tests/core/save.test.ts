@@ -258,6 +258,20 @@ describe('autosave', () => {
     vi.advanceTimersByTime(10_000);
     expect(write).toHaveBeenCalledTimes(1);
   });
+
+  test('reports a hidden save only after the write succeeds', () => {
+    const game = makeGame();
+    const saved = vi.fn(() => {
+      expect(readSave(localStorage)!.player).toEqual(game.player.pos);
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('Full'); });
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    stop = startAutosave(game, 1234, localStorage, undefined, undefined, undefined, undefined, saved);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(saved).not.toHaveBeenCalled();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('save extras', () => {

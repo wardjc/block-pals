@@ -532,6 +532,7 @@ html, body {
 .gu-key.gu-ok { background: #2fb34a; color: #fff; }
 .gu-panel { width: min(92vw, 560px); font-size: 15px; }
 .gu-title { margin: 0 0 4px; font-size: 24px; }
+.gu-version { margin: 0 0 8px; font-size: 12px; color: #556; }
 .gu-sub { margin: 14px 0 6px; font-size: 14px; }
 .gu-today { margin: 4px 0 10px; font-size: 16px; font-weight: 700; }
 .gu-bar-row { display: grid; grid-template-columns: 90px 1fr 60px; align-items: center; gap: 8px; margin: 3px 0; }

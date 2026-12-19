@@ -771,6 +771,7 @@ export function startAutosave(
   wizard?: WizardState,
   /** The grumps, friends and spawner numbers ride along on every save; a hit or cheer-up (game.grumpRevision) marks it dirty. */
   grumps?: () => SavedGrumps,
+  onHiddenSave?: () => void,
 ): () => void {
   // `flags` is read live, so flipping ledToVillage later also triggers a save.
   const snapshot = (): string => JSON.stringify([game.inventory.toJSON(), game.inventory.order(), game.inventory.itemsToJSON(), game.inventory.itemOrder(), flags, game.farm.revision, game.herdRevision, game.grumpRevision, wizard ?? null]);
@@ -782,23 +783,25 @@ export function startAutosave(
     const p = game.player.pos;
     return Math.hypot(p.x - savedPos.x, p.y - savedPos.y, p.z - savedPos.z) > SAVE_MOVE_THRESHOLD;
   };
-  const save = (force: boolean): void => {
+  const save = (force: boolean): boolean => {
     const inventory = snapshot();
-    if (!force && !pending && !game.world.isDirty() && inventory === savedInventory && !moved()) return;
+    if (!force && !pending && !game.world.isDirty() && inventory === savedInventory && !moved()) return false;
     pending = true;
     if (storeSave(storage, serialise(game, seed, flags, Date.now(), animals?.(), wizard, grumps?.()))) {
       pending = false;
       game.world.markClean();
       savedInventory = inventory;
       savedPos = { ...game.player.pos };
+      return true;
     }
+    return false;
   };
   const timer = setInterval(() => save(false), 10_000);
   const onVisibilityChange = (): void => {
-    if (document.visibilityState === 'hidden') save(true);
+    if (document.visibilityState === 'hidden' && save(true)) onHiddenSave?.();
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
-  const onPageHide = (): void => save(true);
+  const onPageHide = (): void => { save(true); };
   window.addEventListener('pagehide', onPageHide);
   return () => {
     window.removeEventListener('pagehide', onPageHide);

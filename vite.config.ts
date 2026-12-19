@@ -3,6 +3,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: '/block-pals/',
+  define: {
+    __BUILD_DATE_TIME__: JSON.stringify(new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC'),
+  },
   // The world generator runs in a module worker (src/render/genWorker.ts); its chunk is precached like the rest.
   worker: { format: 'es' },
   build: {
@@ -18,9 +21,11 @@ export default defineConfig({
   },
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
       workbox: {
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,png,svg,ogg,json}'],
         navigateFallback: '/block-pals/index.html',
       },
