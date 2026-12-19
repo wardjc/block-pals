@@ -37,7 +37,7 @@ describe('grump save fields (additive, on the v3 key)', () => {
     expect(data).not.toBeNull();
     for (const k of ['grumps', 'friends', 'grumpStats']) expect(k in data).toBe(false);
     const a = applySave(data);
-    expect(a.grumps).toEqual({ grumps: [], friends: [], stats: [0, 0, 45, 0] });
+    expect(a.grumps).toEqual({ grumps: [], friends: [], stats: [0, 0, 20, 0] });
   });
 
   test('a default grump state is not written at all', () => {

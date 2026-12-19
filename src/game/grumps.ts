@@ -419,11 +419,11 @@ export class GrumpSystem {
 // ====================================================================== spawning
 
 export const SPAWN_SECONDS = 120;
-export const FIRST_SPAWN_SECONDS = 45;
+export const FIRST_SPAWN_SECONDS = 20;
 /** The next interval is SPAWN_SECONDS plus or minus this. */
 export const SPAWN_JITTER = 20;
 export const SPAWN_MIN_PLAYER = 8;
-export const NEAR_FARM = 16;
+export const NEAR_FARM = 32;
 export const CAP_WITH_WEAPON = 3;
 export const CAP_WITHOUT_WEAPON = 1;
 

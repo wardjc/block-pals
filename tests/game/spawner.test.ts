@@ -21,12 +21,12 @@ const constant = (v: number) => () => v;
 describe('grump spawner', () => {
   test('constants', () => {
     expect([SPAWN_SECONDS, FIRST_SPAWN_SECONDS, SPAWN_JITTER, SPAWN_MIN_PLAYER, NEAR_FARM, CAP_WITH_WEAPON, CAP_WITHOUT_WEAPON])
-      .toEqual([120, 45, 20, 8, 16, 3, 1]);
+      .toEqual([120, 20, 20, 8, 32, 3, 1]);
   });
 
-  test('no spawn before 45 s near the farm the first time, then about 120 s', () => {
+  test('no spawn before 20 s near the farm the first time, then about 120 s', () => {
     const sp = new GrumpSpawner(constant(0.5));
-    expect(secondsToSpawn(sp)).toBe(45);
+    expect(secondsToSpawn(sp)).toBe(20);
     expect(secondsToSpawn(sp, { count: 0, hasWeapon: true })).toBe(120);
   });
 
@@ -49,9 +49,9 @@ describe('grump spawner', () => {
 
   test('a cheered-up grump is never replaced at once (the timer waits at the cap)', () => {
     const sp = new GrumpSpawner(constant(0.5));
-    for (let i = 0; i < 44; i++) sp.update(ctx());
+    for (let i = 0; i < 19; i++) sp.update(ctx());
     for (let i = 0; i < 100; i++) sp.update(ctx({ count: 1 }));
-    expect(sp.state().timer).toBe(44);
+    expect(sp.state().timer).toBe(19);
     expect(sp.update(ctx())).not.toBeNull(); // one more second near the farm with room: now
   });
 
@@ -59,7 +59,7 @@ describe('grump spawner', () => {
     const a = new GrumpSpawner(constant(0.5));
     expect(secondsToSpawn(a, { count: 1, hasWeapon: false }, 300)).toBe(Infinity);
     const b = new GrumpSpawner(constant(0.5));
-    expect(secondsToSpawn(b, { count: 2, hasWeapon: true })).toBe(45);
+    expect(secondsToSpawn(b, { count: 2, hasWeapon: true })).toBe(20);
     const c = new GrumpSpawner(constant(0.5));
     expect(secondsToSpawn(c, { count: 3, hasWeapon: true }, 300)).toBe(Infinity);
   });
