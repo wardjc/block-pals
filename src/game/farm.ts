@@ -6,6 +6,16 @@ import { ItemId } from '../core/items';
 import type { Cell } from '../core/pathfind';
 import type { World } from '../core/world';
 
+/**
+ * A clock step bigger than this (a sleeping tab, or the catch-up on load) is applied with no pause,
+ * so time away is never penalised.
+ */
+export const PAUSE_STEP_MAX_MS = 5000;
+
+/** The pause predicate for one clock step: only ordinary short steps are ever paused. */
+export const pauseFor = (stepMs: number, pauses: (x: number, y: number, z: number) => boolean): ((x: number, y: number, z: number) => boolean) | undefined =>
+  stepMs <= PAUSE_STEP_MAX_MS ? pauses : undefined;
+
 /** Progress (ms) toward the next stage. Kind and stage come from the block itself. */
 export interface CropRec { x: number; y: number; z: number; p: number }
 /** x, y, z = the trunk base cell. */
@@ -46,6 +56,7 @@ export class Farm {
 
   private readonly crops = new Map<number, Crop>();
   private trees: Tree[] = [];
+  private plantSnapshot: readonly Cell[] | undefined;
   private readonly due = new Set<Crop | Tree>();
   private readonly listeners: Array<(e: FarmEvent) => void> = [];
 
@@ -75,7 +86,10 @@ export class Farm {
     // Records whose block he has dug away are dropped now, so a save and a reload agree.
     for (const [k, c] of this.crops) {
       const info = cropOf(this.world.get(c.x, c.y, c.z));
-      if (!info || info.kind === 'apple') this.crops.delete(k);
+      if (!info || info.kind === 'apple') {
+        this.crops.delete(k);
+        this.plantSnapshot = undefined;
+      }
     }
     for (const t of [...this.trees]) if (this.shownStage(t.x, t.y, t.z) === null) this.dropTree(t);
     return {
@@ -89,6 +103,7 @@ export class Farm {
    * save lost the timer of still grows). Bad entries are skipped one by one.
    */
   restore(crops: unknown, trees: unknown): void {
+    this.plantSnapshot = undefined;
     this.crops.clear();
     this.trees = [];
     this.due.clear();
@@ -179,6 +194,7 @@ export class Farm {
       this.world.set(x, y, z, cropBlock(kind, 0));
       this.crops.set(this.key(x, y, z), { x, y, z, p: 0, stage: 0 });
     }
+    this.plantSnapshot = undefined;
     this.revision++;
     this.emit({ type: 'planted', cell: [x, y, z], kind });
     return true;
@@ -193,6 +209,7 @@ export class Farm {
     if (!rec) {
       rec = { x, y, z, p: 0, stage: info.stage };
       this.crops.set(this.key(x, y, z), rec);
+      this.plantSnapshot = undefined;
     }
     return rec;
   }
@@ -211,6 +228,7 @@ export class Farm {
 
   private dropTree(t: Tree): void {
     this.trees = this.trees.filter(o => o !== t);
+    this.plantSnapshot = undefined;
     this.due.delete(t);
   }
 
@@ -230,6 +248,24 @@ export class Farm {
       if (cropOf(this.world.get(c.x, c.y, c.z))?.stage === 3) consider([c.x, c.y, c.z]);
     }
     for (const t of this.trees) if (t.shown === 3) consider([t.x, t.y, t.z]);
+    return best;
+  }
+
+  /** Crop and tree base cells. The same snapshot is reused until membership changes. */
+  plantCells(): readonly Cell[] {
+    return this.plantSnapshot ??= [...this.crops.values(), ...this.trees].map(c => [c.x, c.y, c.z]);
+  }
+
+  /** The nearest plant within `radius` (flat distance) that is not yet ripe: where a friend lends a hand. */
+  growingNear(from: Cell, radius: number): Cell | null {
+    let best: Cell | null = null;
+    let bestD = radius * radius;
+    const consider = (c: Cell): void => {
+      const d = (c[0] - from[0]) ** 2 + (c[2] - from[2]) ** 2;
+      if (d <= bestD) { bestD = d; best = c; }
+    };
+    for (const c of this.crops.values()) if (c.stage < 3) consider([c.x, c.y, c.z]);
+    for (const t of this.trees) if (t.stage < 3) consider([t.x, t.y, t.z]);
     return best;
   }
 
@@ -336,6 +372,7 @@ export class Farm {
       const c = this.crops.get(this.key(x, y, z));
       if (c) this.due.delete(c);
       this.crops.delete(this.key(x, y, z));
+      this.plantSnapshot = undefined;
     }
     this.revision++;
     return this.emit({ type: 'harvested', cell: [x, y, z], ripe: info.stage >= 3, got });
@@ -368,18 +405,22 @@ export class Farm {
 
   // ---------------------------------------------------------------- time
 
-  /** Natural growth. Time only adds: bad or negative amounts add nothing, and one call adds at most the offline cap. */
-  advance(ms: number): void {
+  /**
+   * Natural growth. Time only adds: bad or negative amounts add nothing, and one call adds at most the
+   * offline cap. A record for which `paused` is true simply does not add this time: nothing else
+   * about it changes, so a pause can never lower a stage or remove a plant.
+   */
+  advance(ms: number, paused?: (x: number, y: number, z: number) => boolean): void {
     if (!(ms > 0)) return;
     const amount = Math.min(ms, OFFLINE_CAP_MS);
     for (const c of this.crops.values()) {
-      if (c.stage >= 3) continue;
+      if (c.stage >= 3 || paused?.(c.x, c.y, c.z)) continue;
       const r = advanceStage(c.stage, c.p, amount * growthRateAt(this.world, [c.x, c.y, c.z]), STAGE_MS, 3);
       c.p = r.progress;
       if (r.stage > c.stage) { c.stage = r.stage; this.due.add(c); }
     }
     for (const t of this.trees) {
-      if (t.stage >= 3) continue;
+      if (t.stage >= 3 || paused?.(t.x, t.y, t.z)) continue;
       const r = advanceStage(t.stage, t.p, amount * growthRateAt(this.world, [t.x, t.y, t.z]), TREE_STAGE_MS, 3);
       t.p = r.progress;
       if (r.stage > t.stage) { t.stage = r.stage; this.due.add(t); }
@@ -399,6 +440,7 @@ export class Farm {
       if (rec.shown < rec.stage) this.setTreeStage(rec, rec.stage);
     } else if (cropOf(this.world.get(rec.x, rec.y, rec.z)) === null) {
       this.crops.delete(this.key(rec.x, rec.y, rec.z)); // dug: record gone
+      this.plantSnapshot = undefined;
     } else {
       this.setCropStage(rec, rec.stage);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowLine, helperDt, leadPaused, mayGreet, mayPipSpeakQueued, type SpeechContext } from '../../src/game/speechPolicy';
+import { HELD_KEYS, allowLine, helperDt, leadPaused, mayGreet, mayPipSpeakQueued, type SpeechContext } from '../../src/game/speechPolicy';
 import { Pal } from '../../src/game/pal';
 import { Player } from '../../src/game/player';
 import { generateWorld } from '../../src/core/worldgen';
@@ -24,9 +24,17 @@ describe('speech arbitration', () => {
 
   it('only the break line itself gets through an open break bubble (idle hints and reactions wait)', () => {
     expect(allowLine(true, 'breakTime')).toBe(true);
-    for (const k of ['idleHint', 'letsFindWood', 'crafted', 'upYouCome', 'letsMeetNeighbours', 'comeOn', 'thisWay']) {
+    for (const k of ['idleHint', 'letsFindWood', 'crafted', 'upYouCome', 'letsMeetNeighbours', 'comeOn', 'thisWay'] as const) {
       expect(allowLine(true, k), k).toBe(false);
       expect(allowLine(false, k), k).toBe(true);
+    }
+  });
+
+  it('all grump lines wait for unlocked audio and request held playback', () => {
+    for (const key of ['grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'cheerHalf', 'cheeredUp', 'grumpGift', 'friendMade', 'friendHelps'] as const) {
+      expect(allowLine(false, key, true)).toBe(false);
+      expect(HELD_KEYS.has(key)).toBe(true);
+      expect(allowLine(false, key)).toBe(true);
     }
   });
 

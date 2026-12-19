@@ -5,6 +5,7 @@ import { BLOCKS, BlockId, isCarriable } from './blocks';
 import { LEGACY_WORLD, ORIGIN, V2_WORLD, WORLD } from './bounds';
 import { GrowthClock, STAGE_MS, TREE_STAGE_MS } from './growth';
 import { Inventory, MAX_STACK } from './inventory';
+import { cleanGrumpFields, grumpsOf, isDefaultStats, mergeGrumpProgress, type SavedFriend, type SavedGrump, type SavedGrumps, type SavedGrumpStats } from './grumpSave';
 import { isItemId } from './items';
 import { isStandable, settleCell, type Cell } from './pathfind';
 import type { TowerInfo } from './tower';
@@ -43,7 +44,8 @@ export const ALL_SAVE_KEYS: readonly string[] = [
 const SAVE_ORIGIN: [number, number, number] = [ORIGIN.x, ORIGIN.y, ORIGIN.z];
 
 /** Hint names the farm and the caves (digDown, gemFound) may save; anything else in a save is ignored. */
-export const HINT_NAMES: readonly string[] = ['plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch', 'digDown', 'gemFound'];
+export const HINT_NAMES: readonly string[] = ['plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch', 'digDown', 'gemFound',
+  'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade'];
 /** More crop or tree records than this in a save are ignored (the plants still exist as blocks). */
 export const MAX_FARM_RECORDS = 2000;
 
@@ -114,11 +116,17 @@ export interface SaveData extends Omit<SaveDataV2, 'version'> {
   origin: [number, number, number];
   /** Set when this save was made by migrating an older one. */
   migratedFrom?: 1 | 2;
+  /** The grumps step (additive, optional): kind, x, y, z (tenths), mood. At most 3, inside the farm zone. */
+  grumps?: SavedGrump[];
+  /** Kind, variant, x, y, z (tenths), seconds to the next job. At most 5; never dropped for a bad place. */
+  friends?: SavedFriend[];
+  /** Cheered-up count, spawn timer, spawn interval, first met. Timers are never counted down offline. */
+  grumpStats?: SavedGrumpStats;
 }
 
 export function serialise(
   game: Game, seed: number, flags: SaveFlags = { ledToVillage: false }, now: number = Date.now(), animals?: SavedAnimalTuple[],
-  wizard?: WizardState,
+  wizard?: WizardState, grumps?: SavedGrumps,
 ): SaveData {
   // Records first: this brings any pending plant growth into the world before the edits are read.
   const farm = game.farm.records();
@@ -151,6 +159,11 @@ export function serialise(
   if (wizard) {
     const w = wizardState(cleanWizard(wizard));
     if (!sameWizard(w, defaultWizard())) data.wizard = toSaved(w);
+  }
+  if (grumps) {
+    if (grumps.grumps.length > 0) data.grumps = grumps.grumps.map(e => [...e] as SavedGrump);
+    if (grumps.friends.length > 0) data.friends = grumps.friends.map(e => [...e] as SavedFriend);
+    if (!isDefaultStats(grumps.stats)) data.grumpStats = [...grumps.stats] as SavedGrumpStats;
   }
   return data;
 }
@@ -477,6 +490,8 @@ export function inspectSave(
     const { version: _v2, ...rest } = own;
     const data: SaveData = { version: 3, ...rest, origin: [...SAVE_ORIGIN] };
     if (parsed.migratedFrom === 1 || parsed.migratedFrom === 2) data.migratedFrom = parsed.migratedFrom;
+    // The grumps step only ever wrote v3 saves, so only a v3 save may carry its fields.
+    Object.assign(data, cleanGrumpFields(parsed));
     return { data, skipped, from: 3 };
   } catch {
     return null;
@@ -501,6 +516,8 @@ export interface Applied {
   animals: SavedAnimalTuple[];
   /** The wizard's state, defaults when the save has none (cleaned again here, so any object handed in is safe). */
   wizard: WizardState;
+  /** Grumps, friends and the spawner's numbers, defaults when the save has none. Restored as saved, never counted down. */
+  grumps: SavedGrumps;
   /** Time to grow while the game was closed: never negative, never more than 8 hours. */
   offlineMs: number;
 }
@@ -549,6 +566,7 @@ export function applySave(data: SaveData, now: number = Date.now(), generated?: 
     },
     animals: (data.animals ?? []).map(a => [...a] as SavedAnimalTuple),
     wizard: wizardState(cleanWizard(data.wizard)),
+    grumps: grumpsOf(cleanGrumpFields(data as unknown as Record<string, unknown>)),
     // No savedAt (an older save): nothing extra grows. A future savedAt or a backwards clock gives 0.
     offlineMs: isFinite_(data.savedAt) ? new GrowthClock(data.savedAt).step(now) : 0,
   };
@@ -569,7 +587,11 @@ function readKey(storage: Storage, key: string): RawRead {
  *  - conflict: the storage turned out to hold a save the running game did not start from. Never overwritten.
  * `pendingMigration` stays true until the migrated v2 save has actually been written.
  */
-interface Session { mode: 'ok' | 'unreadable' | 'conflict'; pendingMigration: boolean }
+interface Session {
+  mode: 'ok' | 'unreadable' | 'conflict';
+  pendingMigration: boolean;
+  grumpStats?: SavedGrumpStats | null;
+}
 const sessions = new WeakMap<Storage, Session>();
 const sessionOf = (storage: Storage): Session => {
   let s = sessions.get(storage);
@@ -612,10 +634,9 @@ function preserveBad(storage: Storage, raw: string): boolean {
  * (v3, v2 or v1); or the stored v3 is damaged (unreadable JSON, not a version 3 save, or skipped
  * edits) and a copy of it cannot first be kept under a `blockpals.save.v3.bad` key. A higher stored
  * `gen` is never lowered, and neither is anything the wizard fields record (a true flag, a
- * counter, a hint): see `mergeWizard`.
+ * counter, a hint). Friends and grump progress are also merged with the stored v3 save.
  */
-// Review ruling #2: the read, merge ("never lower") and write below run in one synchronous task;
-// in real browsers localStorage work in one task cannot interleave with another tab's, so no lock.
+// Keep the read, merge and write synchronous so forced saves can use the current stored progress.
 export function storeSave(storage: Storage | null, data: SaveData): boolean {
   if (!storage) return false;
   try {
@@ -634,21 +655,30 @@ export function storeSave(storage: Storage | null, data: SaveData): boolean {
     let gen: number = data.gen;
     let wizard = data.wizard;
     let flags = data.flags;
+    let grumpProgress: Pick<SaveData, 'friends' | 'grumpStats'> = {};
     if (existing.raw !== null) {
       const stored = parseExisting(existing.raw);
       if (stored && typeof stored.version === 'number' && stored.version > 3) return false;
       const checked = inspectSave(existing.raw, [3]);
       if ((!checked || checked.skipped > 0) && !preserveBad(storage, existing.raw)) return false;
       if (stored && stored.version === 3 && Number.isSafeInteger(stored.gen)) gen = Math.max(gen, stored.gen as number);
-      if (checked) flags = mergeFlags(cleanFlags(data.flags as unknown as Record<string, unknown>), checked.data.flags);
+      if (checked) {
+        flags = mergeFlags(cleanFlags(data.flags as unknown as Record<string, unknown>), checked.data.flags);
+        const storedStats = checked.data.grumpStats;
+        const clockIsCurrent = storedStats
+          ? session.grumpStats?.every((n, i) => n === storedStats[i]) === true
+          : session.grumpStats === null;
+        grumpProgress = mergeGrumpProgress(data, checked.data, clockIsCurrent);
+      }
       if (checked?.data.wizard) {
         const merged = mergeWizard(wizardState(cleanWizard(data.wizard)), wizardState(checked.data.wizard));
         if (!sameWizard(merged, defaultWizard())) wizard = toSaved(merged);
       }
     }
-    const out: SaveData = { ...data, gen, flags };
+    const out: SaveData = { ...data, ...grumpProgress, gen, flags };
     if (wizard) out.wizard = wizard; else delete out.wizard;
     storage.setItem(SAVE_KEY, JSON.stringify(out));
+    session.grumpStats = data.grumpStats ? [...data.grumpStats] : null;
     session.pendingMigration = false;
     return true;
   } catch {
@@ -695,6 +725,8 @@ export function readSave(storage: Storage | null): SaveData | null {
     const v3 = readKey(storage, SAVE_KEY);
     if (!v3.ok) { session.mode = 'unreadable'; return null; }
     const current = inspectSave(v3.raw, [3]);
+    const grumpStats = current?.data.grumpStats;
+    session.grumpStats = grumpStats ? [...grumpStats] : null;
     if (current) {
       if (current.skipped > 0) preserveBad(storage, v3.raw as string); // retried by storeSave if it fails now
       return current.data;
@@ -737,9 +769,11 @@ export function startAutosave(
   animals?: () => SavedAnimalTuple[],
   /** Read live like `flags`: a gift, a visit or a solve marks the save dirty. */
   wizard?: WizardState,
+  /** The grumps, friends and spawner numbers ride along on every save; a hit or cheer-up (game.grumpRevision) marks it dirty. */
+  grumps?: () => SavedGrumps,
 ): () => void {
   // `flags` is read live, so flipping ledToVillage later also triggers a save.
-  const snapshot = (): string => JSON.stringify([game.inventory.toJSON(), game.inventory.order(), game.inventory.itemsToJSON(), game.inventory.itemOrder(), flags, game.farm.revision, game.herdRevision, wizard ?? null]);
+  const snapshot = (): string => JSON.stringify([game.inventory.toJSON(), game.inventory.order(), game.inventory.itemsToJSON(), game.inventory.itemOrder(), flags, game.farm.revision, game.herdRevision, game.grumpRevision, wizard ?? null]);
   let savedInventory = snapshot();
   let savedPos = { ...game.player.pos };
   // Stays true until a write succeeds: a failed or refused write is retried, never forgotten.
@@ -752,7 +786,7 @@ export function startAutosave(
     const inventory = snapshot();
     if (!force && !pending && !game.world.isDirty() && inventory === savedInventory && !moved()) return;
     pending = true;
-    if (storeSave(storage, serialise(game, seed, flags, Date.now(), animals?.(), wizard))) {
+    if (storeSave(storage, serialise(game, seed, flags, Date.now(), animals?.(), wizard, grumps?.()))) {
       pending = false;
       game.world.markClean();
       savedInventory = inventory;

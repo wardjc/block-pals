@@ -8,6 +8,14 @@ describe('GrowthClock', () => {
     expect(c.step(1500)).toBe(500);
     expect(c.step(2500)).toBe(1000);
   });
+  it('discards time in a menu, including the time since the final paused tick', () => {
+    const c = new GrowthClock(0);
+    expect(c.step(200)).toBe(200); // menu opens
+    expect(c.step(1000, true)).toBe(0);
+    expect(c.step(2000, true)).toBe(0);
+    expect(c.step(2400, true)).toBe(0); // menu closes
+    expect(c.step(3000)).toBe(600);
+  });
   it('clock going backwards adds nothing and recovers', () => {
     const c = new GrowthClock(0);
     expect(c.step(100)).toBe(100);
