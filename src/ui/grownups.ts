@@ -186,6 +186,7 @@ export class GrownUps {
     const { usage } = this.deps;
     const card = el('div', 'gu-card gu-panel');
     card.appendChild(el('h2', 'gu-title', 'Grown-ups'));
+    card.appendChild(el('p', 'gu-version', `Version: ${__BUILD_DATE_TIME__}`));
 
     const today = Math.round(usage.minutesOn(localKey(new Date())));
     const todayEl = el('p', 'gu-today', `Today: ${today} minute${today === 1 ? '' : 's'} played`);

@@ -69,6 +69,12 @@ import { EdgeMarker } from './ui/marker';
 import { WizardScreen } from './ui/wizard';
 import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type EntityType } from './input/entityPick';
 import { WIZARD_REACH } from './input/tap';
+import { startPwaUpdates } from './pwa';
+
+let updateUiReady = false;
+const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
+  playOverlayOpen() || hud.breakOpen || homeFade.running || (heroPicker.isOpen && interacted)
+));
 
 let storage: Storage | null = null;
 try { storage = window.localStorage; } catch { /* Storage may be blocked. */ }
@@ -126,7 +132,10 @@ const hints = new FarmHints(flags.hints ?? []);
 /** Orlo's gift, visit, lead and puzzle counters: read live by every save. */
 const wizard = loaded?.wizard ?? newWizardState();
 const saveGame = (): boolean => storeSave(storage, serialise(game, seed, flags, Date.now(), herd.toJSON(), wizard, play.saved()));
-const autosave = createAutosaveControl(() => startAutosave(game, seed, storage, flags, () => herd.toJSON(), wizard, () => play.saved()), saveGame);
+const autosave = createAutosaveControl(
+  () => startAutosave(game, seed, storage, flags, () => herd.toJSON(), wizard, () => play.saved(), pwaUpdates.afterHiddenSave),
+  saveGame,
+);
 const usage = new UsageTracker(storage);
 world.onChange((x, y, z) => scene.markSectionDirty(x, y, z));
 
@@ -408,8 +417,12 @@ game.onHomeRequest = startHomeLift;
 
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
+function playOverlayOpen(): boolean {
+  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+}
+
 function syncOverlays(): void {
-  const open = heroPicker.isOpen || craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+  const open = heroPicker.isOpen || playOverlayOpen();
   if (open !== game.paused) tickGrowth(); // close out the interval under the previous menu state
   hud.setOverlayOpen(open);
   game.paused = open;
@@ -528,7 +541,7 @@ const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
 });
 /** The screen opens only when no other overlay has the game paused. */
 function openWizard(): void {
-  if (heroPicker.isOpen || craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open) return;
+  if (heroPicker.isOpen || playOverlayOpen()) return;
   // A hello still held (audio locked, Pip talking) is given up: it must not play after "bye".
   visit.skipCurrent();
   wizardScreen.open();
@@ -1369,14 +1382,18 @@ if (debugOn) {
 }
 
 let usageMs = 0;
-/** The loading picture fades once the first frame of the world is drawn. */
+/** The loading picture covers the first world frame or character picker until startup is ready. */
 let loadingHidden = false;
-function hideLoading(): void {
+let loadingReady = false;
+function finishLoading(): boolean {
+  if (pwaUpdates.holdLoading()) return false;
   loadingHidden = true;
   const el = document.getElementById('loading');
-  if (!el) return;
-  el.classList.add('done');
-  window.setTimeout(() => el.remove(), 450);
+  if (el) {
+    el.classList.add('done');
+    window.setTimeout(() => el.remove(), 450);
+  }
+  return true;
 }
 let viewFrames = 0;
 let viewSections = 0;
@@ -1395,8 +1412,12 @@ function frame(now: number): void {
   const dt = Math.min(0.1, rawMs / 1000);
   last = now;
 
+  if (!loadingHidden && (loadingReady || heroPicker.isOpen) && !finishLoading()) {
+    requestAnimationFrame(frame);
+    return;
+  }
+
   if (heroPicker.isOpen) {
-    if (!loadingHidden) hideLoading();
     heroPicker.padInput(pad.pollMenu(now));
     requestAnimationFrame(frame);
     return;
@@ -1502,7 +1523,10 @@ function frame(now: number): void {
   if (++viewFrames % 10 === 0) viewSections = scene.frustumSections();
   if (!viewFeeding) viewDistance.frame(rawMs, { backlog: scene.backlog, drawCalls: scene.renderer.info.render.calls, sections: viewSections });
   scene.setViewDistance(viewDistance.distance);
-  if (!loadingHidden) hideLoading();
+  if (!loadingHidden) {
+    loadingReady = true;
+    finishLoading();
+  }
 
   // Redraw the hotbar only when a count or the selection changed.
   const rev = game.inventory.revision;
@@ -1519,6 +1543,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 renderHud();
+updateUiReady = true;
 if (storedHero === null) heroPicker.open(hero);
 // Show Pip's greeting picture straight away; the voice follows the first tap (mobile needs a gesture).
 hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
