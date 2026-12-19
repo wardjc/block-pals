@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { HERO_IDS, HERO_MODELS, makeHeroModel } from '../../src/render/variants';
 import { disposeEmblem, disposeVillager, makeEmblem, makeVillagerModel } from '../../src/render/characters';
 import { VILLAGERS } from '../../src/content/villagers';
 
@@ -61,10 +62,20 @@ describe('villager models', () => {
   });
 });
 
+describe('player models', () => {
+  it.each(HERO_IDS)('keeps variant %s to six draw calls with all boxes and pivots', id => {
+    const model = makeHeroModel(id);
+    expect(stats(model)).toMatchObject({ meshes: 6, tris: stats(HERO_MODELS[id]()).tris });
+    for (const name of ['legL', 'legR', 'armL', 'armR', 'head']) {
+      expect(model.userData[name].parent).toBe(model);
+    }
+  });
+});
+
 describe('munch pose', () => {
   it('leaves the model in its rest pose at progress 0 and 1', async () => {
-    const { makePlayerModel, setEatPose } = await import('../../src/render/characters');
-    const m = makePlayerModel();
+    const { setEatPose } = await import('../../src/render/characters');
+    const m = makeHeroModel('A');
     for (const p of [0, 1]) {
       setEatPose(m, 0.5, 1);
       const { armL, armR, head } = m.userData as { armL: THREE.Object3D; armR: THREE.Object3D; head: THREE.Object3D };
@@ -74,17 +85,17 @@ describe('munch pose', () => {
     }
   });
   it('raises the arms and dips the head mid-munch, gently', async () => {
-    const { makePlayerModel, setEatPose } = await import('../../src/render/characters');
-    const m = makePlayerModel();
+    const { setEatPose } = await import('../../src/render/characters');
+    const m = makeHeroModel('A');
     setEatPose(m, 0.5, 1);
     const { armL, head } = m.userData as { armL: THREE.Object3D; head: THREE.Object3D };
     expect(armL.rotation.x).toBeLessThan(-1);
     expect(Math.abs(head.rotation.x)).toBeLessThanOrEqual(0.31);
   });
   it('the bite picture shrinks over three bites and is gone at the end', async () => {
-    const { makePlayerModel, setEatPose, biteScale } = await import('../../src/render/characters');
+    const { setEatPose, biteScale } = await import('../../src/render/characters');
     expect([0, 1, 2, 3].map(b => Math.round(biteScale(b) * 100))).toEqual([100, 67, 33, 0]);
-    const m = makePlayerModel();
+    const m = makeHeroModel('A');
     const sizes: number[] = [];
     for (const [p, b] of [[0.2, 0], [0.45, 1], [0.7, 2], [0.9, 3]] as const) {
       setEatPose(m, p, b);
@@ -108,7 +119,7 @@ describe('munch pose blends with the walk swing', () => {
   });
   it('eating while walking never moves an arm more than 0.25 rad between frames, at the start, the end or in between', async () => {
     const c = await import('../../src/render/characters');
-    const m = c.makePlayerModel();
+    const m = makeHeroModel('A');
     const walk = c.makeWalkState();
     const u = m.userData as { armL: THREE.Object3D; armR: THREE.Object3D };
     const dt = 1 / 30;
@@ -129,7 +140,7 @@ describe('munch pose blends with the walk swing', () => {
   });
   it('a standing munch leaves no residual arm or head rotation', async () => {
     const c = await import('../../src/render/characters');
-    const m = c.makePlayerModel();
+    const m = makeHeroModel('A');
     const u = m.userData as { armL: THREE.Object3D; armR: THREE.Object3D; head: THREE.Object3D };
     const walk = c.makeWalkState();
     for (let f = 0; f <= 40; f++) { c.animatePlayerWalk(m, walk, 1 / 30, 0); c.setEatPose(m, f / 39, 1); }

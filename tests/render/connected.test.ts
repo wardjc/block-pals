@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { idleVillager, makePalModel, makePlayerModel, makeVillagerParts } from '../../src/render/characters';
+import { makeHeroA } from '../../src/render/variants';
+import { idleVillager, makePalModel, makeVillagerParts } from '../../src/render/characters';
 import { VILLAGERS } from '../../src/content/villagers';
 
 /** Float-rounding slack only: parts must really touch or overlap, a 0.03 gap must fail. */
@@ -54,7 +55,7 @@ describe('every model is one connected piece', () => {
     expect(all.max.z).toBeGreaterThan(0.9);
   });
   it('the player has no floating parts', () => {
-    const bs = boxes(makePlayerModel());
+    const bs = boxes(makeHeroA());
     expect(strays(bs)).toEqual([]);
   });
   it('Pip has no floating parts', () => {
@@ -86,7 +87,7 @@ describe('every model is one connected piece', () => {
       expect(strays(boxes(b))).not.toEqual([]);
     });
     it('the player head moved up by 0.03 fails', () => {
-      const p = makePlayerModel();
+      const p = makeHeroA();
       (p.userData.head as THREE.Object3D).position.y += 0.1;
       expect(strays(boxes(p))).not.toEqual([]);
     });

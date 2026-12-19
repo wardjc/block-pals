@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { HERO_KEY } from '../src/render/heroSetting';
 
 export const URL = '/block-pals/?debug';
 export type Cell = [number, number, number];
@@ -6,6 +7,7 @@ export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
 /** The debug hooks the farm story uses (main.ts registers them under ?debug). */
 export interface FarmDbg {
+  hero(): string;
   playerPos(): { x: number; y: number; z: number };
   pipPos(): { x: number; y: number; z: number };
   giveItem(id: number, n: number): void;
@@ -48,8 +50,21 @@ export async function frames(page: Page, n = 5): Promise<void> {
   }), n);
 }
 
+export async function gotoGame(page: Page, url = URL, initialStorage?: Record<string, string>): Promise<void> {
+  await page.addInitScript(({ heroKey, initialStorage }) => {
+    if (window !== window.top) return;
+    if (initialStorage && !sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.clear();
+      for (const [key, value] of Object.entries(initialStorage)) localStorage.setItem(key, value);
+    }
+    if (localStorage.getItem(heroKey) === null) localStorage.setItem(heroKey, 'A');
+  }, { heroKey: HERO_KEY, initialStorage });
+  await page.goto(url);
+}
+
 export async function ready(page: Page): Promise<void> {
-  await page.goto(URL);
+  await gotoGame(page);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug);
   await frames(page, 10);

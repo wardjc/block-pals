@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { HERO_IDS, HERO_MODELS, makeHeroA } from '../../src/render/variants';
 import {
-  animatePlayerWalk, animatePalTrot, makePalModel, makePlayerModel, makeWalkState, walkPose, WALK_SPEED,
+  animatePlayerWalk, animatePalTrot, makePalModel, makeWalkState, walkPose, WALK_SPEED,
   type WalkPose,
 } from '../../src/render/characters';
 
@@ -33,17 +34,17 @@ describe('walkPose', () => {
 describe('animatePlayerWalk', () => {
   const rot = (m: THREE.Group): number[] => ['legL', 'legR', 'armL', 'armR'].map(k => (m.userData[k] as THREE.Object3D).rotation.x);
   it('two steps per second at full speed: one cycle in 1 s of walking', () => {
-    const m = makePlayerModel(); const st = makeWalkState();
+    const m = makeHeroA(); const st = makeWalkState();
     for (let i = 0; i < 60; i++) animatePlayerWalk(m, st, 1 / 60, WALK_SPEED / 60);
     expect(st.phase).toBeCloseTo(2 * Math.PI, 1);
   });
   it('phase follows distance, not time (half the speed, half the phase)', () => {
-    const a = makePlayerModel(); const b = makePlayerModel(); const sa = makeWalkState(); const sb = makeWalkState();
+    const a = makeHeroA(); const b = makeHeroA(); const sa = makeWalkState(); const sb = makeWalkState();
     for (let i = 0; i < 60; i++) { animatePlayerWalk(a, sa, 1 / 60, WALK_SPEED / 60); animatePlayerWalk(b, sb, 1 / 60, WALK_SPEED / 120); }
     expect(sb.phase).toBeCloseTo(sa.phase / 2, 1);
   });
   it('limbs move while walking and ease back to neutral within ~0.3 s of stopping, without snapping', () => {
-    const m = makePlayerModel(); const st = makeWalkState();
+    const m = makeHeroA(); const st = makeWalkState();
     for (let i = 0; i < 40; i++) animatePlayerWalk(m, st, 1 / 60, WALK_SPEED / 60);
     const walking = rot(m);
     expect(Math.max(...walking.map(Math.abs))).toBeGreaterThan(0.2);
@@ -61,12 +62,12 @@ describe('animatePlayerWalk', () => {
     expect(m.position.y).toBe(0);
   });
   it('a teleport (huge displacement in one frame) does not swing the limbs', () => {
-    const m = makePlayerModel(); const st = makeWalkState();
+    const m = makeHeroA(); const st = makeWalkState();
     animatePlayerWalk(m, st, 1 / 60, 40);
     expect(st.phase).toBe(0);
   });
   it('idle pose is the model as built', () => {
-    const m = makePlayerModel(); const st = makeWalkState();
+    const m = makeHeroA(); const st = makeWalkState();
     animatePlayerWalk(m, st, 1 / 60, 0);
     expect(rot(m)).toEqual([0, 0, 0, 0]);
   });
@@ -85,15 +86,15 @@ describe('parts stay joined through the joints at every sample angle', () => {
     while (q.length) { const i = q.pop()!; bs.forEach((b, j) => { if (!seen.has(j) && bs[i].intersectsBox(b)) { seen.add(j); q.push(j); } }); }
     return seen.size === bs.length;
   };
-  it('player at limb angles -0.8..0.8 and along the gait', () => {
+  it.each(HERO_IDS)('player %s at limb angles -0.8..0.8 and along the gait', id => {
     for (const a of [-0.8, -0.4, 0, 0.4, 0.8]) {
-      const m = makePlayerModel();
+      const m = HERO_MODELS[id]();
       m.userData.legL.rotation.x = a; m.userData.legR.rotation.x = -a;
       m.userData.armL.rotation.x = -a; m.userData.armR.rotation.x = a;
       expect(connected(boxes(m)), `angle ${a}`).toBe(true);
     }
     for (let ph = 0; ph < 6.4; ph += 0.4) {
-      const m = makePlayerModel(); const st = makeWalkState();
+      const m = HERO_MODELS[id](); const st = makeWalkState();
       st.phase = ph; st.amp = 1;
       animatePlayerWalk(m, st, 1 / 60, WALK_SPEED / 60);
       expect(connected(boxes(m)), `phase ${ph}`).toBe(true);

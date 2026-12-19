@@ -955,3 +955,47 @@ html, body {
   /* Beside the grown-ups corner, off the bar; after the base Home rule. */
   .home-btn { top: 12px; bottom: auto; left: 112px; }
 }
+
+.hero-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 3vw, 32px);
+  background: radial-gradient(ellipse at 50% 40%, #fff5d5, #f1dfb6);
+}
+.hero-picker[hidden] { display: none; }
+.hero-cards {
+  width: min(100%, 860px, 152vh);
+  width: min(100%, 860px, 152dvh);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 24px);
+}
+.hero-card {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  aspect-ratio: 2 / 3;
+  border: 4px solid #fff9eb;
+  border-radius: clamp(14px, 3vw, 30px);
+  background: radial-gradient(ellipse at 50% 50%, #f8f0b3, #f5d684);
+  box-shadow: 0 5px 0 #b58f5d;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hero-card:nth-child(2) { background: radial-gradient(ellipse at 50% 50%, #f8e8ff, #dbc5ee); }
+.hero-card:nth-child(3) { background: radial-gradient(ellipse at 50% 50%, #eaf8e8, #bce3cd); }
+.hero-card.is-selected { outline: 4px solid #3d302b; outline-offset: 0; }
+.hero-card:active { transform: translateY(3px); }
+.hero-card img { display: block; width: 100%; pointer-events: none; }
+.gu-character {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 14px 4px 8px;
+}
+.gu-character img { width: 30px; height: 44px; object-fit: contain; }

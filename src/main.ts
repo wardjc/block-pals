@@ -31,7 +31,10 @@ import { GamepadInput } from './input/gamepad';
 import { loadMapping } from './input/mapping';
 import { GestureClassifier, type GestureEvent } from './input/gesture';
 import { createDebouncer, resolveHold, resolveTap } from './input/tap';
-import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makePalModel, makePlayerModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
+import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makePalModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
+import { makeHeroModel, type HeroId } from './render/variants';
+import { loadHero, saveHero } from './render/heroSetting';
+import { renderHeroPortraits } from './render/heroPortraits';
 import { pipHiddenFor } from './render/cameraRig';
 import { GameScene, PICK_RANGE } from './render/scene';
 import { ViewDistance, type ViewSetting } from './render/viewDistance';
@@ -51,6 +54,7 @@ import { DeferredOnce, HELD_KEYS, LockedHold, allowLine, craftSpeech, helperDt, 
 import { DOOR_EMBLEMS, FERN_LINES, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type VillagerId } from './content/villagers';
 import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
+import { HeroPicker } from './ui/heroPicker';
 import { GrownUps } from './ui/grownups';
 import { createAutosaveControl } from './game/autosaveControl';
 import type { Puzzle } from './core/puzzles';
@@ -126,7 +130,10 @@ const autosave = createAutosaveControl(() => startAutosave(game, seed, storage, 
 const usage = new UsageTracker(storage);
 world.onChange((x, y, z) => scene.markSectionDirty(x, y, z));
 
-const playerModel = makePlayerModel();
+const storedHero = loadHero(storage);
+let hero = storedHero ?? 'A';
+const heroModels = { A: makeHeroModel('A'), B: makeHeroModel('B'), C: makeHeroModel('C') };
+let playerModel = heroModels[hero];
 scene.add(playerModel);
 
 // Pip follows the player; Pal holds the logic, main.ts only voices and draws it.
@@ -209,7 +216,7 @@ game.on(e => pal.handle(e));
 // The welcome is marked delivered only when it is admitted; an open break bubble holds it until it closes.
 const welcome = new DeferredOnce();
 const tryWelcome = (): void => {
-  if (welcome.take(hud.breakOpen)) pal.greet(hadSave);
+  if (welcome.take(hud.breakOpen || heroPicker.isOpen)) pal.greet(hadSave);
 };
 const greetOnce = (): void => {
   welcome.want();
@@ -369,7 +376,7 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
     sfx.tap();
     renderHud();
   },
-  onBag: () => { if (!craftScreen.isOpen && !grownUps.isOpen && !chestReveal.open) bagTray.open(); },
+  onBag: () => { if (!heroPicker.isOpen && !craftScreen.isOpen && !grownUps.isOpen && !chestReveal.open) bagTray.open(); },
   onCraft: openCraft,
   onGrownUps: () => {},
   onGrownUpsHold: (down, id) => (down ? grownUps.holdStart(id) : grownUps.holdEnd(id)),
@@ -402,13 +409,13 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function syncOverlays(): void {
-  const open = craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+  const open = heroPicker.isOpen || craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
   if (open !== game.paused) tickGrowth(); // close out the interval under the previous menu state
   hud.setOverlayOpen(open);
   game.paused = open;
   if (open) { game.player.setPath(null); game.player.setStick(0, 0); }
 }
-function openCraft(): void { if (!grownUps.isOpen && !bagTray.isOpen && !wizardScreen.isOpen && !chestReveal.open) craftScreen.open(); }
+function openCraft(): void { if (!heroPicker.isOpen && !grownUps.isOpen && !bagTray.isOpen && !wizardScreen.isOpen && !chestReveal.open) craftScreen.open(); }
 
 // A chest opened (plan Task 19): a soft chime and the picture cards of what came in (they pause the game for 4 s).
 const chestReveal = new ChestReveal(document.getElementById('ui')!, { iconFor: id => stackIcon(id), onOpenChange: syncOverlays });
@@ -499,7 +506,7 @@ const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
 });
 /** The screen opens only when no other overlay has the game paused. */
 function openWizard(): void {
-  if (craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open) return;
+  if (heroPicker.isOpen || craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open) return;
   // A hello still held (audio locked, Pip talking) is given up: it must not play after "bye".
   visit.skipCurrent();
   wizardScreen.open();
@@ -516,6 +523,40 @@ game.wizardInFront = () => {
   return d < Math.PI / 3;
 };
 
+let portraits: ReturnType<typeof renderHeroPortraits> | undefined;
+const heroPortrait = (id: HeroId): string => {
+  portraits ??= renderHeroPortraits(scene.renderer);
+  return portraits.get(id)!;
+};
+const heroPicker = new HeroPicker(
+  [document.getElementById('game')!, document.getElementById('ui')!],
+  heroPortrait,
+  id => {
+    saveHero(storage, id);
+    if (id !== hero) {
+      if (eatPosed) setEatPose(playerModel, 0, 0);
+      playerModel.removeFromParent();
+      hero = id;
+      playerModel = heroModels[id];
+      scene.add(playerModel);
+    }
+    sfx.unlock();
+    tapped = true;
+    sfx.tap();
+  },
+  () => {
+    syncOverlays();
+    if (heroPicker.isOpen) {
+      cancelPress();
+      voice.stop();
+    } else {
+      last = performance.now();
+      viewDistance.pause(2);
+      greetOnce();
+    }
+  },
+);
+
 let pad = new GamepadInput(loadMapping(storage));
 const grownUps = new GrownUps(document.getElementById('ui')!, {
   usage,
@@ -531,6 +572,10 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   snapshotSave: () => JSON.stringify(serialise(game, seed, flags, Date.now(), herd.toJSON(), wizard, play.saved())),
   onOpenChange: syncOverlays,
   getViewSetting: () => viewDistance.currentSetting,
+  changeCharacter: {
+    portrait: () => heroPortrait(hero),
+    open: () => heroPicker.open(hero),
+  },
   onViewSettingSaved: s => viewDistance.setSetting(s),
 });
 
@@ -674,9 +719,14 @@ window.addEventListener('blur', () => cancelPress());
 // A long press must not open a menu or select anything.
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // Capture phase: HUD buttons stop propagation, but a first tap on them must still unlock audio and greet.
-window.addEventListener('pointerdown', () => { sfx.unlock(); greetOnce(); tapped = true; }, { once: true, capture: true });
+window.addEventListener('pointerdown', () => {
+  if (heroPicker.isOpen) return;
+  sfx.unlock(); greetOnce(); tapped = true;
+}, { once: true, capture: true });
 // Clips are fetched on first use; only the greetings are warmed once the first tap has unlocked audio.
-window.addEventListener('pointerdown', () => voice.prefetch([...LINES.hello, ...LINES.welcomeBack]), { once: true, capture: true });
+window.addEventListener('pointerdown', () => {
+  if (!heroPicker.isOpen) voice.prefetch([...LINES.hello, ...LINES.welcomeBack]);
+}, { once: true, capture: true });
 
 const camDir = { x: 0, z: 1 };
 
@@ -1099,6 +1149,7 @@ if (location.search.includes('debug')) {
 }
 if (debugOn) {
   (window as unknown as Record<string, unknown>).__debug = {
+    hero: () => hero,
     playerPos: () => ({ ...game.player.pos }),
     giveItem: (id: StackId, n: number) => { game.inventory.add(id, n); renderHud(); },
     // Only registered ids: a bad one would be autosaved and then rejected on the next load.
@@ -1322,6 +1373,14 @@ function frame(now: number): void {
   const dt = Math.min(0.1, rawMs / 1000);
   last = now;
 
+  if (heroPicker.isOpen) {
+    if (!loadingHidden) hideLoading();
+    const { direction, confirm } = pad.pollMenu(now);
+    heroPicker.padInput(direction, confirm);
+    requestAnimationFrame(frame);
+    return;
+  }
+
   const { stick, look, pressed } = pad.poll(now);
   if (grownUps.isOpen) {
     game.player.setStick(0, 0);
@@ -1435,6 +1494,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 renderHud();
+if (storedHero === null) heroPicker.open(hero);
 // Show Pip's greeting picture straight away; the voice follows the first tap (mobile needs a gesture).
 hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
 requestAnimationFrame(frame);

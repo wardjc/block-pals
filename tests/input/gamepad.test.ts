@@ -43,6 +43,17 @@ describe('GamepadInput', () => {
     expect(input.poll(300).pressed).toEqual(['collect', 'place', 'nextSlot']);
   });
 
+  it('consumes picker D-pad and A edges independently of the gameplay mapping', () => {
+    let current = pad([14]);
+    const input = new GamepadInput({ ...DEFAULT_MAPPING, collect: 5, place: 0 }, () => [current]);
+    expect(input.pollMenu(0)).toEqual({ direction: -1, confirm: false });
+    expect(input.pollMenu(100)).toEqual({ direction: 0, confirm: false });
+    current = pad([15, 0]);
+    expect(input.pollMenu(200)).toEqual({ direction: 1, confirm: true });
+    expect(input.poll(300).pressed).toEqual([]);
+    expect(input.poll(1500).pressed).toEqual([]);
+  });
+
   it('debounces rapid presses per action without delaying a suppressed edge', () => {
     let current = pad([0]);
     const input = new GamepadInput(DEFAULT_MAPPING, () => [current]);

@@ -34,6 +34,11 @@ export interface PadState {
   pressed: Action[];
 }
 
+interface MenuPadState {
+  direction: number;
+  confirm: boolean;
+}
+
 export class GamepadInput {
   private activePad: string | null = null;
   /** Both look axes must have centred; a resting trigger disables look until reconnect. */
@@ -54,6 +59,17 @@ export class GamepadInput {
   ) {}
 
   poll(now: number): PadState {
+    return this.readPad(now, false);
+  }
+
+  /** Read standard D-pad and A edges without applying gameplay mappings or holds. */
+  pollMenu(now: number): MenuPadState {
+    return this.readPad(now, true);
+  }
+
+  private readPad(now: number, menuOnly: true): MenuPadState;
+  private readPad(now: number, menuOnly: false): PadState;
+  private readPad(now: number, menuOnly: boolean): PadState | MenuPadState {
     let pad: Gamepad | undefined;
     try {
       pad = this.getPads().find((candidate): candidate is Gamepad => !!candidate?.connected);
@@ -70,11 +86,21 @@ export class GamepadInput {
       this.lookCentred.fill(false);
       this.lookRestSince.fill(null);
     }
-    if (!pad) return { stick: [0, 0], look: [0, 0], pressed: [] };
+    if (!pad) return menuOnly
+      ? { direction: 0, confirm: false }
+      : { stick: [0, 0], look: [0, 0], pressed: [] };
     this.checkSecondStick(pad, now);
 
     const down = pad.buttons.map((button) => button.pressed);
     const rising = (index: number): boolean => !!down[index] && !this.previous[index];
+    if (menuOnly) {
+      const next = rising(15) || rising(13);
+      const previous = rising(14) || rising(12);
+      const confirm = rising(0);
+      this.previous = down;
+      this.placeSince = null;
+      return { direction: Number(next) - Number(previous), confirm };
+    }
     if (this.captureResolve) {
       const button = down.findIndex((pressed, index) => pressed && rising(index));
       this.placeSince = null;

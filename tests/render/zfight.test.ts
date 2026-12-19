@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { makePalModel, makePlayerModel, makeVillagerParts } from '../../src/render/characters';
+import { makePalModel, makeVillagerParts } from '../../src/render/characters';
+import { HERO_IDS, HERO_MODELS } from '../../src/render/variants';
 import { VILLAGERS } from '../../src/content/villagers';
 
 /**
@@ -40,7 +41,9 @@ function coplanarPairs(root: THREE.Object3D): string[] {
 }
 
 describe('no two parts share a coplanar face (z-fighting)', () => {
-  it('the player', () => { expect(coplanarPairs(makePlayerModel())).toEqual([]); });
+  it.each(HERO_IDS)('player variant %s', id => {
+    expect(coplanarPairs(HERO_MODELS[id]())).toEqual([]);
+  });
   it('Pip', () => { expect(coplanarPairs(makePalModel())).toEqual([]); });
   for (const v of VILLAGERS) {
     it(v.id, () => { expect(coplanarPairs(makeVillagerParts(v.id))).toEqual([]); });

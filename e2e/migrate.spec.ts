@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
-import { frames, URL as GAME_URL, type Cell } from './helpers';
+import { gotoGame, frames, URL as GAME_URL, type Cell } from './helpers';
 
 // Old saves move into the big world (plan Task 24): a v2 save (the step 2 extremes, and a realistic
 // save as the live game writes it today: gen 3, the tower, the wizard's progress) and a v1 save are
@@ -20,13 +20,7 @@ const fixture = (name: string): string => readFileSync(new URL(`../tests/fixture
 type Edit = [number, number, number, number];
 
 async function load(page: Page, key: string, raw: string): Promise<void> {
-  await page.addInitScript(([k, r]) => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.clear();
-    localStorage.setItem(k, r);
-  }, [key, raw] as const);
-  await page.goto(GAME_URL);
+  await gotoGame(page, GAME_URL, { [key]: raw });
   await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug, null, { timeout: 60_000 });
   await frames(page, 10);
 }

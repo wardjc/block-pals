@@ -15,7 +15,7 @@ function material(colour: number): THREE.MeshLambertMaterial {
   return m;
 }
 
-function box(
+export function box(
   w: number, h: number, d: number, colour: number,
   x: number, y: number, z: number, parent: THREE.Object3D,
 ): THREE.Mesh {
@@ -24,46 +24,6 @@ function box(
   m.position.set(x, y, z);
   parent.add(m);
   return m;
-}
-
-/** A blocky child in bright clothes: teal top, navy trousers, brown hair. */
-export function makePlayerModel(): THREE.Group {
-  const g = new THREE.Group();
-  const skin = 0xf2c9a0;
-  // No two boxes may share a flat face (the GPU flickers between them): shoes poke out past the leg on every side
-  // and the leg stops 0.05 short of the floor, inside the shoe. test: tests/render/zfight.test.ts
-  // legs (pivot groups at the hips: they swing when he walks)
-  const legL = new THREE.Group();
-  legL.position.set(-0.13, 0.5, 0);
-  box(0.24, 0.45, 0.26, 0x1f2f6b, 0, -0.225, 0, legL);
-  box(0.26, 0.1, 0.32, 0xffffff, 0, -0.45, 0.025, legL);
-  const legR = legL.clone();
-  legR.position.x = 0.13;
-  g.add(legL, legR);
-  // torso
-  box(0.54, 0.6, 0.3, 0x14b8a6, 0, 0.8, 0, g);
-  box(0.56, 0.08, 0.31, 0xffd23f, 0, 0.55, 0, g); // yellow belt stripe
-  box(0.26, 0.36, 0.26, skin, 0, 1.27, 0, g); // neck (1.09..1.45: overlaps shirt top 1.10 and head base 1.4)
-  // arms: pivot groups at the shoulders; hands are a hair wider than the sleeves; arms sink 0.01 into the torso
-  const armL = new THREE.Group();
-  armL.position.set(-0.36, 1.05, 0);
-  box(0.2, 0.55, 0.22, 0x14b8a6, 0, -0.18, 0, armL);
-  box(0.22, 0.16, 0.24, skin, 0, -0.5, 0, armL);
-  const armR = armL.clone();
-  armR.position.x = 0.36;
-  g.add(armL, armR);
-  // head
-  const head = new THREE.Group();
-  head.position.set(0, 1.4, 0);
-  box(0.5, 0.5, 0.5, skin, 0, 0.25, 0, head);
-  box(0.54, 0.14, 0.54, 0x5a3a1e, 0, 0.53, -0.01, head); // hair top
-  box(0.54, 0.38, 0.12, 0x5a3a1e, 0, 0.29, -0.22, head); // hair back
-  box(0.1, 0.14, 0.04, 0x222222, -0.12, 0.28, 0.26, head); // eyes
-  box(0.1, 0.14, 0.04, 0x222222, 0.12, 0.28, 0.26, head);
-  box(0.16, 0.04, 0.04, 0xd9534f, 0, 0.11, 0.26, head); // smile
-  g.add(head);
-  g.userData = { legL, legR, armL, armR, head };
-  return g;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -350,15 +310,15 @@ function willow(): THREE.Group {
   return g;
 }
 
-/** One shared material for every merged villager part: each box's colour is baked into the vertices. */
+/** One shared material for every merged character part: each box's colour is baked into the vertices. */
 const VERTEX_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /**
  * Merges everything under `root` into ONE mesh (one draw call), except the subtrees in `pivots`,
  * which stay separate so they can still animate (they are merged on their own). Box colours are
- * baked into vertex colours so the whole villager shares a single material.
+ * baked into vertex colours so the whole character shares a single material.
  */
-function mergeStatic(root: THREE.Object3D, pivots: THREE.Object3D[]): void {
+export function mergeStatic(root: THREE.Object3D, pivots: THREE.Object3D[]): void {
   root.updateMatrixWorld(true);
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const parts: THREE.BufferGeometry[] = [];
