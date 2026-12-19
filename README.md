@@ -130,7 +130,7 @@ Use `?debug` once for the frame-rate counter, then play without it.
 
 ## Grumps, friendly weapons and friends
 
-Now and then a small, slow, wobbly **grump** (a jelly blob or a sulky cloud, soft colours, big eyes) wobbles onto the farm and sits by the plants. The plants **pause** growing while it sulks (they never wilt or die). A grump never comes near him, never chases and cannot hurt anyone. It only appears in daylight on the farm, while he is near it and something is planted, never in the caves or tower, and never while a menu is open. At most one comes until he owns a weapon, then at most three.
+Now and then a small, slow, wobbly **grump** (a jelly blob or a sulky cloud, soft colours, big eyes) wobbles onto the farm and sits by the plants. The plants **pause** growing while it sulks (they never wilt or die). A grump never comes near him, never chases and cannot hurt anyone. It appears on the farm or in the animal pen while he is within 32 blocks of them (nothing needs to be planted), never in the caves or tower, and never while a menu is open. At most one comes until he owns a weapon, then at most three.
 
 He can craft three **friendly weapons** (bubble blaster, magic wand, water squirter; each once). With one selected, a quick tap on a grump within eight blocks fires a soft bubble, sparkle or water squirt: no aiming and it cannot miss. The first hit cheers it up a bit and the plants grow again; the second bursts it into confetti and leaves a small gift in his bag (seeds, a gem or a sapling; the gems trade with the wizard as before). A quick tap anywhere else still just walks, a hold still digs, and a block still builds. On the controller, Place fires at the nearest grump.
 

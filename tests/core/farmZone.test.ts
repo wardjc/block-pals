@@ -8,13 +8,13 @@ let g: GeneratedWorld;
 beforeAll(() => { g = generateWorld(2026); });
 
 describe('the farm zone (real world, seed 2026)', () => {
-  test('covers the plot with a margin of 3 west, north and east and ends 2 cells before the pasture fence', () => {
+  test('covers the farm plot and the animal pen with a margin of 3', () => {
     const z = farmZone(g.village);
     const plot = g.village.farmPlot, pasture = g.village.farm.pasture;
-    expect(z.x0).toBe(plot.x0 - 3);
-    expect(z.x1).toBe(plot.x1 + 3);
+    expect(z.x0).toBe(Math.min(plot.x0, pasture.x0) - 3);
+    expect(z.x1).toBe(Math.max(plot.x1, pasture.x1) + 3);
     expect(z.z0).toBe(plot.z0 - 3);
-    expect(z.z1).toBe(pasture.z0 - 2);
+    expect(z.z1).toBe(pasture.z1 + 3);
     for (const bed of g.village.farm.beds) {
       expect(bed.x0).toBeGreaterThanOrEqual(z.x0); expect(bed.x1).toBeLessThanOrEqual(z.x1);
       expect(bed.z0).toBeGreaterThanOrEqual(z.z0); expect(bed.z1).toBeLessThanOrEqual(z.z1);

@@ -12,10 +12,11 @@ const MARGIN = 3;
 const KEEP_CLEAR = 2;
 
 const zoneOf = (plot: Rect, pasture: Rect): Rect => ({
-  x0: plot.x0 - MARGIN, x1: plot.x1 + MARGIN, z0: plot.z0 - MARGIN, z1: pasture.z0 - 2,
+  x0: Math.min(plot.x0, pasture.x0) - MARGIN, x1: Math.max(plot.x1, pasture.x1) + MARGIN,
+  z0: plot.z0 - MARGIN, z1: pasture.z1 + MARGIN,
 });
 
-/** Where grumps and friends live: the farm plot with a margin, ending 2 cells before the pasture fence. */
+/** Where grumps and friends live: the farm plot and the animal pen, with a margin (he plants in either). */
 export const farmZone = (layout: Pick<VillageLayout, 'farmPlot' | 'farm'>): Rect => zoneOf(layout.farmPlot, layout.farm.pasture);
 
 /** The same zone from the fixed village plan (the save checks positions without generating a world). */

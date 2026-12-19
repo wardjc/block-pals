@@ -184,18 +184,19 @@ test.describe('grumps and friendly weapons', () => {
     expect((await call<unknown[]>(page, '(d) => d.friends()')).length).toBe(5);
   });
 
-  test('no grump with nothing planted, and none (and no timer) with a menu open', async ({ page }) => {
-    // Nothing planted: no grump, however long.
-    await standLooking(page, { x: 80, z: 40 }, 80.5, 30);
-    await call(page, '(d) => d.advanceSpawner(600)');
-    expect((await grumps(page)).length).toBe(0);
-    const { stand } = await atFarm(page);
-    expect(stand.x).toBeGreaterThan(0);
+  test('a grump visits with nothing planted, but none (and no timer) with a menu open', async ({ page }) => {
     // A menu open: nothing arrives and the timer does not move.
+    await standLooking(page, { x: 80, z: 40 }, 80.5, 30);
     await call(page, '(d) => d.openBag()');
+    const before = (await call<{ timer: number }>(page, '(d) => d.spawnerState()')).timer;
     await call(page, '(d) => d.advanceSpawner(600)');
     expect((await grumps(page)).length).toBe(0);
-    expect((await call<{ timer: number }>(page, '(d) => d.spawnerState()')).timer).toBeLessThan(2); // only the frames before the menu opened
+    expect((await call<{ timer: number }>(page, '(d) => d.spawnerState()')).timer).toBeLessThan(before + 2);
+    await ready(page);
+    const b = (await call<{ beds: Array<{ x0: number; z1: number }> }>(page, '(d) => d.layoutFarm()')).beds[0];
+    await standLooking(page, { x: b.x0 + 3, z: b.z1 + 1 }, b.x0 + 3.5, b.z1 - 6);
+    await call(page, '(d) => d.advanceSpawner(30)');
+    expect((await grumps(page)).length).toBe(1);
   });
 
   test('placing a block into a grump is refused', async ({ page }) => {

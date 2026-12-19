@@ -37,8 +37,6 @@ export class GrumpPlay {
   private readonly zone: Rect;
   private readonly getBorder: () => Cell[];
   private readonly level: number;
-  private plantCells: readonly Cell[] | undefined;
-  private hasPlantInZone = false;
 
   constructor(o: {
     game: Game; world: World; zone: Rect; avoid: Set<string>; rng: () => number;
@@ -62,7 +60,7 @@ export class GrumpPlay {
     o.game.cheered = stats[0];
   }
 
-  /** He is within 16 blocks of the zone, on the surface (never deep underground or far above or below it). */
+  /** He is within 32 blocks of the zone, on the surface (never deep underground or far above or below it). */
   nearFarm(p: PlayerPos, deep: boolean): boolean {
     if (deep || Math.abs(p.y - this.level) > GRUMP_LEVEL_RANGE) return false;
     const dx = Math.max(this.zone.x0 - p.x, 0, p.x - (this.zone.x1 + 1));
@@ -85,13 +83,8 @@ export class GrumpPlay {
       out.friends = this.system.updateFriends({ ...ctx, farm });
     }
     if (!nearFarm) return out;
-    if (plantCells !== this.plantCells) {
-      this.plantCells = plantCells;
-      const { x0, x1, z0, z1 } = this.zone;
-      this.hasPlantInZone = plantCells.some(([x, , z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
-    }
     const spawn = this.spawner.update({
-      dt, nearFarm, plantedCrops: Number(this.hasPlantInZone), count: this.system.grumps.length,
+      dt, nearFarm, plantedCrops: 1 /* no planting needed */, count: this.system.grumps.length,
       hasWeapon: WEAPONS.some(id => this.game.inventory.count(id) > 0), overlayOpen: env.overlayOpen, paused: env.paused,
       player: env.player, borderCells: this.getBorder, occupied: [...env.occupied, ...this.system.occupiedCells()],
     });
