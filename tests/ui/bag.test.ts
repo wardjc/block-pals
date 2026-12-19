@@ -32,6 +32,7 @@ describe('BagTray', () => {
   test('lists every stack with its digit; dots equal the count up to 20 and none above', () => {
     const { root, bag } = make(some);
     bag.open();
+    expect(root.querySelector('.bag-header .backpack-picture')).not.toBeNull();
     const els = items(root);
     expect(els.length).toBe(5);
     expect(MAX_DOTS).toBe(20);

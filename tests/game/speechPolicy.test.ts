@@ -38,6 +38,13 @@ describe('speech arbitration', () => {
     }
   });
 
+  it.each(['openBackpack', 'openWorkbench'] as const)('%s waits for unlocked audio and respects the break reminder', key => {
+    expect(HELD_KEYS.has(key)).toBe(true);
+    expect(allowLine(false, key, true)).toBe(false);
+    expect(allowLine(true, key, false)).toBe(false);
+    expect(allowLine(false, key, false)).toBe(true);
+  });
+
   it('the lead waits for an open break bubble, but the break never pauses play itself', () => {
     expect(leadPaused(false, true)).toBe(true);
     expect(leadPaused(true, false)).toBe(true);

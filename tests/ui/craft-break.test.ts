@@ -8,6 +8,7 @@ import { craftSpeech } from '../../src/game/speechPolicy';
 import { CraftScreen } from '../../src/ui/craft';
 
 function rig(inv: Inventory) {
+  document.body.replaceChildren();
   const spoken: string[] = [];
   let breakOpen = false;
   let crafted = 0;
@@ -24,20 +25,21 @@ function rig(inv: Inventory) {
     now: () => t.now,
   });
   screen.open();
-  return { screen, spoken, setBreak: (b: boolean) => { breakOpen = b; }, crafted: () => crafted, tick: () => { t.now += 1000; } };
+  document.querySelector<HTMLButtonElement>('[data-recipe="planks"]')!.click();
+  const make = () => document.querySelector<HTMLButtonElement>('.craft-make')!.click();
+  return { make, spoken, setBreak: (b: boolean) => { breakOpen = b; }, crafted: () => crafted, tick: () => { t.now += 1000; } };
 }
 
 describe('craft screen speech and the break reminder', () => {
   test('an ingredient tap, "need more" and "full" are all silent while the break bubble is open', () => {
     const r = rig(new Inventory());
     r.setBreak(true);
-    (document.querySelector('.craft-screen img, .craft-screen [class*="ing"]') as HTMLElement | null)?.click();
-    document.querySelectorAll('.craft-screen *').forEach(el => (el as HTMLElement).click());
-    r.screen.make(0); // nothing in the bag: "need more"
+    document.querySelector<HTMLButtonElement>('.craft-materials .craft-item')!.click();
+    r.make();
     r.tick();
     expect(r.spoken).toEqual([]);
     r.setBreak(false);
-    r.screen.make(0);
+    r.make();
     expect(r.spoken).toContain('need');
   });
 
@@ -46,16 +48,16 @@ describe('craft screen speech and the break reminder', () => {
     inv.add(BlockId.Wood, 5);
     const r = rig(inv);
     r.setBreak(true);
-    r.screen.make(0);
+    r.make();
     expect(r.crafted()).toBe(1); // input is never blocked
     expect(r.spoken).toEqual([]);
     inv.add(BlockId.Planks, 99);
     r.tick();
-    r.screen.make(0);
+    r.make();
     expect(r.spoken).not.toContain('full');
     r.setBreak(false);
     r.tick();
-    r.screen.make(0);
+    r.make();
     expect(r.spoken.length).toBeGreaterThan(0);
   });
 });

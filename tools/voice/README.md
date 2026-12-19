@@ -26,7 +26,9 @@ The model files (`kokoro-v1.0.int8.onnx`, `voices-v1.0.bin`, about 100 MB) are d
 git-ignored `.voice-cache/`. Or pass your own with `--model` and `--voices`. Both files are checked against pinned SHA-256 sums; the tool stops on a mismatch.
 Only missing clips are generated (`--no-only-missing` redoes everything). `--prune` deletes clips no line uses.
 
-A unit test fails if any line has no clip in `public/voice/manifest.json`, so you cannot forget this step.
+The two Pip announcements for the backpack and workbench are listed in [pending.json](pending.json).
+Run the generator for `pip` to create their OGGs and manifest entries, then remove their keys from that list.
+The clip test checks coverage for every line outside this list.
 
 ## How it hangs together
 

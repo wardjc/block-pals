@@ -376,7 +376,7 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
     sfx.tap();
     renderHud();
   },
-  onBag: () => { if (!heroPicker.isOpen && !craftScreen.isOpen && !grownUps.isOpen && !chestReveal.open) bagTray.open(); },
+  onBag: openBag,
   onCraft: openCraft,
   onGrownUps: () => {},
   onGrownUpsHold: (down, id) => (down ? grownUps.holdStart(id) : grownUps.holdEnd(id)),
@@ -415,7 +415,29 @@ function syncOverlays(): void {
   game.paused = open;
   if (open) { game.player.setPath(null); game.player.setStick(0, 0); }
 }
-function openCraft(): void { if (!heroPicker.isOpen && !grownUps.isOpen && !bagTray.isOpen && !wizardScreen.isOpen && !chestReveal.open) craftScreen.open(); }
+function openBag(): void {
+  if (!hud.blockingOverlayOpen && !homeFade.running && !heroPicker.isOpen) {
+    unlockMenuAudio();
+    bagTray.open();
+  }
+}
+function openCraft(): void {
+  if (!hud.blockingOverlayOpen && !homeFade.running && !heroPicker.isOpen) {
+    unlockMenuAudio();
+    craftScreen.open();
+  }
+}
+function unlockMenuAudio(): void {
+  sfx.unlock();
+  tapped = true;
+}
+
+type MenuLine = 'openBackpack' | 'openWorkbench';
+let menuLine: MenuLine | null = null;
+function menuOpenChanged(open: boolean, key: MenuLine): void {
+  syncOverlays();
+  menuLine = open ? key : null;
+}
 
 // A chest opened (plan Task 19): a soft chime and the picture cards of what came in (they pause the game for 4 s).
 const chestReveal = new ChestReveal(document.getElementById('ui')!, { iconFor: id => stackIcon(id), onOpenChange: syncOverlays });
@@ -432,22 +454,22 @@ const bagTray = new BagTray(document.getElementById('ui')!, {
   iconFor: stackIcon,
   current: () => game.effectiveSelected(),
   select: id => { game.selected = id; sfx.tap(); renderHud(); },
-  onOpenChange: syncOverlays,
+  onOpenChange: open => menuOpenChanged(open, 'openBackpack'),
 });
 
+const craftCanSpeak = (): boolean => !isAudioLocked() && !(orloLast && voice.speaking());
 const craftScreen = new CraftScreen(document.getElementById('ui')!, {
   inventory: game.inventory,
   tryCraft: id => game.tryCraft(id),
   iconFor: stackIcon,
   ...craftSpeech(() => hud.breakOpen, {
-    // Orlo is never talked over: crafting chatter waits while his line (his goodbye too) is still speaking.
-    say: text => { if (!(orloLast && voice.speaking())) voice.say(text); },
-    needMore: () => { if (!(orloLast && voice.speaking())) speakVariant('craftNeedMore'); },
-    full: () => { if (!(orloLast && voice.speaking())) speakVariant('full'); },
+    say: text => { if (craftCanSpeak()) voice.say(text, 'pip', { holdForAudio: true }); },
+    needMore: () => { if (craftCanSpeak()) speakVariant('craftNeedMore'); },
+    full: () => { if (craftCanSpeak()) speakVariant('full'); },
   }),
   sfxTap: () => sfx.tap(),
   sfxCraft: () => sfx.craft(),
-  onOpenChange: syncOverlays,
+  onOpenChange: open => menuOpenChanged(open, 'openWorkbench'),
 });
 game.onCraftRequest = openCraft;
 
@@ -1445,6 +1467,10 @@ function frame(now: number): void {
   wizardScreen.update(hud.breakOpen ? 0 : dt);
   if (wizardScreen.isOpen) {
     pipHeld.offer(voice.speaking(), hud.breakOpen, k => pal.react(k as LineKey));
+  }
+  if (menuLine && !voice.speaking() && allowLine(hud.breakOpen, menuLine, isAudioLocked())) {
+    speakVariant(menuLine);
+    menuLine = null;
   }
   const wizardSpeaking = voice.speaking() && voice.last.key.startsWith('wizard/');
   wizardView.update(dt, now / 1000, game.player.pos, wizardSpeaking, scene.camera.position);

@@ -1,6 +1,6 @@
 import type { StackId } from '../core/items';
 import { createDebouncer } from '../input/tap';
-import { stackPicture } from './picture';
+import { backpackPicture, stackPicture } from './picture';
 
 /** The bar shows the hand and at most this many stacks; more go behind the bag slot. */
 export const BAR_STACKS = 8;
@@ -8,7 +8,7 @@ export const BAR_STACKS = 8;
 export interface HudHandlers {
   onSelect(i: number): void;
   onCraft(): void;
-  /** The bag slot was chosen: open the tray. */
+  /** Open the backpack from its button or the overflow slot. */
   onBag?(): void;
   onGrownUps(): void;
   /** Hotspot press and release, for the 3 second hold. */
@@ -51,8 +51,10 @@ export class Hud {
 
   setOverlayOpen(open: boolean): void {
     this.blockingOverlayOpen = open;
+    for (const control of this.controls) control.inert = open;
   }
 
+  private readonly controls: HTMLElement[];
   private readonly bar = document.createElement('div');
   private munch!: HTMLButtonElement;
   private home!: HTMLButtonElement;
@@ -81,9 +83,15 @@ export class Hud {
     window.addEventListener('resize', () => { this.revealSelected(); this.updateHints(); });
     root.appendChild(this.bar);
 
-    const craft = this.button('craft-btn', '🛠️', () => handlers.onCraft());
+    const menus = document.createElement('div');
+    menus.className = 'hud-menus';
+    const bag = this.button('bag-btn', '', () => handlers.onBag?.());
+    bag.setAttribute('aria-label', 'Backpack');
+    bag.appendChild(backpackPicture());
+    const craft = this.button('craft-btn', '🔨', () => handlers.onCraft());
     craft.setAttribute('aria-label', 'Craft');
-    root.appendChild(craft);
+    menus.append(bag, craft);
+    root.appendChild(menus);
 
     // The big mouth button: shown only while something edible is selected. It only eats.
     this.munch = this.button('munch-btn', '👄', () => this.munchCb?.());
@@ -107,6 +115,7 @@ export class Hud {
     grownUps.addEventListener('pointerdown', e => handlers.onGrownUpsHold?.(true, e.pointerId));
     for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => handlers.onGrownUpsHold?.(false, (e as PointerEvent).pointerId), true);
     root.appendChild(grownUps);
+    this.controls = [this.bar, menus, this.munch, this.home, grownUps];
 
     this.bubble.className = 'bubble';
     this.bubble.hidden = true;

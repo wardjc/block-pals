@@ -1,6 +1,6 @@
 import type { LineKey } from '../content/lines';
 
-/** Pip's lead, idle and cave lines never fall back to tablet speech while audio is locked. */
+/** These Pip lines never fall back to tablet speech while audio is locked. */
 export const HELD_KEYS: ReadonlySet<LineKey> = new Set<LineKey>([
   'letsMeetNeighbours', 'comeOn', 'thisWay', 'weAreHere', 'cosyHome', 'idleHint', 'letsFindWood',
   'plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch',
@@ -8,6 +8,7 @@ export const HELD_KEYS: ReadonlySet<LineKey> = new Set<LineKey>([
   'digDown', 'cavesLit', 'gemFound', 'goUp', 'backUp', 'treasureFound', 'oldBase',
   'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade',
   'cheerHalf', 'cheeredUp', 'grumpGift', 'friendHelps',
+  'openBackpack', 'openWorkbench',
 ]);
 
 /**

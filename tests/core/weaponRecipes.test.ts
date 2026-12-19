@@ -80,7 +80,7 @@ describe('weapon recipes (grumps chunk A, task 2)', () => {
   });
 });
 
-describe('weapon rows in the craft screen', () => {
+describe('weapons on the workbench', () => {
   function open(inv: Inventory, tryCraft?: (id: string) => boolean, sayNeedMore = () => {}) {
     document.body.replaceChildren();
     const screen = new CraftScreen(document.body, {
@@ -93,40 +93,48 @@ describe('weapon rows in the craft screen', () => {
     screen.open();
     return screen;
   }
-  const rowEl = (id: string) => document.querySelectorAll('.craft-row')[RECIPES.findIndex(r => r.id === id)];
+  const choice = (id: string) => document.querySelector<HTMLButtonElement>(`.craft-choice[data-recipe="${id}"]`)!;
 
-  test('three weapon rows show picture, digits and dots', () => {
+  test('the three weapons show pictures and open their own materials', () => {
     open(new Inventory());
     for (const id of WEAPON_IDS) {
-      const el = rowEl(id);
-      expect(el.querySelectorAll('.craft-item').length).toBe(recipe(id).inputs.length + 1);
-      for (const item of el.querySelectorAll('.craft-item')) {
+      const el = choice(id);
+      expect(el.querySelector('.craft-pic')).not.toBeNull();
+      el.click();
+      const items = document.querySelectorAll('.craft-materials .craft-item');
+      expect(items).toHaveLength(recipe(id).inputs.length);
+      for (const item of items) {
         expect(item.querySelector('img, .pic-item')).not.toBeNull();
         expect(item.querySelector('.craft-digit')).not.toBeNull();
       }
       expect(el.querySelector('.owned-tick')).toBeNull();
+      document.querySelector<HTMLButtonElement>('.craft-close')!.click();
     }
   });
 
-  test('an owned weapon shows a tick and no dots; craftRows marks it owned and not makeable', () => {
+  test('an owned weapon shows a tick in both views and has no make button', () => {
     const inv = new Inventory();
     inv.add(ItemId.MagicWand, 1);
     const row = craftRows(inv).find(r => r.recipe.id === 'magic-wand')!;
     expect(row).toMatchObject({ owned: true, can: false });
     expect(craftRows(inv).find(r => r.recipe.id === 'planks')!.owned).toBe(false);
     open(inv);
-    const el = rowEl('magic-wand');
+    const el = choice('magic-wand');
     expect(el.querySelector('.owned-tick')).not.toBeNull();
     expect(el.querySelectorAll('.craft-dots i').length).toBe(0);
     expect(el.classList.contains('owned')).toBe(true);
+    el.click();
+    expect(document.querySelector('.craft-result .owned-tick')).not.toBeNull();
+    expect(document.querySelector<HTMLButtonElement>('.craft-make')!.hidden).toBe(true);
   });
 
-  test('tapping an owned weapon row neither crafts nor asks for more', () => {
+  test('opening an owned weapon neither crafts nor asks for more', () => {
     const inv = new Inventory();
     inv.add(ItemId.MagicWand, 1);
     let need = 0;
     const screen = open(inv, () => { throw new Error('must not craft'); }, () => { need++; });
-    screen.make(RECIPES.findIndex(r => r.id === 'magic-wand'));
+    choice('magic-wand').click();
+    screen.padInput([0, 0], ['collect']);
     expect(need).toBe(0);
     expect(inv.count(ItemId.MagicWand)).toBe(1);
   });

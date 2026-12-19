@@ -117,29 +117,32 @@ test.describe('the bottom bar on small screens', () => {
     await page.evaluate(() => { const d = window.__debug as unknown as FarmDbg; d.selectStack('hand'); });
     await frames(page, 3);
     expect(await inView(0)).toBe(true);
-    await page.evaluate(() => { const d = window.__debug as unknown as FarmDbg; d.selectStack(d.bag()[9].id); });
+    const hidden = await page.evaluate(() => (window.__debug as unknown as FarmDbg).bag()[9].id);
+    await page.locator('.bag-btn').tap();
+    await page.locator(`.bag-stack[data-stack="${hidden}"]`).tap();
     await frames(page, 3);
     expect(await selectedIndex(page)).toBe('9');
     expect(await inView(9)).toBe(true);
   });
 
-  test('munch, craft button and the bar do not overlap at 568x320', async ({ page }) => {
+  test('the backpack, hammer, munch, bar and grown-ups controls all fit at 568x320', async ({ page }) => {
     await page.setViewportSize({ width: 568, height: 320 });
     await ready(page);
     await fill(page);
     await page.evaluate(() => { const d = window.__debug as unknown as FarmDbg; d.selectStack(108); }); // an apple: edible
     await frames(page, 3);
-    const r = await page.evaluate(() => {
-      const q = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const m = q('.munch-btn'), b = q('.hotbar'), c = q('.craft-btn');
-      return { m, b, c, vw: window.innerWidth, vh: window.innerHeight };
-    });
-    const inside = (x: DOMRect) => x.left >= 0 && x.top >= 0 && x.right <= r.vw && x.bottom <= r.vh;
-    expect(inside(r.m) && inside(r.c) && inside(r.b)).toBe(true);
+    const { controls, vw, vh } = await page.evaluate(() => ({
+      controls: ['.bag-btn', '.craft-btn', '.munch-btn', '.hotbar', '.grownups-hotspot'].map(sel => ({
+        sel, box: document.querySelector(sel)!.getBoundingClientRect().toJSON() as DOMRect,
+      })),
+      vw: window.innerWidth, vh: window.innerHeight,
+    }));
+    const inside = (x: DOMRect) => x.left >= 0 && x.top >= 0 && x.right <= vw && x.bottom <= vh;
     const hit = (a: DOMRect, c: DOMRect) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top;
-    expect(hit(r.m, r.b), 'munch over the bar').toBe(false);
-    expect(hit(r.c, r.b), 'craft over the bar').toBe(false);
-    expect(hit(r.m, r.c), 'munch over craft').toBe(false);
+    for (const [i, control] of controls.entries()) {
+      expect(inside(control.box), control.sel).toBe(true);
+      for (const other of controls.slice(i + 1)) expect(hit(control.box, other.box), `${control.sel} overlaps ${other.sel}`).toBe(false);
+    }
   });
 });
 
@@ -157,11 +160,18 @@ async function holdGate(page: Page): Promise<void> {
 }
 
 const OVERLAYS: Overlay[] = [
-  { name: 'craft', scope: '.craft-screen', buttons: ['.craft-close', '.craft-make'],
-    open: async p => { await p.evaluate(() => (document.querySelector('.craft-btn') as HTMLElement).click()); await expect(p.locator('.craft-screen')).toBeVisible(); },
+  { name: 'workbench', scope: '.craft-screen', buttons: ['.craft-close', '.craft-choice'],
+    open: async p => { await p.locator('.craft-btn').tap(); await expect(p.locator('.craft-list')).toBeVisible(); },
     close: async p => { await p.evaluate(() => (document.querySelector('.craft-close') as HTMLElement).click()); } },
+  { name: 'recipe', scope: '.craft-screen', buttons: ['.craft-close', '.craft-item', '.craft-make'],
+    open: async p => {
+      await p.locator('.craft-btn').tap();
+      await p.locator('.craft-choice[data-recipe="water-squirter"]').tap();
+      await expect(p.locator('.craft-detail')).toBeVisible();
+    },
+    close: async p => { await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); } },
   { name: 'bag', scope: '.bag-tray', buttons: ['.bag-close', '.bag-stack'],
-    open: async p => { await p.evaluate(() => (window.__debug as unknown as FarmDbg).openBag()); await expect(p.locator('.bag-tray')).toBeVisible(); },
+    open: async p => { await p.locator('.bag-btn').tap(); await expect(p.locator('.bag-tray')).toBeVisible(); },
     close: async p => { await p.evaluate(() => (document.querySelector('.bag-close') as HTMLElement).click()); } },
   { name: 'gate', scope: '.gu-overlay', buttons: ['.gu-x', '.gu-key'],
     open: holdGate,
@@ -194,6 +204,23 @@ async function reachable(page: Page, ov: Overlay) {
 }
 
 test.describe('overlays on small screens', () => {
+  test('keyboard browses the workbench, returns to the chosen object, then closes it', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await ready(page);
+    await page.locator('.craft-btn').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    const chosen = page.locator('.craft-choice.selected');
+    const recipe = await chosen.getAttribute('data-recipe');
+    await expect(chosen).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.craft-make')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(`.craft-choice[data-recipe="${recipe}"]`)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.craft-btn')).toBeFocused();
+  });
+
   for (const [w, h] of [[568, 320], [375, 667], [667, 375]] as const) {
     for (const ov of OVERLAYS) {
       test(`${ov.name} is fully reachable at ${w}x${h}`, async ({ page }) => {
