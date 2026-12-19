@@ -86,7 +86,7 @@ describe('grump budgets', () => {
   it('the spawner update is cheap', () => {
     const sp = new GrumpSpawner(mulberry32(2));
     const border: Cell[] = Array.from({ length: 120 }, (_, i) => [i % 40, 1, Math.floor(i / 40)]);
-    const ctx = { dt: 0.016, nearFarm: true, plantedCrops: 1, count: 3, hasWeapon: true, overlayOpen: false, paused: false, player: { x: 20, y: 1, z: 20 }, borderCells: border, occupied: [] as Cell[] };
+    const ctx = { dt: 0.016, nearFarm: true, plantedCrops: 1, count: 3, hasWeapon: true, overlayOpen: false, paused: false, player: { x: 20, y: 1, z: 20 }, borderCells: () => border, occupied: [] as Cell[] };
     expect(avgMs(5000, () => { sp.update(ctx); })).toBeLessThan(0.1);
   });
 

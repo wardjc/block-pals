@@ -7,6 +7,7 @@ export const HELD_KEYS: ReadonlySet<LineKey> = new Set<LineKey>([
   'letsVisitWizard', 'meetWizard', 'seeTowerLight',
   'digDown', 'cavesLit', 'gemFound', 'goUp', 'backUp', 'treasureFound', 'oldBase',
   'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade',
+  'cheerHalf', 'cheeredUp', 'grumpGift', 'friendHelps',
 ]);
 
 /**
@@ -37,8 +38,8 @@ export function mayPipSpeakQueued(c: SpeechContext): boolean {
 }
 
 /** A line Pip is about to say (idle hint, reaction, lead line): only the break line gets through an open break bubble. */
-export function allowLine(breakOpen: boolean, key: string): boolean {
-  return key === 'breakTime' || !breakOpen;
+export function allowLine(breakOpen: boolean, key: LineKey, locked = false): boolean {
+  return key === 'breakTime' || (!breakOpen && !(locked && HELD_KEYS.has(key)));
 }
 
 /** The lead (offers, "come on", arrival) waits while an overlay is open or the break bubble is up. */

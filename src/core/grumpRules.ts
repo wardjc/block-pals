@@ -8,6 +8,16 @@ export const FRIEND_CAP = 5;
 export const WEAPON_REACH = 8;
 export const FIRE_COOLDOWN = 0.5;
 export const FLIGHT_SECONDS = 0.3;
+export const GRUMP_LEVEL_RANGE = 6;
+export const WEAPON_ORIGIN_Y = 1.6;
+export const WEAPON_TARGET_Y = 0.5;
+
+type Position = { x: number; y: number; z: number };
+
+/** Shot distance from a player's feet position to a grump's feet position. */
+export function weaponDistance(player: Position, grump: Position): number {
+  return Math.hypot(grump.x - player.x, grump.y + WEAPON_TARGET_Y - (player.y + WEAPON_ORIGIN_Y), grump.z - player.z);
+}
 
 const SEED_KINDS: readonly ItemId[] = [ItemId.WheatSeed, ItemId.CarrotSeed, ItemId.PotatoSeed];
 

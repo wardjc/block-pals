@@ -3,7 +3,8 @@ import { insideWall } from '../core/bounds';
 import { canCraft, craft } from '../core/crafting';
 import { cropOf, yields } from '../core/crops';
 import { Inventory, MAX_STACK } from '../core/inventory';
-import { FIRE_COOLDOWN, WEAPON_REACH, becomesFriend, rewardFor, type RewardEntry as GrumpReward } from '../core/grumpRules';
+import { FIRE_COOLDOWN, GRUMP_LEVEL_RANGE, WEAPON_ORIGIN_Y, WEAPON_REACH, WEAPON_TARGET_Y, becomesFriend, rewardFor, weaponDistance, type RewardEntry as GrumpReward } from '../core/grumpRules';
+import { castVoxelRay, type VoxelHit } from '../render/voxelRay';
 import { FEEDS, GIFT, isItemId, isWeapon, ITEMS, weaponKind, type ItemId, type StackId, type WeaponKind } from '../core/items';
 import { findPath, GENTLE_DROP, isStandable, pathTowards, smoothPath, type Cell } from '../core/pathfind';
 import { EMPTY_CAVES, type CaveLayout } from '../core/caves';
@@ -90,6 +91,8 @@ export class Game {
   /** Bumps on every hit, cheer-up and friend, so the autosave notices. */
   grumpRevision = 0;
   private fireCooldown = 0;
+  /** The break reminder and other overlays that stop the projectile clock. */
+  grumpActionsPaused: () => boolean = () => false;
   selected: StackId | 'hand' = 'hand';
   /** Hook for the HUD craft screen (Task 11). */
   /** While true (overlay open) the player does not move. */
@@ -201,7 +204,6 @@ export class Game {
         this.emit({ type: 'talk' });
         return;
       case 'fire':
-        this.active();
         this.fireWeapon(intent.grump);
         return;
       case 'petFriend':
@@ -221,7 +223,22 @@ export class Game {
   /** The eye the shot leaves from. */
   private eye(): { x: number; y: number; z: number } {
     const p = this.player.pos;
-    return { x: p.x, y: p.y + 1.6, z: p.z };
+    return { x: p.x, y: p.y + WEAPON_ORIGIN_Y, z: p.z };
+  }
+
+  private mayFire(): boolean {
+    return !this.paused && !this.grumpActionsPaused() && this.fireCooldown === 0
+      && !isDeep(this.world, this.player.feetCell(), this.deep);
+  }
+
+  private clearShot(g: { x: number; y: number; z: number }, distance: number): boolean {
+    if (Math.abs(g.y - this.player.pos.y) > GRUMP_LEVEL_RANGE) return false;
+    if (distance === 0) return true;
+    const eye = this.eye();
+    const hit: VoxelHit = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, t: 0 };
+    return !castVoxelRay(this.world, eye.x, eye.y, eye.z,
+      (g.x - eye.x) / distance, (g.y + WEAPON_TARGET_Y - eye.y) / distance,
+      (g.z - eye.z) / distance, distance, false, hit, true);
   }
 
   /**
@@ -234,15 +251,15 @@ export class Game {
     const out: GameEvent[] = [];
     const sys = this.grumps;
     const sel = this.effectiveSelected();
-    if (!sys || this.paused || this.fireCooldown > 0 || sel === 'hand' || !isWeapon(sel)) return out;
+    if (!sys || !this.mayFire() || sel === 'hand' || !isWeapon(sel)) return out;
     const weapon = weaponKind(sel);
     const g = sys.grumps.find(o => o.id === grumpId);
     if (!g || !weapon) return out;
-    const eye = this.eye();
-    const to = { x: g.x, y: g.y + 0.5, z: g.z };
-    if (Math.hypot(to.x - eye.x, to.y - eye.y, to.z - eye.z) > WEAPON_REACH) return out;
+    const distance = weaponDistance(this.player.pos, g);
+    if (distance > WEAPON_REACH || !this.clearShot(g, distance)) return out;
+    this.active();
     this.fireCooldown = FIRE_COOLDOWN;
-    out.push({ type: 'fired', weapon, grump: g.id, from: eye, to });
+    out.push({ type: 'fired', weapon, grump: g.id, from: this.eye(), to: { x: g.x, y: g.y + WEAPON_TARGET_Y, z: g.z } });
     const kind = g.kind, at = { x: g.x, y: g.y, z: g.z }, variant = g.variant, heading = g.heading;
     const hit = sys.hit(g.id);
     this.grumpRevision++;
@@ -279,16 +296,14 @@ export class Game {
   /** The pad's Place button with a weapon: the nearest grump in reach. False (and nothing happens) when none. */
   fireNearest(): boolean {
     const sys = this.grumps;
-    if (!sys) return false;
-    const eye = this.eye();
+    if (!sys || !this.mayFire()) return false;
     let best: number | null = null;
     let bestD = WEAPON_REACH;
     for (const g of sys.grumps) {
-      const d = Math.hypot(g.x - eye.x, g.y + 0.5 - eye.y, g.z - eye.z);
-      if (d <= bestD) { best = g.id; bestD = d; }
+      const d = weaponDistance(this.player.pos, g);
+      if (d <= bestD && this.clearShot(g, d)) { best = g.id; bestD = d; }
     }
     if (best === null) return false;
-    this.active();
     return this.fireWeapon(best).length > 0;
   }
 
@@ -604,7 +619,7 @@ export class Game {
     if (!this.paused) {
       this.player.update(this.world, dt);
       this.eating.update(dt);
-      this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+      if (!this.grumpActionsPaused()) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     }
     this.deep = isDeep(this.world, this.player.feetCell(), this.deep);
     this.normaliseSelection();

@@ -90,3 +90,40 @@ export function grumpsOf(data: { grumps?: SavedGrump[]; friends?: SavedFriend[];
 }
 
 export const isDefaultStats = (s: SavedGrumpStats): boolean => s.every((v, i) => v === DEFAULT_STATS[i]);
+
+type GrumpProgress = { friends?: SavedFriend[]; grumpStats?: SavedGrumpStats };
+
+/** Keep the stored roster in earned order, merging positions for friends the current tab knows. */
+export function mergeGrumpProgress(current: GrumpProgress, stored: GrumpProgress, clockIsCurrent: boolean): GrumpProgress {
+  const out: GrumpProgress = {};
+  const currentStats = current.grumpStats;
+  const storedStats = stored.grumpStats;
+  const progressIsCurrent = clockIsCurrent && (currentStats?.[0] ?? 0) >= (storedStats?.[0] ?? 0);
+  if (stored.friends?.length) {
+    const added = [...(current.friends ?? [])];
+    const kept = stored.friends.map(friend => {
+      // Kind and colour stay fixed while position and the job timer change.
+      const i = added.findIndex(other => friend[0] === other[0] && friend[1] === other[1]);
+      if (i < 0) return friend;
+      const [latest] = added.splice(i, 1);
+      return progressIsCurrent ? latest : friend;
+    });
+    out.friends = [...kept, ...added].slice(0, MAX_SAVED_FRIENDS);
+  }
+  if (storedStats) {
+    if (!currentStats) out.grumpStats = storedStats;
+    else {
+      const [cheered, timer, interval, met] = currentStats;
+      const [storedCheered, storedTimer, storedInterval, storedMet] = storedStats;
+      // A spawn legitimately resets the local clock. A tab with older progress cannot reset it.
+      const keepClock = progressIsCurrent && met >= storedMet;
+      out.grumpStats = [
+        Math.max(cheered, storedCheered),
+        keepClock ? timer : Math.max(timer, storedTimer),
+        keepClock ? interval : Math.max(interval, storedInterval),
+        Math.max(met, storedMet),
+      ];
+    }
+  }
+  return out;
+}

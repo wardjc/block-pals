@@ -1,6 +1,6 @@
 import { BLOCKS, BlockId } from '../core/blocks';
 import { canPlant } from '../core/crops';
-import { WEAPON_REACH } from '../core/grumpRules';
+import { WEAPON_REACH, weaponDistance } from '../core/grumpRules';
 import { FEEDS, isItemId, isWeapon, ITEMS, type StackId } from '../core/items';
 import type { Cell } from '../core/pathfind';
 import { isStandable } from '../core/pathfind';
@@ -51,7 +51,7 @@ export interface AnimalHit { id: number; dist: number; cell?: Cell }
 export interface WizardHit { dist: number; cell: Cell }
 
 /** A grump or friend under the finger: its id, how far it is from the player, and its feet cell. */
-export interface BodyHit { id: number; dist: number; cell: Cell }
+export interface BodyHit { id: number; dist: number; cell: Cell; position?: { x: number; y: number; z: number } }
 
 export interface TapExtras {
   grumpHit?: BodyHit | null;
@@ -91,19 +91,24 @@ export const GRUMP_APPROACH = 6;
  * The standable cell at least GRUMP_APPROACH from a grump (and within 8 of it, so a shot reaches),
  * nearest to the player. Null when there is none.
  */
-export function approachCell(world: World, grump: Cell, playerFeet: Cell): Cell | null {
+export function approachCell(
+  world: World, grump: Cell, playerFeet: Cell, target = { x: grump[0] + 0.5, y: grump[1], z: grump[2] + 0.5 },
+): Cell | null {
   let best: Cell | null = null;
   let bestD = Infinity;
   for (let dx = -WEAPON_REACH; dx <= WEAPON_REACH; dx++) {
     for (let dz = -WEAPON_REACH; dz <= WEAPON_REACH; dz++) {
-      const d = Math.hypot(dx, dz);
-      if (d < GRUMP_APPROACH || d > WEAPON_REACH - 0.5) continue;
+      const x = grump[0] + dx, z = grump[2] + dz;
+      const d = Math.hypot(x + 0.5 - target.x, z + 0.5 - target.z);
+      if (d < GRUMP_APPROACH || d > WEAPON_REACH) continue;
       for (const dy of [0, 1, -1]) {
-        const c: Cell = [grump[0] + dx, grump[1] + dy, grump[2] + dz];
+        const y = grump[1] + dy;
+        const p = Math.hypot(x - playerFeet[0], y - playerFeet[1], z - playerFeet[2]);
+        if (p === 0 || p >= bestD || weaponDistance({ x: x + 0.5, y, z: z + 0.5 }, target) > WEAPON_REACH) continue;
+        const c: Cell = [x, y, z];
         if (!isStandable(world, c)) continue;
-        const p = Math.hypot(c[0] - playerFeet[0], c[2] - playerFeet[2]);
-        if (p < bestD) { best = c; bestD = p; }
-        break;
+        best = c;
+        bestD = p;
       }
     }
   }
@@ -139,7 +144,7 @@ export function resolveTap(
   if (grump) {
     // Only a grump takes a weapon's shot; everything else just walks him over (never builds, feeds or plants).
     if (selected !== 'hand' && isWeapon(selected) && grump.dist <= WEAPON_REACH) return { kind: 'fire', grump: grump.id };
-    const to = approachCell(world, grump.cell, playerFeet);
+    const to = approachCell(world, grump.cell, playerFeet, grump.position);
     if (to) return { kind: 'walk', to };
     return { kind: 'none' };
   }

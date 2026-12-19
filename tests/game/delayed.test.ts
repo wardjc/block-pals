@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Delayed } from '../../src/game/delayed';
+import { helperDt } from '../../src/game/speechPolicy';
 
 describe('Delayed', () => {
   it('runs a callback after its time, once, in order', () => {
@@ -29,6 +30,22 @@ describe('Delayed', () => {
     expect(d.pending).toBe(1);
     d.update(0.3);
     expect(n).toBe(1);
+  });
+
+  it('the gift line waits its full play-time delay across an open craft menu', () => {
+    const d = new Delayed();
+    const lines: string[] = [];
+    d.after(0.3, () => {
+      lines.push('cheeredUp');
+      d.after(4.5, () => lines.push('grumpGift'));
+    });
+    d.update(0.3);
+    d.update(helperDt(true, 10));
+    expect(lines).toEqual(['cheeredUp']);
+    d.update(helperDt(false, 4.4));
+    expect(lines).toEqual(['cheeredUp']);
+    d.update(0.1);
+    expect(lines).toEqual(['cheeredUp', 'grumpGift']);
   });
 
   it('ignores bad dt (negative, NaN) and a bad delay runs on the next update', () => {

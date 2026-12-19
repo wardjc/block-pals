@@ -56,6 +56,7 @@ export class Farm {
 
   private readonly crops = new Map<number, Crop>();
   private trees: Tree[] = [];
+  private plantSnapshot: readonly Cell[] | undefined;
   private readonly due = new Set<Crop | Tree>();
   private readonly listeners: Array<(e: FarmEvent) => void> = [];
 
@@ -85,7 +86,10 @@ export class Farm {
     // Records whose block he has dug away are dropped now, so a save and a reload agree.
     for (const [k, c] of this.crops) {
       const info = cropOf(this.world.get(c.x, c.y, c.z));
-      if (!info || info.kind === 'apple') this.crops.delete(k);
+      if (!info || info.kind === 'apple') {
+        this.crops.delete(k);
+        this.plantSnapshot = undefined;
+      }
     }
     for (const t of [...this.trees]) if (this.shownStage(t.x, t.y, t.z) === null) this.dropTree(t);
     return {
@@ -99,6 +103,7 @@ export class Farm {
    * save lost the timer of still grows). Bad entries are skipped one by one.
    */
   restore(crops: unknown, trees: unknown): void {
+    this.plantSnapshot = undefined;
     this.crops.clear();
     this.trees = [];
     this.due.clear();
@@ -189,6 +194,7 @@ export class Farm {
       this.world.set(x, y, z, cropBlock(kind, 0));
       this.crops.set(this.key(x, y, z), { x, y, z, p: 0, stage: 0 });
     }
+    this.plantSnapshot = undefined;
     this.revision++;
     this.emit({ type: 'planted', cell: [x, y, z], kind });
     return true;
@@ -203,6 +209,7 @@ export class Farm {
     if (!rec) {
       rec = { x, y, z, p: 0, stage: info.stage };
       this.crops.set(this.key(x, y, z), rec);
+      this.plantSnapshot = undefined;
     }
     return rec;
   }
@@ -221,6 +228,7 @@ export class Farm {
 
   private dropTree(t: Tree): void {
     this.trees = this.trees.filter(o => o !== t);
+    this.plantSnapshot = undefined;
     this.due.delete(t);
   }
 
@@ -243,9 +251,9 @@ export class Farm {
     return best;
   }
 
-  /** Crop cells and tree base cells, for the spawner and the sad markers. */
-  plantCells(): Cell[] {
-    return [...this.crops.values()].map((c): Cell => [c.x, c.y, c.z]).concat(this.trees.map((t): Cell => [t.x, t.y, t.z]));
+  /** Crop and tree base cells. The same snapshot is reused until membership changes. */
+  plantCells(): readonly Cell[] {
+    return this.plantSnapshot ??= [...this.crops.values(), ...this.trees].map(c => [c.x, c.y, c.z]);
   }
 
   /** The nearest plant within `radius` (flat distance) that is not yet ripe: where a friend lends a hand. */
@@ -364,6 +372,7 @@ export class Farm {
       const c = this.crops.get(this.key(x, y, z));
       if (c) this.due.delete(c);
       this.crops.delete(this.key(x, y, z));
+      this.plantSnapshot = undefined;
     }
     this.revision++;
     return this.emit({ type: 'harvested', cell: [x, y, z], ripe: info.stage >= 3, got });
@@ -431,6 +440,7 @@ export class Farm {
       if (rec.shown < rec.stage) this.setTreeStage(rec, rec.stage);
     } else if (cropOf(this.world.get(rec.x, rec.y, rec.z)) === null) {
       this.crops.delete(this.key(rec.x, rec.y, rec.z)); // dug: record gone
+      this.plantSnapshot = undefined;
     } else {
       this.setCropStage(rec, rec.stage);
     }

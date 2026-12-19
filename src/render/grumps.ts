@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Friend, Grump, GrumpKind, GrumpMood, GrumpSystem } from '../game/grumps';
+import type { EntityBox } from '../input/entityPick';
 
 // Grumps and friends are small, round, bright and funny: ONE merged mesh each (vertex colours, feet
 // at y = 0, facing +z), like the animals and the people. Soft pastel bodies, big white eyes with
@@ -170,7 +171,7 @@ type Seen = { type: 'grump' | 'friend'; id: number };
 
 /** Draws grumps and friends: one group per body, created on first sight and moved every frame. */
 export class GrumpView {
-  private readonly groups = new Map<string, { group: THREE.Group; look: string; type: Seen['type']; id: number }>();
+  private readonly groups = new Map<string, { group: THREE.Group; look: string; type: Seen['type']; id: number; grow: number }>();
   private readonly v = new THREE.Vector3();
   private readonly out: Array<{ type: 'grump' | 'friend'; id: number; sx: number; sy: number; sz: number }> = [];
 
@@ -197,7 +198,7 @@ export class GrumpView {
       let entry = this.groups.get(key);
       if (!entry) {
         const group = makeGrumpModel(e.kind, mood, e.variant);
-        entry = { group, look: lookKey, type, id: e.id };
+        entry = { group, look: lookKey, type, id: e.id, grow: 1 };
         this.groups.set(key, entry);
         this.scene.add(group);
       } else if (entry.look !== lookKey) {
@@ -209,6 +210,7 @@ export class GrumpView {
       if (!show) return;
       const w = wobble(e.kind, mood, e.id, timeSeconds);
       const grow = spawnScale(spawnT);
+      entry.grow = grow;
       const hover = e.kind === 'cloud' ? CLOUD_HOVER : 0;
       entry.group.position.set(e.x + w.sway, e.y + hover + w.lift, e.z);
       entry.group.rotation.y = e.heading;
@@ -225,12 +227,17 @@ export class GrumpView {
   }
 
   /** World-space boxes of the shown bodies, for picking by ray (padded by the picker). */
-  boxes(): Array<{ type: 'grump' | 'friend'; id: number; min: [number, number, number]; max: [number, number, number] }> {
-    const out: Array<{ type: 'grump' | 'friend'; id: number; min: [number, number, number]; max: [number, number, number] }> = [];
+  boxes(): EntityBox[] {
+    const out: EntityBox[] = [];
     for (const e of this.groups.values()) {
       if (!e.group.visible) continue;
       const { x, y, z } = e.group.position;
-      out.push({ type: e.type, id: e.id, min: [x - 0.55, y, z - 0.55], max: [x + 0.55, y + 1.0, z + 0.55] });
+      const scale = e.group.scale;
+      const halfWidth = 0.55 * Math.max(scale.x, scale.z);
+      out.push({
+        type: e.type, id: e.id, padScale: e.grow,
+        min: [x - halfWidth, y, z - halfWidth], max: [x + halfWidth, y + scale.y, z + halfWidth],
+      });
     }
     return out;
   }

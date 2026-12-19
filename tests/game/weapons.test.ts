@@ -67,6 +67,51 @@ describe('Game.fireWeapon', () => {
     expect(types(t.events)).toContain('cheered');
   });
 
+  it('the break reminder stops tap and pad shots, and the in-flight shot keeps its cooldown', () => {
+    const t = setup();
+    let breakOpen = true;
+    t.game.grumpActionsPaused = () => breakOpen;
+    t.game.applyIntent({ kind: 'fire', grump: t.grump.id });
+    t.game.padAction('place');
+    expect(t.events).toEqual([]);
+    breakOpen = false;
+    t.game.padAction('place');
+    expect(t.grump.hits).toBe(1);
+    breakOpen = true;
+    reload(t.game);
+    t.game.padAction('place');
+    expect(t.grump.hits).toBe(1);
+    expect(t.game.cheered).toBe(0);
+    breakOpen = false;
+    t.game.applyIntent({ kind: 'fire', grump: t.grump.id });
+    expect(t.grump.hits).toBe(1);
+    reload(t.game);
+    t.game.padAction('place');
+    expect(t.game.cheered).toBe(1);
+  });
+
+  it('tap and pad cannot send a shot from deep underground even with a clear path within reach', () => {
+    const t = setup();
+    for (const x of [1, 5, 9]) for (const z of [1, 5, 9]) {
+      if (x !== 5 || z !== 5) t.world.set(x, 7, z, BlockId.Grass);
+    }
+    t.grump.x = 8.5;
+    t.grump.y = 7;
+    t.game.applyIntent({ kind: 'fire', grump: t.grump.id });
+    t.game.padAction('place');
+    expect(t.events).toEqual([]);
+    expect(t.grump.hits).toBe(0);
+  });
+
+  it('refuses a shot through a solid wall at the same height', () => {
+    const t = setup();
+    t.world.set(7, 1, 5, BlockId.Stone);
+    t.world.set(7, 2, 5, BlockId.Stone);
+    expect(t.game.fireWeapon(t.grump.id)).toEqual([]);
+    expect(t.game.fireNearest()).toBe(false);
+    expect(t.grump.hits).toBe(0);
+  });
+
   it('the first hit makes it unsure and the plants resume; the cooldown does not run while paused', () => {
     const t = setup();
     const plant: [number, number, number] = [9, 1, 7];

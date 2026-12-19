@@ -21,12 +21,12 @@ export class GrowthClock {
     this.last = Number.isFinite(last) ? last : NaN;
   }
 
-  /** Milliseconds to add to every growth timer now. */
-  step(now: number): number {
+  /** Milliseconds to add to growth timers. A paused step consumes its interval without adding it. */
+  step(now: number, paused = false): number {
     if (!Number.isFinite(now)) return 0;
     const add = Number.isFinite(this.last) ? Math.min(Math.max(0, now - this.last), OFFLINE_CAP_MS) : 0;
     this.last = now;
-    return add;
+    return paused ? 0 : add;
   }
 }
 

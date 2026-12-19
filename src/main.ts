@@ -22,8 +22,8 @@ import { Projectile, SadMarks, Sparkles } from './render/effects';
 import { GrumpView, GRUMP_VIEW_RANGE } from './render/grumps';
 import { GrumpPlay } from './game/grumpPlay';
 import { Delayed } from './game/delayed';
-import { PAUSE_STEP_MAX_MS, pauseFor } from './game/farm';
-import { FLIGHT_SECONDS } from './core/grumpRules';
+import { pauseFor } from './game/farm';
+import { FLIGHT_SECONDS, GRUMP_LEVEL_RANGE, weaponDistance } from './core/grumpRules';
 import { ZONE_Y, avoidCells, farmZone, zoneBorder } from './core/farmZone';
 import { WEAPONS, weaponKind } from './core/items';
 import { pickAnimalAlongRay } from './input/entityPick';
@@ -98,7 +98,7 @@ game.herd = herd;
 const grumpZone = farmZone(village);
 const grumpAvoid = avoidCells(village);
 const play = new GrumpPlay({
-  game, world, zone: grumpZone, avoid: grumpAvoid, border: zoneBorder(grumpZone, world, grumpAvoid),
+  game, world, zone: grumpZone, avoid: grumpAvoid,
   rng: mulberry32((seed ^ 0x6b1) >>> 0), level: ZONE_Y, saved: loaded?.grumps,
 });
 const scene = new GameScene(document.getElementById('game')!, world);
@@ -172,7 +172,7 @@ const lastSpoken: Partial<Record<LineKey, string>> = {};
 const pipSaid: LineKey[] = [];
 const recordPip = import.meta.env.DEV || location.search.includes('debug');
 const speakVariant = (key: LineKey): void => {
-  if (!allowLine(hud.breakOpen, key)) return; // the break reminder is never cut by another line
+  if (!allowLine(hud.breakOpen, key, isAudioLocked())) return;
   const text = pickLine(key, lastSpoken[key]);
   if (!text) return; // never speak '' - it would cancel current speech
   lastSpoken[key] = text;
@@ -185,8 +185,7 @@ let lineSpoken = false;
 const sayLine = (key: LineKey): void => {
   lineSpoken = false;
   // The break reminder has priority: while its bubble is up nothing else talks over it or cuts it.
-  if (!allowLine(hud.breakOpen, key)) return;
-  if (HELD_KEYS.has(key) && isAudioLocked()) return; // an idle hint or lead line while audio is locked: dropped quietly
+  if (!allowLine(hud.breakOpen, key, isAudioLocked())) return;
   lineSpoken = true;
   speakVariant(key);
   if (key === 'breakTime') {
@@ -233,9 +232,13 @@ game.setOccupied(occupied);
 // Real-time growth: one clock, one rule (never negative, capped). A sleeping tab sees one capped step.
 const growthClock = new GrowthClock(Date.now());
 /** Sad little bubbles over the plants a sulky grump is pausing (drawn only: nothing is written to the world). */
-const refreshSadMarks = (): void => sadMarks.set(play.system.pausedCells(game.farm.plantCells()), performance.now() / 1000);
+const refreshSadMarks = (): void => {
+  const visible = !game.isDeep() && play.system.grumps.some(g => g.mood === 0);
+  sadMarks.set(visible ? play.system.pausedCells(game.farm.plantCells()) : [], performance.now() / 1000);
+};
 const tickGrowth = (): void => {
-  const step = growthClock.step(Date.now());
+  const step = growthClock.step(Date.now(), game.paused);
+  if (step === 0) return;
   // A short step is paused near a sulky grump; time away (a long step) never is.
   game.farm.advance(step, pauseFor(step, (x, y, z) => play.system.pausesCell([x, y, z])));
   refreshSadMarks();
@@ -275,12 +278,12 @@ const shownMood = new Map<number, 0 | 1>();
 /** A cheered-up grump stays on screen until the shot arrives; a new friend hides until then. */
 const leaving = new Map<number, import('./game/grumps').Grump>();
 const hiddenFriends = new Set<number>();
-let friendJustMade = false;
+let friendHintFor = 0;
 const WEAPON_SFX = { bubble: sfx.blub, wand: sfx.twinkle, water: sfx.squirt } as const;
 const WEAPON_BURST = { bubble: 'bubble', wand: 'star', water: 'drop' } as const;
-/** Pip's grump lines never talk over a voice (Orlo, a neighbour or Pip) or the break reminder. */
+/** Grump reactions share the play pause and the audio-lock guard. */
 function grumpSay(key: LineKey): void {
-  if (voice.speaking() || hud.breakOpen || wizardScreen.isOpen) return;
+  if (game.grumpActionsPaused() || voice.speaking() || !allowLine(hud.breakOpen, key, isAudioLocked())) return;
   react(key);
 }
 game.on(e => {
@@ -314,8 +317,8 @@ game.on(e => {
       else { sparkles.burst(at, 'confetti', 24); sfx.confetti(); }
       if (e.reward.length > 0) hud.showBubble(ITEMS[e.reward[0].id].icon);
       refreshSadMarks();
-      if (e.friend) { friendJustMade = true; window.setTimeout(() => { friendJustMade = false; }, 8000); }
-      else { grumpSay('cheeredUp'); if (e.reward.length > 0) window.setTimeout(() => grumpSay('grumpGift'), 4500); }
+      if (e.friend) friendHintFor = 8;
+      else { grumpSay('cheeredUp'); if (e.reward.length > 0) delayed.after(4.5, () => grumpSay('grumpGift')); }
     });
   } else if (e.type === 'friendPetted') {
     const f = play.system.friends.find(o => o.id === e.friend);
@@ -375,6 +378,7 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
 
 // The Home lift (7h): the white-gold fade out, the move behind it, the fade back in. Touch or pad.
 const homeFade = new HomeFade(document.getElementById('ui')!);
+game.grumpActionsPaused = () => game.paused || hud.blockingOverlayOpen || hud.breakOpen || homeFade.running;
 function startHomeLift(): void {
   if (!game.isDeep() || homeFade.running || game.paused || hud.blockingOverlayOpen) return;
   cancelPress(); // A captured canvas pointer can still release through the fade.
@@ -399,6 +403,7 @@ hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function syncOverlays(): void {
   const open = craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+  if (open !== game.paused) tickGrowth(); // close out the interval under the previous menu state
   hud.setOverlayOpen(open);
   game.paused = open;
   if (open) { game.player.setPath(null); game.player.setStick(0, 0); }
@@ -615,7 +620,7 @@ function handleGesture(events: GestureEvent[]): void {
         const pf = game.player.pos;
         const ws = tower.wizardSpot;
         const bodyHit = (b: { id: number; x: number; y: number; z: number } | undefined) => b
-          ? { id: b.id, dist: Math.hypot(b.x - pf.x, b.y + 0.5 - (pf.y + 1.6), b.z - pf.z), cell: [Math.floor(b.x), b.y, Math.floor(b.z)] as Cell }
+          ? { id: b.id, dist: weaponDistance(pf, b), cell: [Math.floor(b.x), b.y, Math.floor(b.z)] as Cell, position: b }
           : null;
         game.applyIntent(resolveTap(
           scene.pick(ev.x, ev.y), game.effectiveSelected(), game.player.feetCell(), world, occupied(),
@@ -788,11 +793,11 @@ function hintContext(cell: Cell): HintContext {
     edibleSelected: sel !== 'hand' && isItemId(sel) && ITEMS[sel].edible,
     grumpHere: play.system.grumps.length > 0,
     grumpWaitedSeconds: grumpWait,
-    plantsPaused: play.system.pausedCells(game.farm.plantCells()).length > 0,
+    plantsPaused: play.system.grumps.some(g => g.mood === 0) && game.farm.plantCells().some(c => play.system.pausesCell(c)),
     hasWeapon: WEAPONS.some(id => game.inventory.count(id) > 0),
     weaponSelected: sel !== 'hand' && weaponKind(sel as never) !== null,
     sulkyInView: play.system.grumps.some(g => g.mood === 0 && Math.hypot(g.x - cell[0], g.z - cell[2]) < 24),
-    friendJustMade,
+    friendJustMade: friendHintFor > 0,
   };
 }
 
@@ -989,29 +994,27 @@ let sadClock = 0;
 /** ?debug only: what the last shot was (its weapon, picture and sound). */
 const lastFire = { weapon: '', sfx: '', projectile: '' };
 /** One game-time step of the grump rules (the frame calls it, and so do the debug hooks that skip waiting). */
-function updateGrumpsStep(dt: number): void {
-  const over = game.paused || hud.blockingOverlayOpen || hud.breakOpen || homeFade.running;
+function updateGrumpsStep(dt: number, over = game.grumpActionsPaused()) {
   const res = play.update(dt, {
-    player: game.player.pos, occupied: [...peopleCells(), ...herd.occupiedCells()], plantCells: game.farm.plantCells(),
+    player: game.player.pos, occupied: over ? [] : [...peopleCells(), ...herd.occupiedCells()],
     overlayOpen: over, paused: game.paused, deep: game.isDeep(),
   });
   if (res.spawned) refreshSadMarks();
+  return res;
 }
 function updateGrumps(dt: number, seconds: number): void {
-  const over = game.paused || hud.blockingOverlayOpen || hud.breakOpen || homeFade.running;
-  const res = play.update(dt, {
-    player: game.player.pos, occupied: [...peopleCells(), ...herd.occupiedCells()], plantCells: game.farm.plantCells(),
-    overlayOpen: over, paused: game.paused, deep: game.isDeep(),
-  });
+  const over = game.grumpActionsPaused();
+  const res = updateGrumpsStep(dt, over);
   const frozen = helperDt(over, dt);
+  friendHintFor = Math.max(0, friendHintFor - frozen);
   delayed.update(frozen);
   projectile.update(frozen);
   const p = game.player.pos;
   for (const ev of res.grumps) {
     if (ev.type === 'arrived') {
       const g = play.system.grumps.find(o => o.id === ev.id);
-      if (g && Math.hypot(g.x - p.x, g.z - p.z) <= 12) sfx.plip();
-    } else if (ev.dist <= 10 && !voice.speaking() && !hud.blockingOverlayOpen) {
+      if (g && !game.isDeep() && Math.abs(g.y - p.y) <= GRUMP_LEVEL_RANGE && Math.hypot(g.x - p.x, g.y - p.y, g.z - p.z) <= 12) sfx.plip();
+    } else if (!voice.speaking()) {
       sfx.sulk(ev.dist);
     }
   }
@@ -1020,9 +1023,9 @@ function updateGrumps(dt: number, seconds: number): void {
     if (f) sparkles.burst({ x: f.x, y: f.y + 1.1, z: f.z }, 'heart', 5);
     grumpSay('friendHelps');
   }
-  if (res.spawned) { sfx.plip(); refreshSadMarks(); }
+  if (res.spawned) sfx.plip();
   if (play.system.grumps.length === 0) grumpWait = 0; else if (!over) grumpWait += dt;
-  sadClock += dt;
+  sadClock += frozen;
   if (sadClock >= 0.25) { sadClock = 0; refreshSadMarks(); }
   const cam = scene.camera.position;
   grumpView.sync(

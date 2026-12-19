@@ -49,6 +49,19 @@ describe('grump states and words', () => {
 });
 
 describe('GrumpSystem: moving', () => {
+  test('sulks are silent at depth and use three-dimensional listening distance', () => {
+    const t = setup();
+    const g = t.sys.spawn([10, 1, 10], 'jelly');
+    const listen = (y: number, deep: boolean, x = 10.5) => {
+      g.sulkNoiseIn = 0;
+      return t.sys.update({ ...t.ctx(0.1), player: { x, y, z: 10.5 }, deep }).filter(e => e.type === 'sulk');
+    };
+    expect(listen(1, true)).toEqual([]);
+    expect(listen(8, false)).toEqual([]);
+    expect(listen(6, false, 19.5)).toEqual([]);
+    expect(listen(1, false)).toMatchObject([{ type: 'sulk', id: g.id }]);
+  });
+
   test('grumps stay inside the zone, always standable, after 10,000 simulated seconds with the player walking through', () => {
     for (const seed of [1, 2]) {
       const t = setup(seed);

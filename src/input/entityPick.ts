@@ -86,7 +86,7 @@ export function pickEntity(screen: { x: number; y: number }, entities: readonly 
   return best ? { type: best.type, id: best.id } : null;
 }
 
-export interface EntityBox extends AnimalBox { type: EntityType }
+export interface EntityBox extends AnimalBox { type: EntityType; padScale?: number }
 
 /**
  * The entity the pick ray reaches first (animals and the wizard in one list), or null. As
@@ -96,10 +96,11 @@ export function pickEntityAlongRay(o: V3, d: V3, boxes: readonly EntityBox[], bl
   let best: EntityBox | null = null;
   let bestT = Infinity;
   for (const b of boxes) {
+    const margin = pad * (b.padScale ?? 1);
     const t = rayBoxDistance(
       o, d,
-      [b.min[0] - pad, b.min[1] - pad, b.min[2] - pad],
-      [b.max[0] + pad, b.max[1] + pad, b.max[2] + pad],
+      [b.min[0] - margin, b.min[1] - margin, b.min[2] - margin],
+      [b.max[0] + margin, b.max[1] + margin, b.max[2] + margin],
     );
     if (t === null || (blockT !== null && t >= blockT) || t >= bestT) continue;
     best = b;

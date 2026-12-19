@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
+import { weaponDistance } from '../../src/core/grumpRules';
 import { ItemId } from '../../src/core/items';
 import type { Cell } from '../../src/core/pathfind';
 import { World } from '../../src/core/world';
@@ -88,6 +89,21 @@ describe('resolveTap with grumps and friends', () => {
     expect(c[0]).toBeLessThan(20);
     const tiny = new World(3, 4, 3);
     expect(approachCell(tiny, [1, 1, 1], [0, 1, 0])).toBeNull();
+  });
+
+  it('an out-of-range tap on a step walks to a different tile within actual shot reach', () => {
+    const w = world();
+    w.set(5, 1, 5, BlockId.Stone);
+    const feet: Cell = [5, 2, 5];
+    const position = { x: 12.95, y: 1, z: 5.5 };
+    const dist = weaponDistance({ x: 5.05, y: 2, z: 5.5 }, position);
+    expect(dist).toBeCloseTo(8.17, 2);
+    const intent = resolveTap(null, ItemId.MagicWand, feet, w, [], { grumpHit: { id: 7, dist, cell: [12, 1, 5], position } });
+    expect(intent.kind).toBe('walk');
+    if (intent.kind !== 'walk') return;
+    expect(intent.to).not.toEqual(feet);
+    const [x, y, z] = intent.to;
+    expect(weaponDistance({ x: x + 0.5, y, z: z + 0.5 }, position)).toBeLessThanOrEqual(8);
   });
 });
 

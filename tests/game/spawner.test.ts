@@ -9,7 +9,7 @@ import {
 const BORDER: Cell[] = [[10, 54, 10], [12, 54, 10], [14, 54, 10], [30, 54, 30]];
 const ctx = (over: Partial<SpawnContext> = {}): SpawnContext => ({
   dt: 1, nearFarm: true, plantedCrops: 1, count: 0, hasWeapon: false, overlayOpen: false, paused: false,
-  player: { x: 50, y: 54, z: 50 }, borderCells: BORDER, occupied: [], ...over,
+  player: { x: 50, y: 54, z: 50 }, borderCells: () => BORDER, occupied: [], ...over,
 });
 /** Seconds of near-farm time until the first spawn. */
 const secondsToSpawn = (sp: GrumpSpawner, over: Partial<SpawnContext> = {}, limit = 1000): number => {
@@ -106,7 +106,7 @@ describe('grump spawner', () => {
 
   test('no candidate cell waits with the timer full, and spawns later when one appears', () => {
     const sp = new GrumpSpawner(constant(0.5));
-    for (let i = 0; i < 200; i++) expect(sp.update(ctx({ borderCells: [] }))).toBeNull();
+    for (let i = 0; i < 200; i++) expect(sp.update(ctx({ borderCells: () => [] }))).toBeNull();
     expect(sp.state().timer).toBe(FIRST_SPAWN_SECONDS);
     expect(sp.update(ctx())).not.toBeNull();
   });

@@ -5,7 +5,7 @@ import { BLOCKS, BlockId, isCarriable } from './blocks';
 import { LEGACY_WORLD, ORIGIN, V2_WORLD, WORLD } from './bounds';
 import { GrowthClock, STAGE_MS, TREE_STAGE_MS } from './growth';
 import { Inventory, MAX_STACK } from './inventory';
-import { cleanGrumpFields, grumpsOf, isDefaultStats, type SavedFriend, type SavedGrump, type SavedGrumps, type SavedGrumpStats } from './grumpSave';
+import { cleanGrumpFields, grumpsOf, isDefaultStats, mergeGrumpProgress, type SavedFriend, type SavedGrump, type SavedGrumps, type SavedGrumpStats } from './grumpSave';
 import { isItemId } from './items';
 import { isStandable, settleCell, type Cell } from './pathfind';
 import type { TowerInfo } from './tower';
@@ -587,7 +587,11 @@ function readKey(storage: Storage, key: string): RawRead {
  *  - conflict: the storage turned out to hold a save the running game did not start from. Never overwritten.
  * `pendingMigration` stays true until the migrated v2 save has actually been written.
  */
-interface Session { mode: 'ok' | 'unreadable' | 'conflict'; pendingMigration: boolean }
+interface Session {
+  mode: 'ok' | 'unreadable' | 'conflict';
+  pendingMigration: boolean;
+  grumpStats?: SavedGrumpStats | null;
+}
 const sessions = new WeakMap<Storage, Session>();
 const sessionOf = (storage: Storage): Session => {
   let s = sessions.get(storage);
@@ -630,10 +634,9 @@ function preserveBad(storage: Storage, raw: string): boolean {
  * (v3, v2 or v1); or the stored v3 is damaged (unreadable JSON, not a version 3 save, or skipped
  * edits) and a copy of it cannot first be kept under a `blockpals.save.v3.bad` key. A higher stored
  * `gen` is never lowered, and neither is anything the wizard fields record (a true flag, a
- * counter, a hint): see `mergeWizard`.
+ * counter, a hint). Friends and grump progress are also merged with the stored v3 save.
  */
-// Review ruling #2: the read, merge ("never lower") and write below run in one synchronous task;
-// in real browsers localStorage work in one task cannot interleave with another tab's, so no lock.
+// Keep the read, merge and write synchronous so forced saves can use the current stored progress.
 export function storeSave(storage: Storage | null, data: SaveData): boolean {
   if (!storage) return false;
   try {
@@ -652,21 +655,30 @@ export function storeSave(storage: Storage | null, data: SaveData): boolean {
     let gen: number = data.gen;
     let wizard = data.wizard;
     let flags = data.flags;
+    let grumpProgress: Pick<SaveData, 'friends' | 'grumpStats'> = {};
     if (existing.raw !== null) {
       const stored = parseExisting(existing.raw);
       if (stored && typeof stored.version === 'number' && stored.version > 3) return false;
       const checked = inspectSave(existing.raw, [3]);
       if ((!checked || checked.skipped > 0) && !preserveBad(storage, existing.raw)) return false;
       if (stored && stored.version === 3 && Number.isSafeInteger(stored.gen)) gen = Math.max(gen, stored.gen as number);
-      if (checked) flags = mergeFlags(cleanFlags(data.flags as unknown as Record<string, unknown>), checked.data.flags);
+      if (checked) {
+        flags = mergeFlags(cleanFlags(data.flags as unknown as Record<string, unknown>), checked.data.flags);
+        const storedStats = checked.data.grumpStats;
+        const clockIsCurrent = storedStats
+          ? session.grumpStats?.every((n, i) => n === storedStats[i]) === true
+          : session.grumpStats === null;
+        grumpProgress = mergeGrumpProgress(data, checked.data, clockIsCurrent);
+      }
       if (checked?.data.wizard) {
         const merged = mergeWizard(wizardState(cleanWizard(data.wizard)), wizardState(checked.data.wizard));
         if (!sameWizard(merged, defaultWizard())) wizard = toSaved(merged);
       }
     }
-    const out: SaveData = { ...data, gen, flags };
+    const out: SaveData = { ...data, ...grumpProgress, gen, flags };
     if (wizard) out.wizard = wizard; else delete out.wizard;
     storage.setItem(SAVE_KEY, JSON.stringify(out));
+    session.grumpStats = data.grumpStats ? [...data.grumpStats] : null;
     session.pendingMigration = false;
     return true;
   } catch {
@@ -713,6 +725,8 @@ export function readSave(storage: Storage | null): SaveData | null {
     const v3 = readKey(storage, SAVE_KEY);
     if (!v3.ok) { session.mode = 'unreadable'; return null; }
     const current = inspectSave(v3.raw, [3]);
+    const grumpStats = current?.data.grumpStats;
+    session.grumpStats = grumpStats ? [...grumpStats] : null;
     if (current) {
       if (current.skipped > 0) preserveBad(storage, v3.raw as string); // retried by storeSave if it fails now
       return current.data;

@@ -53,14 +53,14 @@ export function avoidCells(layout: VillageLayout): Set<string> {
 }
 
 /** Standable cells on the outer ring of the zone, not avoided: where a new grump wobbles in from. */
-export function zoneBorder(zone: Rect, world: World, avoid: Set<string>): Cell[] {
+export function zoneBorder(zone: Rect, world: World, avoid: Set<string>, level = ZONE_Y): Cell[] {
   const cells: Cell[] = [];
   for (let x = zone.x0; x <= zone.x1; x++) {
     for (let z = zone.z0; z <= zone.z1; z++) {
       if (x !== zone.x0 && x !== zone.x1 && z !== zone.z0 && z !== zone.z1) continue;
       if (avoid.has(`${x},${z}`)) continue;
       for (const dy of [0, 1, -1]) {
-        const c: Cell = [x, ZONE_Y + dy, z];
+        const c: Cell = [x, level + dy, z];
         if (isStandable(world, c)) { cells.push(c); break; }
       }
     }

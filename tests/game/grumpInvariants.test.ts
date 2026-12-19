@@ -33,7 +33,7 @@ describe('grumps never hurt, never frighten, never lose anything', () => {
       const ctx: GrumpContext = { world: g.world, player, occupied: [], plantCells: [[zone.x0 + 6, ZONE_Y, zone.z0 + 5]], dt: 1 };
       const spawn = spawner.update({
         dt: 1, nearFarm: true, plantedCrops: 1, count: sys.grumps.length, hasWeapon: true, overlayOpen: false, paused: false,
-        player, borderCells: border, occupied: sys.occupiedCells(),
+        player, borderCells: () => border, occupied: sys.occupiedCells(),
       });
       if (spawn) sys.spawn(spawn.cell, spawn.kind);
       sys.update({ ...ctx, dt: 0.25 });

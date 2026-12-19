@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
 import { ItemId } from '../../src/core/items';
-import type { Cell } from '../../src/core/pathfind';
+import { isStandable, type Cell } from '../../src/core/pathfind';
 import { mulberry32 } from '../../src/core/rng';
 import { World } from '../../src/core/world';
 import { Game } from '../../src/game/game';
@@ -9,18 +9,20 @@ import { GrumpPlay, type PlayEnv } from '../../src/game/grumpPlay';
 
 const ZONE = { x0: 4, z0: 4, x1: 36, z1: 30 };
 
-function setup(saved?: ConstructorParameters<typeof GrumpPlay>[0]['saved']) {
+function setup(saved?: ConstructorParameters<typeof GrumpPlay>[0]['saved'], plant = true, avoid = new Set<string>()) {
   const world = new World(48, 10, 40);
   for (let x = 0; x < 48; x++) for (let z = 0; z < 40; z++) world.set(x, 0, z, BlockId.Grass);
   world.clearEdits();
   world.markClean();
   const game = new Game({ world, spawn: { x: 20.5, y: 1, z: 12.5 } });
-  const border: Cell[] = [];
-  for (let x = ZONE.x0; x <= ZONE.x1; x++) border.push([x, 1, ZONE.z0], [x, 1, ZONE.z1]);
-  const play = new GrumpPlay({ game, world, zone: ZONE, avoid: new Set(), border, rng: mulberry32(3), level: 1, saved });
+  if (plant) {
+    game.inventory.add(ItemId.WheatSeed, 1);
+    game.farm.plant([20, 1, 15], ItemId.WheatSeed, []);
+  }
+  const play = new GrumpPlay({ game, world, zone: ZONE, avoid, rng: mulberry32(3), level: 1, saved });
   const player = { x: 5.5, y: 1, z: 5.5 };
   const env = (over: Partial<PlayEnv> = {}): PlayEnv => ({
-    player, occupied: [], plantCells: [[20, 1, 15]], overlayOpen: false, paused: false, deep: false, ...over,
+    player, occupied: [], overlayOpen: false, paused: false, deep: false, ...over,
   });
   return { world, game, play, player, env };
 }
@@ -41,8 +43,8 @@ describe('GrumpPlay', () => {
   });
 
   it('no spawn with no planted crop, far from the farm, in the caves, or with a menu open or the game paused', () => {
-    for (const over of [{ plantCells: [] }, { deep: true }, { overlayOpen: true }, { paused: true }] as Array<Partial<PlayEnv>>) {
-      const t = setup();
+    for (const over of [{}, { deep: true }, { overlayOpen: true }, { paused: true }]) {
+      const t = setup(undefined, Object.keys(over).length > 0);
       t.player.x = 20.5; t.player.z = 28.5;
       run(t, 600, over);
       expect(t.play.system.grumps.length, JSON.stringify(over)).toBe(0);
@@ -52,6 +54,50 @@ describe('GrumpPlay', () => {
     far.player.x = 20.5; far.player.z = 100;
     run(far, 600);
     expect(far.play.system.grumps.length).toBe(0);
+  });
+
+  it.each(['building', 'digging'])('rechecks a cached border site after %s', edit => {
+    const site: Cell = [36, 1, 30];
+    const avoid = new Set<string>();
+    for (let x = ZONE.x0; x <= ZONE.x1; x++) {
+      for (let z = ZONE.z0; z <= ZONE.z1; z++) {
+        if (x !== site[0] || z !== site[2]) avoid.add(`${x},${z}`);
+      }
+    }
+    const t = setup({ grumps: [], friends: [], stats: [0, 45, 45, 0] }, true, avoid);
+    expect(t.play.update(0.5, t.env({ occupied: [site] })).spawned).toBeNull();
+    t.world.set(36, edit === 'building' ? 1 : 0, 30, edit === 'building' ? BlockId.Stone : BlockId.Air);
+    const result = t.play.update(0.5, t.env()).spawned;
+    if (edit === 'digging') expect(result).toBeNull();
+    else {
+      expect(result?.y).toBe(2);
+      expect(isStandable(t.world, [36, result!.y, 30])).toBe(true);
+    }
+    if (!result) {
+      t.world.set(36, 0, 30, BlockId.Grass);
+      expect(t.play.update(0.5, t.env()).spawned?.y).toBe(1);
+    }
+  });
+
+  it('skips plant reads underground without visitors or behind a menu, and reuses the active snapshot', () => {
+    const t = setup();
+    const farm = t.game.farm;
+    const cells = farm.plantCells();
+    const plantCells = vi.spyOn(farm, 'plantCells');
+    const map = vi.spyOn(cells, 'map');
+    run(t, 2, { deep: true });
+    run(t, 2, { overlayOpen: true });
+    expect(plantCells).not.toHaveBeenCalled();
+    run(t, 2);
+    expect(map).not.toHaveBeenCalled();
+    t.play.system.spawn([20, 1, 14], 'jelly');
+    run(t, 2);
+    expect(map).toHaveBeenCalledTimes(1);
+    expect(farm.plantCells()).toBe(cells);
+    map.mockRestore();
+    farm.harvest([20, 1, 15]);
+    expect(farm.plantCells()).toEqual([]);
+    expect(farm.plantCells()).not.toBe(cells);
   });
 
   it('a menu open pauses everything: grumps stand still, friend jobs and spawns wait', () => {
@@ -94,7 +140,7 @@ describe('GrumpPlay', () => {
   });
 
   it('friend jobs help a growing plant through Farm.help every 240 s of play time', () => {
-    const t = setup();
+    const t = setup(undefined, false);
     t.game.inventory.add(ItemId.WheatSeed, 1);
     expect(t.game.farm.plant([20, 1, 15], ItemId.WheatSeed, [])).toBe(true);
     t.play.system.makeFriend(t.play.system.spawn([20, 1, 14], 'jelly').id);

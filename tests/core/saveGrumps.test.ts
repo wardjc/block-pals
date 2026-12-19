@@ -45,6 +45,33 @@ describe('grump save fields (additive, on the v3 key)', () => {
     for (const k of ['grumps', 'friends', 'grumpStats']) expect(k in data).toBe(false);
   });
 
+  test('a forced save from an older tab preserves friends, cheer count and spawner stats', () => {
+    const tab = (): Storage => new Proxy(localStorage, {
+      get: (storage, key) => {
+        const value = Reflect.get(storage, key);
+        return typeof value === 'function' ? value.bind(storage) : value;
+      },
+    });
+    const older = tab(), active = tab();
+    const first = f(inZone.x, inZone.z) as NonNullable<SaveData['friends']>[number];
+    const second = f(inZone.x + 2, inZone.z, 1, 1) as typeof first;
+    expect(storeSave(active, { ...base(), friends: [first], grumpStats: [5, 6, 110, 1] })).toBe(true);
+    const stale = readSave(older)!;
+    expect(storeSave(active, { ...base(), friends: [first, second], grumpStats: [10, 22, 120, 1] })).toBe(true);
+    expect(storeSave(older, stale)).toBe(true);
+    expect(readSave(active)).toMatchObject({ friends: [first, second], grumpStats: [10, 22, 120, 1] });
+    expect(storeSave(older, base())).toBe(true);
+    expect(readSave(active)).toMatchObject({ friends: [first, second], grumpStats: [10, 22, 120, 1] });
+    expect(localStorage.getItem(LEGACY_SAVE_KEY)).toBeNull();
+    expect(localStorage.getItem(V2_SAVE_KEY)).toBeNull();
+  });
+
+  test('the current tab can save a new spawn interval and a reset timer', () => {
+    expect(storeSave(localStorage, { ...base(), grumpStats: [5, 119, 120, 1] })).toBe(true);
+    expect(storeSave(localStorage, { ...base(), grumpStats: [5, 0, 105, 1] })).toBe(true);
+    expect(readSave(localStorage)?.grumpStats).toEqual([5, 0, 105, 1]);
+  });
+
   test('new fields round-trip (grumps, friends, stats, hints, a weapon in items and not in inventory)', () => {
     const game = new Game(world);
     game.inventory.add(ItemId.MagicWand, 1);

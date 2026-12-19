@@ -1,4 +1,4 @@
-import { HITS_TO_CHEER, becomesFriend } from '../core/grumpRules';
+import { GRUMP_LEVEL_RANGE, HITS_TO_CHEER, becomesFriend } from '../core/grumpRules';
 import type { SavedFriend, SavedGrump } from '../core/grumpSave';
 import type { Rect } from '../core/houses';
 import { isStandable, settleCell, type Cell } from '../core/pathfind';
@@ -52,7 +52,9 @@ export interface GrumpContext {
   player: PlayerPos;
   /** Cells other bodies stand in (him, Pip, villagers, animals). */
   occupied: Cell[];
-  plantCells: Cell[];
+  /** A stable snapshot. A change to plant membership provides a new array. */
+  plantCells: readonly Cell[];
+  deep?: boolean;
   dt: number;
 }
 export type GrumpEvent = { type: 'arrived'; id: number } | { type: 'sulk'; id: number; dist: number };
@@ -70,6 +72,8 @@ export class GrumpSystem {
   friends: Friend[] = [];
   private nextId = 1;
   private readonly spots = new Map<string, Spot>();
+  private plantCells: readonly Cell[] | undefined;
+  private plantKeys = new Set<string>();
 
   /** `level` is the farm's feet level: when given, nothing is ever lifted or restored more than one block off it. */
   constructor(private readonly rng: () => number, private readonly zone: Rect, private readonly avoid: Set<string>, private readonly level?: number) {}
@@ -180,13 +184,16 @@ export class GrumpSystem {
   }
 
   update(raw: GrumpContext): GrumpEvent[] {
-    if (!(raw.dt > 0) || !Number.isFinite(raw.dt)) return [];
+    if (!(raw.dt > 0) || !Number.isFinite(raw.dt) || (this.grumps.length === 0 && this.friends.length === 0)) return [];
     const ctx: GrumpContext = raw.dt <= MAX_DT ? raw : { ...raw, dt: MAX_DT };
     const events: GrumpEvent[] = [];
     const occ = this.occupancy(ctx);
-    const plants = new Set(ctx.plantCells.map(c => key3(c[0], c[1], c[2])));
-    for (const g of this.grumps) this.updateGrump(g, ctx, occ, plants, events);
-    for (const f of this.friends) this.updateFriend(f, ctx, occ, plants);
+    if (ctx.plantCells !== this.plantCells) {
+      this.plantCells = ctx.plantCells;
+      this.plantKeys = new Set(ctx.plantCells.map(c => key3(c[0], c[1], c[2])));
+    }
+    for (const g of this.grumps) this.updateGrump(g, ctx, occ, this.plantKeys, events);
+    for (const f of this.friends) this.updateFriend(f, ctx, occ, this.plantKeys);
     return events;
   }
 
@@ -198,7 +205,10 @@ export class GrumpSystem {
     const distance = within(g, ctx.player);
     g.sulkNoiseIn -= dt;
     if (g.sulkNoiseIn <= 0) {
-      if (g.mood === 0 && distance <= 10) events.push({ type: 'sulk', id: g.id, dist: distance });
+      if (!ctx.deep && g.mood === 0 && Math.abs(g.y - ctx.player.y) <= GRUMP_LEVEL_RANGE) {
+        const audibleDistance = Math.hypot(distance, g.y - ctx.player.y);
+        if (audibleDistance <= 10) events.push({ type: 'sulk', id: g.id, dist: audibleDistance });
+      }
       g.sulkNoiseIn = 12;
     }
     const cropGone = g.crop !== null && !plants.has(key3(g.crop[0], g.crop[1], g.crop[2]));
@@ -343,7 +353,8 @@ export class GrumpSystem {
     return false;
   }
 
-  pausedCells(plants: Cell[]): Cell[] {
+  pausedCells(plants: readonly Cell[]): Cell[] {
+    if (!this.grumps.some(g => g.mood === 0)) return [];
     return plants.filter(c => this.pausesCell(c));
   }
 
@@ -418,7 +429,7 @@ export const CAP_WITHOUT_WEAPON = 1;
 
 export interface SpawnContext {
   dt: number; nearFarm: boolean; plantedCrops: number; count: number; hasWeapon: boolean;
-  overlayOpen: boolean; paused: boolean; player: PlayerPos; borderCells: Cell[]; occupied: Cell[];
+  overlayOpen: boolean; paused: boolean; player: PlayerPos; borderCells: () => Cell[]; occupied: Cell[];
 }
 export interface SpawnerState { timer: number; interval: number; first: boolean }
 
@@ -446,8 +457,9 @@ export class GrumpSpawner {
     this.timer = Math.min(this.interval, this.timer + ctx.dt);
     if (this.timer < this.interval) return null;
     const busy = new Set(ctx.occupied.map(c => key3(c[0], c[1], c[2])));
-    const options = ctx.borderCells.filter(c =>
-      Math.hypot(c[0] + 0.5 - ctx.player.x, c[2] + 0.5 - ctx.player.z) >= SPAWN_MIN_PLAYER && !busy.has(key3(c[0], c[1], c[2])));
+    const options = ctx.borderCells().filter(([x, y, z]) =>
+      Math.hypot(x + 0.5 - ctx.player.x, z + 0.5 - ctx.player.z) >= SPAWN_MIN_PLAYER
+      && !busy.has(key3(x, y, z)) && !busy.has(key3(x, y + 1, z)));
     if (options.length === 0) return null; // wait with the timer full and try again next second
     const cell = options[Math.floor(this.rng() * options.length)];
     const kind = this.rng() < 0.5 ? 'jelly' : 'cloud';

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { GrumpSystem } from '../../src/game/grumps';
+import { pickEntityAlongRay } from '../../src/input/entityPick';
 import { mulberry32 } from '../../src/core/rng';
 import {
   GRUMP_MAX_SIZE, GRUMP_MAX_TRIANGLES, GRUMP_VIEW_RANGE, GrumpView, disposeGrumpGeometry, grumpParts, makeGrumpModel, spawnScale, wobble,
@@ -157,6 +158,23 @@ describe('GrumpView', () => {
 });
 
 describe('spawn-in and wobble', () => {
+  it('a pick ray beside a tiny grump reaches the ground until the grump grows into that space', () => {
+    const scene = new THREE.Scene();
+    const view = new GrumpView(scene);
+    const system = new GrumpSystem(() => 0, { x0: 0, x1: 20, z0: 0, z1: 20 }, new Set());
+    const grump = system.spawn([8, 1, 8], 'jelly');
+    const pick = (offset: number) => {
+      const { x, y, z } = scene.children[0].position;
+      return pickEntityAlongRay({ x: x + offset, y: y + 0.1, z: z + 2 }, { x: 0, y: 0, z: -1 }, view.boxes(), 3);
+    };
+    view.sync(system, () => true, 0, () => 0);
+    expect(pick(0)).toEqual({ type: 'grump', id: grump.id });
+    expect(pick(0.45)).toBeNull();
+    grump.spawnT = 1;
+    view.sync(system, () => true, 0, () => 0);
+    expect(pick(0.45)).toEqual({ type: 'grump', id: grump.id });
+  });
+
   it('spawn-in scales from 0.2 to 1 over 1 s and never exceeds 1.06 in any frame', () => {
     expect(spawnScale(0)).toBeCloseTo(0.2, 5);
     expect(spawnScale(1)).toBeCloseTo(1, 5);
