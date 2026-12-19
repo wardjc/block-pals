@@ -40,6 +40,16 @@ describe('hotbar', () => {
     expect(els[1].querySelector('.count')!.textContent).toBe('1');
   });
 
+  test('the backpack button is available with an empty inventory', () => {
+    const { root, hud, calls } = make();
+    hud.render(hudStateFor([], 'hand', false));
+    const bag = root.querySelector('.bag-btn')!;
+    expect(bag.querySelector('.backpack-picture')).not.toBeNull();
+    expect(root.querySelector('.craft-btn')!.textContent).toBe('🔨');
+    click(bag);
+    expect(calls.bag).toBe(1);
+  });
+
   test('10 stacks show 8 plus a bag slot', () => {
     const { root, hud, calls } = make();
     const state = hudStateFor(stacks(BLOCKS_10), 'hand', false);

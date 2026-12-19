@@ -1,5 +1,12 @@
 import { ITEMS, isItemId, type StackId } from '../core/items';
 
+export function backpackPicture(): HTMLElement {
+  const picture = document.createElement('span');
+  picture.className = 'backpack-picture';
+  picture.setAttribute('aria-hidden', 'true');
+  return picture;
+}
+
 /**
  * The picture for a bag stack: a block is its atlas tile (an img), an item is its emoji with an
  * optional small badge (a seed shows which crop it grows). Pure DOM, no text needed to read it.

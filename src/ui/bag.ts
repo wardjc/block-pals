@@ -1,7 +1,7 @@
 import { ITEMS, isItemId, stackName, type StackId } from '../core/items';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
-import { stackPicture } from './picture';
+import { backpackPicture, stackPicture } from './picture';
 
 /** Counts up to this many are also drawn as dots (a picture of the number for a child who cannot read yet). */
 export const MAX_DOTS = 20;
@@ -25,6 +25,8 @@ export interface BagDeps {
 export class BagTray {
   private readonly el = document.createElement('div');
   private readonly grid = document.createElement('div');
+  private readonly closeButton = document.createElement('button');
+  private returnFocus: HTMLElement | null = null;
   private open_ = false;
   private focus = 0;
   private padX = 0;
@@ -33,16 +35,30 @@ export class BagTray {
   constructor(root: HTMLElement, private readonly deps: BagDeps) {
     this.el.className = 'bag-tray';
     this.el.hidden = true;
+    this.el.setAttribute('role', 'dialog');
+    this.el.setAttribute('aria-label', 'Backpack');
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click'])
       this.el.addEventListener(type, e => e.stopPropagation());
     this.grid.className = 'bag-grid';
-    const close = document.createElement('button');
+    const close = this.closeButton;
     close.type = 'button';
     close.className = 'bag-close';
     close.textContent = '✖';
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', () => this.close());
-    this.el.append(this.grid, close);
+    const header = document.createElement('header');
+    header.className = 'bag-header';
+    header.append(backpackPicture(), close);
+    const shell = document.createElement('div');
+    shell.className = 'bag-shell';
+    shell.append(header, this.grid);
+    this.el.append(shell);
+    this.el.addEventListener('keydown', e => {
+      if (e.key === 'Escape') this.close();
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.padMove(e.key === 'ArrowLeft' ? -1 : 1);
+      else return;
+      e.preventDefault();
+    });
     root.appendChild(this.el);
   }
 
@@ -52,6 +68,7 @@ export class BagTray {
 
   open(): void {
     if (this.open_) return;
+    this.returnFocus = document.activeElement as HTMLElement | null;
     this.open_ = true;
     this.padX = 0;
     const stacks = this.deps.stacks();
@@ -59,6 +76,7 @@ export class BagTray {
     this.focus = Math.max(0, stacks.findIndex(s => s.id === cur));
     this.el.hidden = false;
     this.render();
+    if (stacks.length === 0) this.closeButton.focus();
     this.deps.onOpenChange(true);
   }
 
@@ -67,6 +85,7 @@ export class BagTray {
     this.open_ = false;
     this.el.hidden = true;
     this.deps.onOpenChange(false);
+    this.returnFocus?.focus({ preventScroll: true });
   }
 
   /** Moves the pad highlight by dx (-1 or 1), wrapping round. */
@@ -103,7 +122,9 @@ export class BagTray {
 
   private refreshFocus(): void {
     [...this.grid.children].forEach((c, i) => c.classList.toggle('focus', i === this.focus));
-    (this.grid.children[this.focus] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' }); // the bag scrolls on small screens
+    const stack = this.grid.children[this.focus] as HTMLElement | undefined;
+    stack?.focus({ preventScroll: true });
+    stack?.scrollIntoView?.({ block: 'nearest' });
   }
 
   private render(): void {
@@ -122,6 +143,10 @@ export class BagTray {
       dots.className = 'bag-dots';
       for (let d = 0; count <= MAX_DOTS && d < count; d++) dots.appendChild(document.createElement('i'));
       b.append(stackPicture(id, this.deps.iconFor, 'bag-pic'), digit, dots);
+      b.addEventListener('focus', () => {
+        this.focus = i;
+        [...this.grid.children].forEach((c, index) => c.classList.toggle('focus', index === i));
+      });
       b.addEventListener('click', e => {
         e.stopPropagation();
         this.focus = i;
