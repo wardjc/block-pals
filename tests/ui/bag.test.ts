@@ -32,13 +32,14 @@ describe('BagTray', () => {
   test('lists every stack with its digit; dots equal the count up to 20 and none above', () => {
     const { root, bag } = make(some);
     bag.open();
-    expect(root.querySelector('.bag-header .backpack-picture')).not.toBeNull();
+    expect(root.querySelector('.bag-header .backpack-picture svg')).not.toBeNull();
     const els = items(root);
     expect(els.length).toBe(5);
     expect(MAX_DOTS).toBe(20);
     const read = (el: HTMLElement) => [el.querySelector('.bag-digit')!.textContent, el.querySelectorAll('.bag-dots i').length];
     expect(els.map(read)).toEqual([['5', 5], ['20', 20], ['21', 0], ['99', 0], ['1', 1]]);
-    expect(els[1].querySelector('.pic-badge')!.textContent).toBe('🌾');
+    expect(els[1].querySelector('.pic-item')!.getAttribute('data-item')).toBe(String(ItemId.WheatSeed));
+    expect(els[1].querySelector('.pic-item svg')).not.toBeNull();
     expect(els[0].querySelector('img')!.getAttribute('src')).toBe(`tile-${BlockId.Wood}`);
   });
 

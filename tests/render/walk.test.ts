@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { HERO_IDS, HERO_MODELS, makeHeroA } from '../../src/render/variants';
+import { HERO_IDS, HERO_MODELS, makeHeroModel } from '../../src/render/variants';
 import {
   animatePlayerWalk, animatePalTrot, makePalModel, makeWalkState, walkPose, WALK_SPEED,
   type WalkPose,
@@ -31,20 +31,20 @@ describe('walkPose', () => {
   });
 });
 
-describe('animatePlayerWalk', () => {
+describe.each(HERO_IDS)('animatePlayerWalk on variant %s', id => {
   const rot = (m: THREE.Group): number[] => ['legL', 'legR', 'armL', 'armR'].map(k => (m.userData[k] as THREE.Object3D).rotation.x);
   it('two steps per second at full speed: one cycle in 1 s of walking', () => {
-    const m = makeHeroA(); const st = makeWalkState();
+    const m = makeHeroModel(id); const st = makeWalkState();
     for (let i = 0; i < 60; i++) animatePlayerWalk(m, st, 1 / 60, WALK_SPEED / 60);
     expect(st.phase).toBeCloseTo(2 * Math.PI, 1);
   });
   it('phase follows distance, not time (half the speed, half the phase)', () => {
-    const a = makeHeroA(); const b = makeHeroA(); const sa = makeWalkState(); const sb = makeWalkState();
+    const a = makeHeroModel(id); const b = makeHeroModel(id); const sa = makeWalkState(); const sb = makeWalkState();
     for (let i = 0; i < 60; i++) { animatePlayerWalk(a, sa, 1 / 60, WALK_SPEED / 60); animatePlayerWalk(b, sb, 1 / 60, WALK_SPEED / 120); }
     expect(sb.phase).toBeCloseTo(sa.phase / 2, 1);
   });
   it('limbs move while walking and ease back to neutral within ~0.3 s of stopping, without snapping', () => {
-    const m = makeHeroA(); const st = makeWalkState();
+    const m = makeHeroModel(id); const st = makeWalkState();
     for (let i = 0; i < 40; i++) animatePlayerWalk(m, st, 1 / 60, WALK_SPEED / 60);
     const walking = rot(m);
     expect(Math.max(...walking.map(Math.abs))).toBeGreaterThan(0.2);
@@ -62,12 +62,12 @@ describe('animatePlayerWalk', () => {
     expect(m.position.y).toBe(0);
   });
   it('a teleport (huge displacement in one frame) does not swing the limbs', () => {
-    const m = makeHeroA(); const st = makeWalkState();
+    const m = makeHeroModel(id); const st = makeWalkState();
     animatePlayerWalk(m, st, 1 / 60, 40);
     expect(st.phase).toBe(0);
   });
   it('idle pose is the model as built', () => {
-    const m = makeHeroA(); const st = makeWalkState();
+    const m = makeHeroModel(id); const st = makeWalkState();
     animatePlayerWalk(m, st, 1 / 60, 0);
     expect(rot(m)).toEqual([0, 0, 0, 0]);
   });

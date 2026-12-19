@@ -227,7 +227,7 @@ test.describe('eating and the farm', () => {
       expect((await page.evaluate(() => (window.__debug as unknown as FarmDbg).flags())).fernSeeds).toBeUndefined();
       return;
     }
-    await expect.poll(() => page.locator('.bubble-picture').textContent(), { timeout: 40_000 }).toBe('🌱');
+    await expect(page.locator('.bubble-picture[aria-label="wheat seeds"] svg')).toBeVisible({ timeout: 40_000 });
     expect([await count(page, WHEAT_SEED), await count(page, CARROT_SEED), await count(page, 102), await count(page, SAPLING)]).toEqual([5, 5, 5, 2]);
     expect((await page.evaluate(() => (window.__debug as unknown as FarmDbg).flags())).fernSeeds).toBe(true);
     await expect.poll(() => page.evaluate(() => (window.__debug as unknown as FarmDbg).voiceLast()), { timeout: 15_000 }).toMatchObject({ key: expect.stringMatching(/^fern\//) });

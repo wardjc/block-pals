@@ -132,8 +132,8 @@ world.onChange((x, y, z) => scene.markSectionDirty(x, y, z));
 
 const storedHero = loadHero(storage);
 let hero = storedHero ?? 'A';
-const heroModels = { A: makeHeroModel('A'), B: makeHeroModel('B'), C: makeHeroModel('C') };
-let playerModel = heroModels[hero];
+const heroModels: Partial<Record<HeroId, ReturnType<typeof makeHeroModel>>> = {};
+let playerModel = heroModels[hero] = makeHeroModel(hero);
 scene.add(playerModel);
 
 // Pip follows the player; Pal holds the logic, main.ts only voices and draws it.
@@ -152,7 +152,7 @@ for (const def of VILLAGERS) {
   scene.add(model);
   villagers.push({ id: def.id, model, cell: house.npcSpot });
 }
-// A picture sign over every door (house -> emoji), floating just in front of the wall.
+// A picture sign over every door, floating just in front of the wall.
 for (const house of village.houses) {
   const emblem = makeEmblem(DOOR_EMBLEMS[house.id]);
   placeEmblem(emblem, house);
@@ -270,7 +270,7 @@ game.on(e => {
   if (e.type === 'fed') {
     sfx.gift();
     sparkles.burst(at, 'heart');
-    hud.showBubble(ITEMS[e.gift].icon);
+    hud.showBubble(e.gift);
     react(e.gift === ItemId.Egg ? 'gotEgg' : e.gift === ItemId.Milk ? 'gotMilk' : e.gift === ItemId.Wool ? 'gotWool' : 'fedAnimal');
   } else if (e.type === 'petted' || e.type === 'resting') {
     sfx.pet();
@@ -322,7 +322,7 @@ game.on(e => {
       const at = { x: e.at.x, y: e.at.y + 0.6, z: e.at.z };
       if (e.friend) { sparkles.burst(at, 'heart', 10); sparkles.burst(at, 'star', 8); sfx.friendChime(); }
       else { sparkles.burst(at, 'confetti', 24); sfx.confetti(); }
-      if (e.reward.length > 0) hud.showBubble(ITEMS[e.reward[0].id].icon);
+      if (e.reward.length > 0) hud.showBubble(e.reward[0].id);
       refreshSadMarks();
       if (e.friend) friendHintFor = 8;
       else { grumpSay('cheeredUp'); if (e.reward.length > 0) delayed.after(4.5, () => grumpSay('grumpGift')); }
@@ -343,7 +343,7 @@ function react(key: LineKey): void {
 game.on(e => {
   if (e.type !== 'ate') return;
   if (e.id === ItemId.Milk) sfx.drink(); else sfx.munch();
-  eatEmoji = ITEMS[e.id].icon;
+  eatItem = e.id;
 });
 
 game.on(e => {
@@ -352,14 +352,14 @@ game.on(e => {
   else if (e.type === 'walking') { sfx.walk(); scene.showMarker(e.to); }
 });
 
-let eatEmoji = '🍎';
+let eatItem = ItemId.Apple;
 let eatBite = 0;
 let eatPosed = false;
 let hudRevision = -1;
 let hudSelected: StackId | 'hand' | null = null;
 const bagStacks = (): Array<{ id: StackId; count: number }> =>
   game.inventory.slots().map(id => ({ id, count: game.inventory.count(id) }));
-/** Blocks are atlas tiles; items draw as emoji pictures, so they have no tile url. */
+/** Blocks are atlas tiles; items have their own SVGs, so they have no tile url. */
 const stackIcon = (id: StackId): string => (isItemId(id) ? '' : scene.atlas.iconDataUrl(id));
 function renderHud(): void {
   const sel = game.effectiveSelected();
@@ -559,7 +559,7 @@ const heroPicker = new HeroPicker(
       if (eatPosed) setEatPose(playerModel, 0, 0);
       playerModel.removeFromParent();
       hero = id;
-      playerModel = heroModels[id];
+      playerModel = heroModels[id] ??= makeHeroModel(id);
       scene.add(playerModel);
     }
     sfx.unlock();
@@ -986,7 +986,7 @@ function updateVillage(dt: number): void {
   if (hello) {
     const def = villagerById[hello];
     let text = pickVillagerLine(hello, lastHello[hello]);
-    let icon = def.icon;
+    let icon: string | ItemId = def.icon;
     let word: string | undefined = 'Hi!';
     if (hello === 'fern') {
       // Her first hello gives the starter seeds (once per save); later she tops up an empty bag. Saved at once.
@@ -994,7 +994,7 @@ function updateVillage(dt: number): void {
       if (gift) {
         const pool = gift.kind === 'seedGift' ? FERN_LINES.seedGift : FERN_LINES.moreSeeds;
         text = pool.filter(l => l !== lastHello.fern)[Math.floor(Math.random() * Math.max(1, pool.length - 1))] ?? pool[0];
-        icon = '🌱';
+        icon = ItemId.WheatSeed;
         word = undefined;
         sfx.gift();
         renderHud();
@@ -1111,7 +1111,7 @@ function updateGrumps(dt: number, seconds: number): void {
 function updateEating(): void {
   const e = game.eating;
   if (e.active) {
-    setEatPose(playerModel, e.progress, e.bite, eatEmoji);
+    setEatPose(playerModel, e.progress, e.bite, eatItem);
     if (e.bite > eatBite) {
       eatBite = e.bite;
       const q = game.player.pos;
@@ -1397,8 +1397,7 @@ function frame(now: number): void {
 
   if (heroPicker.isOpen) {
     if (!loadingHidden) hideLoading();
-    const { direction, confirm } = pad.pollMenu(now);
-    heroPicker.padInput(direction, confirm);
+    heroPicker.padInput(pad.pollMenu(now));
     requestAnimationFrame(frame);
     return;
   }

@@ -1,7 +1,8 @@
 import { ITEMS, isItemId, stackName, type StackId } from '../core/items';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
-import { backpackPicture, stackPicture } from './picture';
+import { stackPicture, svgPicture } from './picture';
+import { controlIcons } from './icons';
 
 /** Counts up to this many are also drawn as dots (a picture of the number for a child who cannot read yet). */
 export const MAX_DOTS = 20;
@@ -48,7 +49,7 @@ export class BagTray {
     close.addEventListener('click', () => this.close());
     const header = document.createElement('header');
     header.className = 'bag-header';
-    header.append(backpackPicture(), close);
+    header.append(svgPicture(controlIcons.backpack, 'backpack-picture'), close);
     const shell = document.createElement('div');
     shell.className = 'bag-shell';
     shell.append(header, this.grid);

@@ -108,10 +108,129 @@ export function makeHeroC(): THREE.Group {
   return model;
 }
 
-export const HERO_IDS = ['A', 'B', 'C'] as const;
+// Dimensions and centres in thousandths of a block. Each layer sinks into its backing.
+function brick(parent: THREE.Group, colour: number, w: number, h: number, d: number,
+  x: number, y: number, z: number) {
+  box(w / 1000, h / 1000, d / 1000, colour, x / 1000, y / 1000, z / 1000, parent);
+}
+
+const sides = [-1, 1];
+const cream = 0xfff2cd;
+const honey = 0xffb429;
+const berry = 0xf14b5b;
+const lagoon = 0x13b9ac;
+
+function coatedChild(skin: number, top: number, pants: number, boots: number) {
+  const model = new THREE.Group();
+  const legL = new THREE.Group();
+  legL.position.set(-0.13, 0.5, 0);
+  brick(legL, pants, 232, 410, 268, 0, -177, 0);
+  brick(legL, boots, 254, 162, 354, 0, -395, 29);
+  brick(legL, cream, 250, 53, 362, 0, -473.5, 30);
+  const legR = legL.clone();
+  legR.position.x = 0.13;
+
+  brick(model, top, 556, 605, 376, 0, 785, 0);
+  const armL = new THREE.Group();
+  armL.position.set(-0.36, 1.05, 0);
+  brick(armL, top, 218, 430, 288, 0, -166, 0);
+  brick(armL, skin, 199, 176, 256, 0, -436, 15);
+  const armR = armL.clone();
+  armR.position.x = 0.36;
+
+  const head = new THREE.Group();
+  head.position.y = 1.06;
+  brick(head, skin, 736, 655, 630, 0, 319, 12);
+  model.add(legL, legR, armL, armR, head);
+  model.userData = { legL, legR, armL, armR, head };
+  return { head, model };
+}
+
+function expression(head: THREE.Group, blush: number, laugh = false) {
+  const cocoa = 0x462832;
+  for (const s of sides) {
+    const x = s * 166;
+    brick(head, blush, 117, 61, 19, s * 261, 201, 328);
+    if (laugh) {
+      // Little upside-down U's.
+      brick(head, cocoa, 97, 39, 22, x, 325, 330);
+      for (const end of sides)
+        brick(head, cocoa, 35, 51, 19, x + end * 47, 297, 329);
+    } else {
+      brick(head, cocoa, 101, 104, 22, x, 306, 330);
+      brick(head, 0xffffff, 41, 40, 14, x - 21, 330, 342);
+    }
+    brick(head, 0x732e37, 46, 50, 21, s * 94, 196, 330);
+  }
+  brick(head, 0x732e37, 171, laugh ? 115 : 78, 24, 0, laugh ? 153 : 164, 332);
+  brick(head, 0xff8580, 104, laugh ? 46 : 32, 14, 0, laugh ? 122 : 144, 345);
+}
+
+/** Honey bear raincoat with a teal pouch and matching wellies. */
+export function makeHeroD() {
+  const { head, model } = coatedChild(0xffc490, honey, 0x35558b, lagoon);
+  expression(head, 0xff8071);
+  brick(head, honey, 798, 737, 599, 0, 345, -54);
+  brick(head, honey, 806, 159, 724, 0, 642, -5);
+  for (const s of sides) {
+    brick(head, honey, 86, 578, 419, s * 369, 302, 124);
+    brick(head, honey, 195, 192, 158, s * 292, 764, 67);
+    brick(head, 0xec7936, 105, 100, 34, s * 292, 758, 147);
+  }
+  brick(head, 0x81432c, 387, 95, 133, -105, 548, 281);
+  brick(head, 0xa65932, 161, 122, 91, -201, 523, 310);
+  brick(model, lagoon, 587, 101, 427, 0, 1017, 4);
+  brick(model, lagoon, 335, 160, 45, 0, 677, 190);
+  brick(model, cream, 128, 36, 22, 0, 737, 214);
+  return model;
+}
+
+/** Strawberry cap, leaf tuft and garden dungarees. */
+export function makeHeroE() {
+  const denim = 0x3365b2;
+  const { head, model } = coatedChild(0xad6241, 0x64e1b2, denim, berry);
+  expression(head, 0xf58276, true);
+  brick(head, 0x422637, 761, 598, 345, 0, 310, -178);
+  for (const s of sides) {
+    brick(head, 0x512937, 120, 345, 503, s * 356, 404, 39);
+    brick(model, denim, 86, 277, 36, s * 174, 904, 193);
+    brick(model, honey, 58, 59, 23, s * 174, 842, 223);
+  }
+  brick(model, denim, 567, 384, 399, 0, 675, 9);
+  brick(head, berry, 788, 191, 707, 0, 641, -6);
+  brick(head, 0xff6365, 833, 100, 765, 0, 558, 24);
+  brick(head, 0x14875b, 86, 152, 93, -24, 786, -12);
+  brick(head, 0x66ca47, 196, 85, 125, 91, 807, 3);
+  return model;
+}
+
+/** Sky explorer with chunky flying goggles and a trailing scarf. */
+export function makeHeroF() {
+  const blue = 0x337bdc;
+  const { head, model } = coatedChild(0xe99b68, blue, 0x37437a, honey);
+  expression(head, 0xff7866);
+  brick(head, blue, 783, 694, 523, 0, 357, -90);
+  brick(head, blue, 795, 309, 705, 0, 668, -9);
+  brick(head, 0x75caff, 604, 86, 594, 0, 816, -18);
+  brick(head, 0x243863, 818, 93, 731, 0, 633, -6);
+  for (const s of sides) {
+    brick(head, blue, 118, 277, 424, s * 377, 373, 38);
+    brick(head, honey, 280, 206, 87, s * 164, 630, 362);
+    brick(head, 0x156288, 214, 142, 39, s * 164, 631, 399);
+    brick(head, 0x8eedff, 91, 39, 14, s * 164 - 36, 661, 421);
+  }
+  brick(model, berry, 604, 116, 461, 0, 1009, 3);
+  brick(model, 0xff6254, 153, 289, 66, 122, 873, 224);
+  brick(model, berry, 423, 404, 202, 0, 786, -261);
+  return model;
+}
+
+export const HERO_IDS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 export type HeroId = typeof HERO_IDS[number];
 
-export const HERO_MODELS = { A: makeHeroA, B: makeHeroB, C: makeHeroC };
+export const HERO_MODELS: Record<HeroId, () => THREE.Group> = {
+  A: makeHeroA, B: makeHeroB, C: makeHeroC, D: makeHeroD, E: makeHeroE, F: makeHeroF,
+};
 
 /** One draw call for the body and one for each moving part. */
 export function makeHeroModel(id: HeroId): THREE.Group {

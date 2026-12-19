@@ -41,7 +41,7 @@ function coplanarPairs(root: THREE.Object3D): string[] {
 }
 
 describe('no two parts share a coplanar face (z-fighting)', () => {
-  it.each(HERO_IDS)('player variant %s', id => {
+  it.each(HERO_IDS)('player variant %s has no overlapping faces on the same plane', id => {
     expect(coplanarPairs(HERO_MODELS[id]())).toEqual([]);
   });
   it('Pip', () => { expect(coplanarPairs(makePalModel())).toEqual([]); });

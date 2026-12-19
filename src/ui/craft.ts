@@ -4,7 +4,8 @@ import { stackName, type StackId } from '../core/items';
 import { RECIPES, owns, type Recipe } from '../core/recipes';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
-import { stackPicture } from './picture';
+import { stackPicture, svgPicture } from './picture';
+import { controlIcons } from './icons';
 
 export interface CraftRow {
   recipe: Recipe;
@@ -67,10 +68,7 @@ export class CraftScreen {
 
     const header = document.createElement('header');
     header.className = 'craft-header';
-    const hammer = document.createElement('span');
-    hammer.className = 'craft-hammer';
-    hammer.textContent = '🔨';
-    hammer.setAttribute('aria-hidden', 'true');
+    const hammer = svgPicture(controlIcons.hammer, 'craft-hammer');
     this.backButton.className = 'craft-close';
     this.backButton.type = 'button';
     this.backButton.addEventListener('click', () => this.goBack());
@@ -82,7 +80,7 @@ export class CraftScreen {
     this.materials.className = 'craft-materials';
     this.makeButton.className = 'craft-make';
     this.makeButton.type = 'button';
-    this.makeButton.textContent = '🔨';
+    this.makeButton.append(svgPicture(controlIcons.hammer, 'hammer-picture'));
     this.makeButton.addEventListener('click', () => this.make());
     this.detail.append(this.result, this.materials, this.makeButton);
     const bench = document.createElement('div');

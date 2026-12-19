@@ -1,4 +1,4 @@
-import type { StackId } from '../core/items';
+import { stackName, type StackId } from '../core/items';
 import type { RewardEntry } from '../core/treasure';
 import { MAX_DOTS } from './bag';
 import { stackPicture } from './picture';
@@ -90,7 +90,10 @@ export class ChestReveal {
     const dots = document.createElement('span');
     dots.className = 'chest-dots';
     for (let i = 0; i < Math.min(MAX_DOTS, e.n); i++) dots.appendChild(document.createElement('i'));
-    c.append(stackPicture(e.id, this.deps.iconFor, 'chest-pic'), digit, dots);
+    const picture = stackPicture(e.id, this.deps.iconFor, 'chest-pic');
+    picture.setAttribute('role', 'img');
+    picture.setAttribute('aria-label', stackName(e.id));
+    c.append(picture, digit, dots);
     return c;
   }
 }

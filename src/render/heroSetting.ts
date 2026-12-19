@@ -1,11 +1,11 @@
-import type { HeroId } from './variants';
+import { HERO_IDS, type HeroId } from './variants';
 
 export const HERO_KEY = 'blockpals.hero.v1';
 
 export function loadHero(storage: Storage | null): HeroId | null {
   try {
     const id = storage?.getItem(HERO_KEY);
-    if (id === 'A' || id === 'B' || id === 'C') return id;
+    return HERO_IDS.find(hero => hero === id) ?? null;
   } catch {
     // The picker is still available if storage is blocked.
   }

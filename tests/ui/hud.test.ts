@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
 import { ItemId, ITEMS, type StackId } from '../../src/core/items';
+import { itemIcons } from '../../src/ui/icons';
 import { BAR_STACKS, Hud, hudStateFor, type HudState } from '../../src/ui/hud';
 import { readFileSync } from 'node:fs';
 
@@ -34,7 +35,8 @@ describe('hotbar', () => {
     const els = slotEls(root);
     expect(els.length).toBe(9);
     expect(root.querySelector('.bag-slot')).toBeNull();
-    expect(els[0].textContent).toBe('🖐');
+    expect(els[0].getAttribute('aria-label')).toBe('Hand');
+    expect(els[0].querySelector('svg')).not.toBeNull();
     expect(els[3].classList.contains('selected')).toBe(true);
     expect(els[1].querySelector('img')!.getAttribute('src')).toBe(`tile-${BlockId.Grass}`);
     expect(els[1].querySelector('.count')!.textContent).toBe('1');
@@ -44,8 +46,8 @@ describe('hotbar', () => {
     const { root, hud, calls } = make();
     hud.render(hudStateFor([], 'hand', false));
     const bag = root.querySelector('.bag-btn')!;
-    expect(bag.querySelector('.backpack-picture')).not.toBeNull();
-    expect(root.querySelector('.craft-btn')!.textContent).toBe('🔨');
+    expect(bag.querySelector('.backpack-picture svg')).not.toBeNull();
+    expect(root.querySelector('.craft-btn svg')).not.toBeNull();
     click(bag);
     expect(calls.bag).toBe(1);
   });
@@ -57,7 +59,7 @@ describe('hotbar', () => {
     hud.render(state);
     const els = slotEls(root);
     expect(els.length).toBe(1 + BAR_STACKS + 1);
-    expect(root.querySelector('.bag-slot')!.textContent).toBe('🎒');
+    expect(root.querySelector('.bag-slot .slot-pic svg')).not.toBeNull();
     expect(els[0].classList.contains('selected')).toBe(true);
     click(els[9]);
     expect(calls.bag).toBe(1);
@@ -73,25 +75,48 @@ describe('hotbar', () => {
     expect(bag.classList.contains('selected')).toBe(true);
     expect(bag.querySelector('img')!.getAttribute('src')).toBe(`tile-${BlockId.PathStone}`);
     expect(bag.querySelector('.count')!.textContent).toBe('10');
-    expect(bag.querySelector('.bag-corner')!.textContent).toBe('🎒');
+    expect(bag.querySelector('.bag-corner svg')).not.toBeNull();
     expect(slotEls(root).filter(e => e.classList.contains('selected')).length).toBe(1);
   });
 
   test('selected beyond 8 with exactly 8 stacks cannot happen, and a selection within 8 keeps the bag slot plain', () => {
     const { root, hud } = make();
     hud.render(hudStateFor(stacks(BLOCKS_10), BlockId.Wood, false));
-    expect(root.querySelector('.bag-slot')!.textContent).toBe('🎒');
+    expect(root.querySelector('.bag-slot .slot-pic svg')).not.toBeNull();
     expect(root.querySelector('.bag-slot')!.classList.contains('selected')).toBe(false);
   });
 
-  test('items show their picture, and a seed shows its crop badge', () => {
+  test('every item shows its own SVG, including each crop on its seed packet', () => {
     const { root, hud } = make();
-    hud.render(hudStateFor(stacks([BlockId.Wood, ItemId.WheatSeed, ItemId.Apple]), ItemId.WheatSeed, false));
-    const els = slotEls(root);
-    expect(els[2].querySelector('.pic-item')!.textContent).toContain(ITEMS[ItemId.WheatSeed].icon);
-    expect(els[2].querySelector('.pic-badge')!.textContent).toBe('🌾');
-    expect(els[3].querySelector('.pic-badge')).toBeNull();
-    expect(els[2].classList.contains('selected')).toBe(true);
+    const ids = Object.values(ITEMS).map(item => item.id);
+    const template = document.createElement('template');
+    const pictures = new Set<string>();
+    for (const id of ids) {
+      hud.render(hudStateFor(stacks([id]), id, false));
+      template.innerHTML = itemIcons[id];
+      const picture = root.querySelector('.slot.selected .pic-item')!;
+      expect(picture.getAttribute('data-item')).toBe(String(id));
+      const icon = picture.querySelector('svg')!;
+      expect(icon.isEqualNode(template.content.firstElementChild)).toBe(true);
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      pictures.add(icon.outerHTML);
+    }
+    expect(pictures.size).toBe(ids.length);
+  });
+
+  test('item and tool toasts use SVGs and generic pictures retain their text', () => {
+    const { root, hud } = make();
+    const picture = root.querySelector('.bubble-picture')!;
+    hud.showBubble(ItemId.Gem);
+    expect(picture.getAttribute('aria-label')).toBe('gem');
+    expect(picture.querySelector('svg')).not.toBeNull();
+    hud.showBubble('🎒');
+    expect(picture.querySelector('svg')).not.toBeNull();
+    hud.showBubble('⭐', 'Yay!');
+    expect(picture.textContent).toBe('⭐');
+    expect(picture.hasAttribute('aria-label')).toBe(false);
+    expect(root.querySelector('.bubble-word')!.textContent).toBe('Yay!');
+    hud.hideBubble();
   });
 
   test('tapping a bar slot selects it by index', () => {

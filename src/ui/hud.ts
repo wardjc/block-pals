@@ -1,6 +1,7 @@
-import type { StackId } from '../core/items';
+import { ITEMS, stackName, type ItemId, type StackId } from '../core/items';
 import { createDebouncer } from '../input/tap';
-import { backpackPicture, stackPicture } from './picture';
+import { stackPicture, svgPicture } from './picture';
+import { controlIcons, itemIcons, symbolIcon } from './icons';
 
 /** The bar shows the hand and at most this many stacks; more go behind the bag slot. */
 export const BAR_STACKS = 8;
@@ -87,9 +88,10 @@ export class Hud {
     menus.className = 'hud-menus';
     const bag = this.button('bag-btn', '', () => handlers.onBag?.());
     bag.setAttribute('aria-label', 'Backpack');
-    bag.appendChild(backpackPicture());
-    const craft = this.button('craft-btn', '🔨', () => handlers.onCraft());
+    bag.append(svgPicture(controlIcons.backpack, 'backpack-picture'));
+    const craft = this.button('craft-btn', '', () => handlers.onCraft());
     craft.setAttribute('aria-label', 'Craft');
+    craft.append(svgPicture(controlIcons.hammer, 'hammer-picture'));
     menus.append(bag, craft);
     root.appendChild(menus);
 
@@ -251,8 +253,10 @@ export class Hud {
       el.className = 'slot' + (i === state.selected ? ' selected' : '');
       el.dataset.slot = String(i);
       if (slot.id === null) {
-        el.textContent = '🖐';
+        el.setAttribute('aria-label', 'Hand');
+        el.append(svgPicture(controlIcons.hand, 'slot-pic'));
       } else {
+        el.setAttribute('aria-label', `${stackName(slot.id)}, ${slot.count}`);
         el.append(stackPicture(slot.id, this.iconFor, 'slot-pic'), this.countEl(slot.count));
       }
       this.guard(el);
@@ -287,12 +291,10 @@ export class Hud {
     const hidden = state.selected === BAR_STACKS + 1 ? state.pick : undefined;
     if (hidden) {
       el.append(stackPicture(hidden.id, this.iconFor, 'slot-pic'), this.countEl(hidden.count));
-      const bag = document.createElement('span');
-      bag.className = 'bag-corner';
-      bag.textContent = '🎒';
-      el.appendChild(bag);
+      el.setAttribute('aria-label', `Bag, ${stackName(hidden.id)}, ${hidden.count}`);
+      el.append(svgPicture(controlIcons.backpack, 'bag-corner'));
     } else {
-      el.textContent = '🎒';
+      el.append(svgPicture(controlIcons.backpack, 'slot-pic'));
     }
     this.guard(el);
     el.addEventListener('click', e => {
@@ -302,8 +304,18 @@ export class Hud {
     return el;
   }
 
-  showBubble(picture: string, word?: string): void {
-    this.bubblePicture.textContent = picture;
+  showBubble(picture: string | ItemId, word?: string): void {
+    const icon = typeof picture === 'number' ? itemIcons[picture] : symbolIcon(picture);
+    const label = typeof picture === 'number' ? ITEMS[picture].name : picture;
+    if (icon) {
+      this.bubblePicture.replaceChildren(svgPicture(icon, 'bubble-icon'));
+      this.bubblePicture.setAttribute('role', 'img');
+      this.bubblePicture.setAttribute('aria-label', label);
+    } else {
+      this.bubblePicture.textContent = label;
+      this.bubblePicture.removeAttribute('role');
+      this.bubblePicture.removeAttribute('aria-label');
+    }
     this.bubbleWord.textContent = word ?? '';
     this.bubble.hidden = false;
     clearTimeout(this.bubbleTimer);

@@ -294,6 +294,11 @@
   "text": "Great building! Keep going!",
   "duration": 2.32
  },
+ "pip/241a383a73cf": {
+  "file": "pip/241a383a73cf.ogg",
+  "text": "Here's your backpack. Your things are in here!",
+  "duration": 3.21
+ },
  "pip/242cf23746cf": {
   "file": "pip/242cf23746cf.ogg",
   "text": "A lovely drink of milk!",
@@ -1023,6 +1028,11 @@
   "file": "pip/c5720213d5ed.ogg",
   "text": "There is a wizard in the tower. Follow me.",
   "duration": 3.23
+ },
+ "pip/c9dd7b125c26": {
+  "file": "pip/c9dd7b125c26.ogg",
+  "text": "Here's your workbench. Pick something to make!",
+  "duration": 3.21
  },
  "pip/ca1b74eae92e": {
   "file": "pip/ca1b74eae92e.ogg",

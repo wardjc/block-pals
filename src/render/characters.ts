@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VillagerId } from '../content/villagers';
 import type { HouseInfo } from '../core/houses';
+import { ItemId } from '../core/items';
+import { itemIcons, symbolIcon } from '../ui/icons';
 import { EMBLEM_SIZE, emblemPlacement } from './emblem';
 
 // Both models stand with their feet at y = 0 and face +z (heading 0).
@@ -380,11 +382,11 @@ export function idleVillager(g: THREE.Group, seconds: number): void {
 const EMBLEM_QUAD = new THREE.PlaneGeometry(1, 1);
 
 /**
- * A picture sign: an emoji on a soft white disc, a flat square fixed to the wall over each door (see
+ * A picture sign on a soft white disc, a flat square fixed to the wall over each door (see
  * render/emblem.ts for where). It faces straight out of the wall, depth-tested and depth-written with a cut-out
  * edge so it never z-fights or shows through the wall.
  */
-export function makeEmblem(emoji: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+export function makeEmblem(symbol: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -397,13 +399,17 @@ export function makeEmblem(emoji: string): THREE.Mesh<THREE.PlaneGeometry, THREE
     c.lineWidth = 6;
     c.strokeStyle = '#ffd23f';
     c.stroke();
-    c.font = '80px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(emoji, size / 2, size / 2 + 6);
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  const icon = symbolIcon(symbol);
+  if (c && icon) drawSvgOnTexture(c, map, icon);
+  else if (c) {
+    c.font = '80px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(symbol, size / 2, size / 2 + 6);
+  }
   const mesh = new THREE.Mesh(EMBLEM_QUAD, new THREE.MeshBasicMaterial({
     map, alphaTest: 0.4, depthTest: true, depthWrite: true, toneMapped: false,
   }));
@@ -434,8 +440,19 @@ export function disposeVillager(g: THREE.Object3D): void {
   g.removeFromParent();
 }
 
+function drawSvgOnTexture(context: CanvasRenderingContext2D, texture: THREE.CanvasTexture, icon: string): void {
+  const image = new Image();
+  image.onload = () => {
+    const inset = 16;
+    const size = context.canvas.width - inset * 2;
+    context.drawImage(image, inset, inset, size, size);
+    texture.needsUpdate = true;
+  };
+  image.src = `data:image/svg+xml,${encodeURIComponent(icon)}`;
+}
+
 /** A small camera-facing picture of the food on a soft white disc (not the door-sign quad: this one turns to face the camera). */
-function makeBiteSprite(emoji: string): THREE.Sprite {
+function makeBiteSprite(food: ItemId): THREE.Sprite {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -445,13 +462,10 @@ function makeBiteSprite(emoji: string): THREE.Sprite {
     c.beginPath();
     c.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
     c.fill();
-    c.font = '80px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(emoji, size / 2, size / 2 + 6);
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  if (c) drawSvgOnTexture(c, map, itemIcons[food]);
   return new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false }));
 }
 
@@ -477,7 +491,7 @@ export function blendArm(current: number, target: number, env: number): number {
   return current * (1 - env) + target * env + 0; // + 0: never -0
 }
 
-export function setEatPose(model: THREE.Group, progress: number, bite: number, foodEmoji = '🍎'): void {
+export function setEatPose(model: THREE.Group, progress: number, bite: number, food = ItemId.Apple): void {
   const { armL, armR, head } = model.userData as { armL: THREE.Object3D; armR: THREE.Object3D; head: THREE.Object3D };
   const p = Math.min(1, Math.max(0, progress));
   const env = eatEnvelope(p);
@@ -485,17 +499,17 @@ export function setEatPose(model: THREE.Group, progress: number, bite: number, f
   armL.rotation.x = blendArm(armL.rotation.x, EAT_ARM, env);
   armR.rotation.x = blendArm(armR.rotation.x, EAT_ARM, env);
   head.rotation.x = Math.abs(Math.sin(p * Math.PI * 3)) * 0.3 * env;
-  let sprites = model.userData.bites as Map<string, THREE.Sprite> | undefined;
+  let sprites = model.userData.bites as Map<ItemId, THREE.Sprite> | undefined;
   if (!sprites) { sprites = new Map(); model.userData.bites = sprites; }
   for (const s of sprites.values()) s.visible = false;
   const scale = env > 0 ? biteScale(bite) : 0;
   if (scale <= 0) return;
-  let sprite = sprites.get(foodEmoji);
+  let sprite = sprites.get(food);
   if (!sprite) {
-    sprite = makeBiteSprite(foodEmoji);
+    sprite = makeBiteSprite(food);
     sprite.position.set(0, 1.62, 0.6);
     model.add(sprite);
-    sprites.set(foodEmoji, sprite);
+    sprites.set(food, sprite);
   }
   sprite.visible = true;
   sprite.scale.set(0.55 * scale, 0.55 * scale, 1);

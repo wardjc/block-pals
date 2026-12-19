@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { ItemId } from '../../src/core/items';
 import { HERO_IDS, HERO_MODELS, makeHeroModel } from '../../src/render/variants';
 import { disposeEmblem, disposeVillager, makeEmblem, makeVillagerModel } from '../../src/render/characters';
 import { VILLAGERS } from '../../src/content/villagers';
@@ -99,14 +100,14 @@ describe('munch pose', () => {
     const sizes: number[] = [];
     for (const [p, b] of [[0.2, 0], [0.45, 1], [0.7, 2], [0.9, 3]] as const) {
       setEatPose(m, p, b);
-      const s = (m.userData.bites as Map<string, THREE.Sprite>).get('🍎')!;
+      const s = (m.userData.bites as Map<ItemId, THREE.Sprite>).get(ItemId.Apple)!;
       sizes.push(s.visible ? s.scale.x : 0);
     }
     expect(sizes[0]).toBeGreaterThan(sizes[1]);
     expect(sizes[1]).toBeGreaterThan(sizes[2]);
     expect(sizes[3]).toBe(0);
     setEatPose(m, 1, 0);
-    expect([...(m.userData.bites as Map<string, THREE.Sprite>).values()].every(s => !s.visible)).toBe(true);
+    expect([...(m.userData.bites as Map<ItemId, THREE.Sprite>).values()].every(s => !s.visible)).toBe(true);
   });
 });
 

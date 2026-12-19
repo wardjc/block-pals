@@ -134,7 +134,7 @@ describe('wool in the craft screen', () => {
     expect(list.querySelectorAll('.ready')).toHaveLength(4);
     expect(list.querySelector('[data-recipe="glass"]')!.classList.contains('dim')).toBe(true);
     expect(list.querySelector('.craft-item')).toBeNull();
-    expect(document.querySelector('.craft-hammer')!.textContent).toBe('🔨');
+    expect(document.querySelector('.craft-hammer svg')).not.toBeNull();
   });
 
   test('choosing a result reveals its ingredients and their counts without crafting', () => {
@@ -144,7 +144,8 @@ describe('wool in the craft screen', () => {
     chooseRecipe('wool-red');
     expect(inv.count(ItemId.Wool)).toBe(1);
     const wool = document.querySelector<HTMLButtonElement>(`.craft-materials [data-block="${ItemId.Wool}"]`)!;
-    expect(wool.querySelector('.pic-item')!.textContent).toContain('🧶');
+    expect(wool.querySelector('.pic-item svg')).not.toBeNull();
+    expect(document.querySelector('.craft-make svg')).not.toBeNull();
     expect(wool.querySelector('.craft-digit')!.textContent).toBe('1');
     expect(wool.querySelectorAll('.craft-dots i')).toHaveLength(1);
     wool.click();

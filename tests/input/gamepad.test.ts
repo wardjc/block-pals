@@ -46,12 +46,14 @@ describe('GamepadInput', () => {
   it('consumes picker D-pad and A edges independently of the gameplay mapping', () => {
     let current = pad([14]);
     const input = new GamepadInput({ ...DEFAULT_MAPPING, collect: 5, place: 0 }, () => [current]);
-    expect(input.pollMenu(0)).toEqual({ direction: -1, confirm: false });
-    expect(input.pollMenu(100)).toEqual({ direction: 0, confirm: false });
-    current = pad([15, 0]);
-    expect(input.pollMenu(200)).toEqual({ direction: 1, confirm: true });
+    expect(input.pollMenu(0)).toEqual({ x: -1, y: 0, confirm: false });
+    expect(input.pollMenu(100)).toEqual({ x: 0, y: 0, confirm: false });
+    current = pad([13, 15, 0]);
+    expect(input.pollMenu(200)).toEqual({ x: 1, y: 1, confirm: true });
     expect(input.poll(300).pressed).toEqual([]);
     expect(input.poll(1500).pressed).toEqual([]);
+    current = pad([12]);
+    expect(input.pollMenu(1600)).toEqual({ x: 0, y: -1, confirm: false });
   });
 
   it('debounces rapid presses per action without delaying a suppressed edge', () => {

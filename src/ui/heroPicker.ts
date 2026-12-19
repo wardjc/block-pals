@@ -1,8 +1,13 @@
+import type { MenuPadState } from '../input/gamepad';
 import { HERO_IDS, type HeroId } from '../render/variants';
 
 const LABELS: Record<HeroId, string> = {
   A: 'Yellow shirt', B: 'Purple overalls', C: 'Red shirt',
+  D: 'Bear raincoat', E: 'Strawberry cap', F: 'Flying goggles',
 };
+
+const COLUMNS = 3;
+const ROWS = HERO_IDS.length / COLUMNS;
 
 export class HeroPicker {
   private readonly overlay = document.createElement('div');
@@ -21,8 +26,8 @@ export class HeroPicker {
     this.overlay.setAttribute('aria-modal', 'true');
     this.overlay.setAttribute('aria-label', 'Choose a character');
 
-    const row = document.createElement('div');
-    row.className = 'hero-cards';
+    const grid = document.createElement('div');
+    grid.className = 'hero-cards';
     this.cards = HERO_IDS.map(id => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -40,10 +45,10 @@ export class HeroPicker {
         for (const element of this.background) element.inert = false;
         this.onOpenChange();
       });
-      row.append(button);
+      grid.append(button);
       return button;
     });
-    this.overlay.append(row);
+    this.overlay.append(grid);
     document.body.append(this.overlay);
     window.addEventListener('keydown', this.onKey, { capture: true });
   }
@@ -62,19 +67,21 @@ export class HeroPicker {
     this.onOpenChange();
   }
 
-  padInput(direction: number, confirm: boolean): void {
-    if (direction) this.move(direction);
+  padInput({ x, y, confirm }: MenuPadState): void {
+    if (x || y) this.move(x, y);
     if (confirm) this.cards[this.selected].click();
   }
 
   private highlight(index: number, focus = true): void {
     this.selected = index;
     this.cards.forEach((card, i) => card.classList.toggle('is-selected', i === index));
-    if (focus) this.cards[index].focus();
+    if (focus) this.cards[index].focus({ preventScroll: true });
   }
 
-  private move(direction: number): void {
-    this.highlight((this.selected + direction + this.cards.length) % this.cards.length);
+  private move(x: number, y: number): void {
+    const column = (this.selected % COLUMNS + x + COLUMNS) % COLUMNS;
+    const row = (Math.floor(this.selected / COLUMNS) + y + ROWS) % ROWS;
+    this.highlight(row * COLUMNS + column);
   }
 
   private onKey = (event: KeyboardEvent): void => {
@@ -82,11 +89,15 @@ export class HeroPicker {
     event.stopImmediatePropagation();
     event.preventDefault();
     switch (event.key) {
-      case 'ArrowLeft':
-      case 'ArrowUp': this.move(-1); break;
-      case 'ArrowRight':
-      case 'ArrowDown': this.move(1); break;
-      case 'Tab': this.move(event.shiftKey ? -1 : 1); break;
+      case 'ArrowLeft': this.move(-1, 0); break;
+      case 'ArrowRight': this.move(1, 0); break;
+      case 'ArrowUp': this.move(0, -1); break;
+      case 'ArrowDown': this.move(0, 1); break;
+      case 'Tab': {
+        const step = event.shiftKey ? -1 : 1;
+        this.highlight((this.selected + step + this.cards.length) % this.cards.length);
+        break;
+      }
       case ' ':
       case 'Enter':
         if (!event.repeat) this.cards[this.selected].click();

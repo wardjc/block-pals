@@ -1,4 +1,5 @@
 import { levelFor, makePuzzle, type Puzzle, type Sym, type Thing } from '../core/puzzles';
+import { ItemId } from '../core/items';
 import type { WizardKey } from '../content/wizard';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
@@ -6,6 +7,8 @@ import { PuzzleSession, type HintLevel } from '../game/puzzleSession';
 import {
   WIZARD_STOCK, buy, canBuy, claimGift, puzzleReward, recordSolve, type Bag, type WizardStock, type WizardState,
 } from '../game/wizardTrade';
+import { itemIcons } from './icons';
+import { svgPicture } from './picture';
 
 /**
  * Orlo's screen (spec §7g): a full-screen overlay like the craft screen. Pictures, digits and dots
@@ -20,7 +23,9 @@ export const TARGET_MIN_PX = 88;
 /** Sizes used by styles.css (the test reads both and checks they agree). */
 export const WIZ_PX = { card: 150, tab: 120, close: 96, speak: 96, shelf: 112, option: 132, basketItem: 88 } as const;
 
-export const THING_ICONS: Record<Thing, string> = { apple: '🍎', carrot: '🥕', potato: '🥔', wheat: '🌾', egg: '🥚' };
+const THING_ITEMS: Record<Thing, ItemId> = {
+  apple: ItemId.Apple, carrot: ItemId.Carrot, potato: ItemId.Potato, wheat: ItemId.Wheat, egg: ItemId.Egg,
+};
 /** After a solve, the next puzzle comes after this pause (the hop, the sparkle and the line first). */
 export const NEXT_PUZZLE_SECONDS = 2.2;
 /** Pip's "you got a magic block" reaction is said at most this often. */
@@ -95,7 +100,7 @@ export function symbolPicture(s: Sym, outline = false, cls = 'wiz-sym'): HTMLEle
 export class WizardScreen {
   private readonly root = el('div', 'wizard-screen');
   private readonly tabs = el('div', 'wiz-tabs');
-  private readonly tradeTab = button('wiz-tab', '💎', 'Trade');
+  private readonly tradeTab = button('wiz-tab', undefined, 'Trade');
   private readonly puzzleTab = button('wiz-tab', '🧩', 'Puzzle');
   private readonly gems = el('span', 'wiz-gems');
   private readonly body = el('div', 'wiz-body');
@@ -134,6 +139,7 @@ export class WizardScreen {
     orlo.addEventListener('click', () => this.deps.speak.again());
     const speak = button('wiz-speak', '🔊', 'Again');
     speak.addEventListener('click', () => this.repeat());
+    this.tradeTab.append(svgPicture(itemIcons[ItemId.Gem], 'wiz-trade-icon'));
     this.tradeTab.addEventListener('click', () => this.tab('trade'));
     this.puzzleTab.addEventListener('click', () => this.tab('puzzle'));
     this.tradeTab.dataset.tab = 'trade';
@@ -233,7 +239,7 @@ export class WizardScreen {
       } else {
         const price = this.stock.price[kind] ?? 1;
         const row = el('span', 'wiz-price');
-        row.append(el('span', 'wiz-gem', '💎'), countPicture(price));
+        row.append(svgPicture(itemIcons[ItemId.Gem], 'wiz-gem'), countPicture(price));
         const bundle = el('span', 'wiz-bundle');
         bundle.append(el('span', 'wiz-times', '×'), countPicture(this.stock.bundle));
         card.append(row, bundle);
@@ -396,16 +402,17 @@ export class WizardScreen {
       const ask = button('wiz-ask');
       for (const want of p.wants) {
         const w = el('span', 'wiz-want');
-        w.append(el('span', 'wiz-thing', THING_ICONS[want.thing]), countPicture(want.n));
+        w.append(svgPicture(itemIcons[THING_ITEMS[want.thing]], 'wiz-thing'), countPicture(want.n));
         ask.appendChild(w);
       }
       ask.addEventListener('click', () => this.sayPuzzle());
       const basket = el('div', 'wiz-basket');
       basket.appendChild(el('span', 'wiz-basket-icon', '🧺'));
       const items = el('div', 'wiz-basket-items');
-      for (const thing of Object.keys(THING_ICONS) as Thing[]) {
+      for (const thing of Object.keys(THING_ITEMS) as Thing[]) {
         for (let i = 0; i < s.basket[thing]; i++) {
-          const b = button('wiz-item', THING_ICONS[thing]);
+          const b = button('wiz-item', undefined, `Remove ${thing}`);
+          b.append(svgPicture(itemIcons[THING_ITEMS[thing]], 'wiz-object-icon'));
           b.dataset.take = thing;
           b.addEventListener('click', () => this.take(thing));
           items.appendChild(b);
@@ -413,7 +420,8 @@ export class WizardScreen {
       }
       for (const g of s.ghost()) {
         for (let i = 0; i < g.missing; i++) {
-          const ghost = el('span', 'wiz-item ghost', THING_ICONS[g.thing]);
+          const ghost = el('span', 'wiz-item ghost');
+          ghost.append(svgPicture(itemIcons[THING_ITEMS[g.thing]], 'wiz-object-icon'));
           ghost.dataset.ghost = g.thing;
           items.appendChild(ghost);
         }
@@ -422,7 +430,8 @@ export class WizardScreen {
       const shelf = el('div', 'wiz-shelf');
       const glow = h >= 1 && !s.solved ? s.nextNeeded() : null;
       for (const thing of p.shelf) {
-        const b = button(`wiz-shelf-item${glow === thing ? ' glow' : ''}`, THING_ICONS[thing]);
+        const b = button(`wiz-shelf-item${glow === thing ? ' glow' : ''}`, undefined, `Add ${thing}`);
+        b.append(svgPicture(itemIcons[THING_ITEMS[thing]], 'wiz-object-icon'));
         b.dataset.add = thing;
         b.addEventListener('click', () => this.add(thing));
         shelf.appendChild(b);
@@ -455,7 +464,7 @@ export class WizardScreen {
   }
 
   private render(): void {
-    this.gems.replaceChildren(el('span', 'wiz-gem', '💎'), el('span', 'wiz-digit', String(this.gemCount())));
+    this.gems.replaceChildren(svgPicture(itemIcons[ItemId.Gem], 'wiz-gem'), el('span', 'wiz-digit', String(this.gemCount())));
     this.body.classList.remove('sparkle');
     if (this.tab_ === 'trade') this.renderTrade();
     else this.renderPuzzle();

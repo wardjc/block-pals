@@ -1,4 +1,4 @@
-import { ItemId } from '../core/items';
+import { ItemId, ITEMS } from '../core/items';
 
 // A shared ink outline and rounded joins keep the silhouettes clear at bag size.
 // Decorative inline SVGs. The containing button or label supplies the name.
@@ -132,3 +132,19 @@ export const itemIcons: Record<ItemId, string> = {
     path(aqua, 'M19 25L32 10L45 25Z') + shine(17, 19),
   ),
 };
+
+/** Shared artwork for existing speech pictures and signs. Generic symbols keep their own pictures. */
+const symbolIcons = new Map<string, string>([
+  ['🖐', controlIcons.hand],
+  ['🎒', controlIcons.backpack],
+  ['🔨', controlIcons.hammer],
+  ['🛠️', controlIcons.hammer],
+]);
+for (const item of Object.values(ITEMS)) {
+  // A sprout or splash in a speech picture can mean planting or watering.
+  if (item.kind !== 'seed' && item.id !== ItemId.WaterSquirter) symbolIcons.set(item.icon, itemIcons[item.id]);
+}
+
+export function symbolIcon(symbol: string): string | undefined {
+  return symbolIcons.get(symbol);
+}

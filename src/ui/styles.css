@@ -85,26 +85,19 @@ html, body {
   pointer-events: none;
 }
 
-/* Item pictures (emoji) in the bar, with a small badge for which crop a seed grows. */
-.slot .slot-pic.pic-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  font-size: 50px;
-  line-height: 1;
-  pointer-events: none;
-}
-.slot .pic-badge { font-size: 26px; right: -10px; bottom: auto; top: -8px; }
+.slot-pic { width: 64px; height: 64px; pointer-events: none; }
 .bag-corner {
   position: absolute;
   left: 2px;
   top: 0;
-  font-size: 26px;
-  line-height: 1;
+  width: 26px;
+  height: 26px;
   pointer-events: none;
+}
+.pic-item > svg, .slot-pic > svg, .bag-corner > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* The big mouth button: only while something edible is selected. */
@@ -168,40 +161,18 @@ html, body {
   place-items: center;
   min-height: 96px;
 }
-.bag-header .backpack-picture { font-size: 104px; }
-.backpack-picture {
-  position: relative;
-  display: inline-block;
-  width: .68em;
-  height: .71em;
-  margin-top: .1em;
-  box-sizing: border-box;
-  border: .035em solid #52301d;
-  border-radius: 43% 43% 24% 24%;
-  background: linear-gradient(145deg, #e7ab6c, #9c552e);
-  box-shadow: inset 0 -.045em #794326;
+.backpack-picture, .hammer-picture, .craft-hammer, .bubble-icon,
+.wiz-gem, .wiz-thing, .wiz-object-icon, .wiz-trade-icon {
+  display: inline-flex;
   pointer-events: none;
+  vertical-align: middle;
 }
-.backpack-picture::before {
-  content: '';
-  position: absolute;
-  width: 32%;
-  height: 21%;
-  top: -25%;
-  left: 30%;
-  border: .045em solid #52301d;
-  border-bottom: 0;
-  border-radius: 60% 60% 0 0;
+.backpack-picture > svg, .hammer-picture > svg, .craft-hammer > svg, .bubble-icon > svg,
+.wiz-gem > svg, .wiz-thing > svg, .wiz-object-icon > svg, .wiz-trade-icon > svg {
+  width: 1em;
+  height: 1em;
 }
-.backpack-picture::after {
-  content: '';
-  position: absolute;
-  inset: 46% 13% 11%;
-  border: .028em solid #794326;
-  border-top: .065em solid #653a26;
-  border-radius: 25%;
-  background: #e2aa6a;
-}
+.bag-header .backpack-picture { font-size: 80px; }
 .bag-grid, .craft-list, .craft-detail {
   overflow-y: auto;
   touch-action: pan-y;
@@ -241,14 +212,6 @@ html, body {
   image-rendering: pixelated;
   pointer-events: none;
 }
-.bag-pic.pic-item, .craft-pic.pic-item {
-  position: relative;
-  display: grid;
-  place-items: center;
-  font-size: 58px;
-  line-height: 1;
-}
-.bag-stack .pic-badge { font-size: 24px; }
 .bag-digit { font: 900 28px/1 system-ui, sans-serif; color: #49291a; }
 .bag-dots {
   flex: 0 0 100%;
@@ -472,7 +435,6 @@ html, body {
   font: 900 25px/1 system-ui, sans-serif;
 }
 .craft-choice .craft-pic { width: 80px; height: 80px; }
-.craft-choice .craft-pic.pic-item { font-size: 68px; }
 .craft-detail {
   display: flex;
   flex-wrap: wrap;
@@ -546,19 +508,6 @@ html, body {
 }
 @keyframes craft-pop {
   40% { transform: scale(1.08); }
-}
-
-/* A small second picture in the corner shows which crop a seed grows. */
-.pic-badge {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  font-size: 0.5em;
-  line-height: 1;
-  padding: 2px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.2);
 }
 
 .gu-ring {
@@ -973,8 +922,6 @@ html, body {
   image-rendering: pixelated;
   pointer-events: none;
 }
-.chest-pic.pic-item { display: flex; align-items: center; justify-content: center; font-size: 56px; line-height: 1; }
-.chest-card .pic-badge { font-size: 28px; }
 .chest-digit { font: 900 44px/1 system-ui, sans-serif; color: #223; margin-top: 4px; }
 .chest-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 110px; min-height: 12px; margin-top: 4px; }
 .chest-dots i { width: 10px; height: 10px; border-radius: 50%; background: #2e9e44; }
@@ -1039,23 +986,23 @@ html, body {
   z-index: 80;
   display: grid;
   place-items: center;
-  padding: clamp(12px, 3vw, 32px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(10px, 2vmin, 24px);
   background: radial-gradient(ellipse at 50% 40%, #fff5d5, #f1dfb6);
 }
 .hero-picker[hidden] { display: none; }
 .hero-cards {
-  width: min(100%, 860px, 152vh);
-  width: min(100%, 860px, 152dvh);
+  width: min(100%, 980px);
+  height: min(100%, 720px, 105vw);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(8px, 2vw, 24px);
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2vmin, 24px);
 }
 .hero-card {
-  display: grid;
-  place-items: center;
+  position: relative;
   min-width: 0;
+  min-height: 0;
   padding: 0;
-  aspect-ratio: 2 / 3;
   border: 4px solid #fff9eb;
   border-radius: clamp(14px, 3vw, 30px);
   background: radial-gradient(ellipse at 50% 50%, #f8f0b3, #f5d684);
@@ -1065,9 +1012,12 @@ html, body {
 }
 .hero-card:nth-child(2) { background: radial-gradient(ellipse at 50% 50%, #f8e8ff, #dbc5ee); }
 .hero-card:nth-child(3) { background: radial-gradient(ellipse at 50% 50%, #eaf8e8, #bce3cd); }
+.hero-card:nth-child(4) { background: radial-gradient(ellipse at 50% 50%, #ffefd1, #ffc68e); }
+.hero-card:nth-child(5) { background: radial-gradient(ellipse at 50% 50%, #ffe9ec, #f4b7ce); }
+.hero-card:nth-child(6) { background: radial-gradient(ellipse at 50% 50%, #e4f5ff, #b0d4f1); }
 .hero-card.is-selected { outline: 4px solid #3d302b; outline-offset: 0; }
 .hero-card:active { transform: translateY(3px); }
-.hero-card img { display: block; width: 100%; pointer-events: none; }
+.hero-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .gu-character {
   display: inline-flex;
   align-items: center;

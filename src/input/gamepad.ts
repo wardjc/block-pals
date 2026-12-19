@@ -34,8 +34,9 @@ export interface PadState {
   pressed: Action[];
 }
 
-interface MenuPadState {
-  direction: number;
+export interface MenuPadState {
+  x: number;
+  y: number;
   confirm: boolean;
 }
 
@@ -87,19 +88,19 @@ export class GamepadInput {
       this.lookRestSince.fill(null);
     }
     if (!pad) return menuOnly
-      ? { direction: 0, confirm: false }
+      ? { x: 0, y: 0, confirm: false }
       : { stick: [0, 0], look: [0, 0], pressed: [] };
     this.checkSecondStick(pad, now);
 
     const down = pad.buttons.map((button) => button.pressed);
     const rising = (index: number): boolean => !!down[index] && !this.previous[index];
     if (menuOnly) {
-      const next = rising(15) || rising(13);
-      const previous = rising(14) || rising(12);
+      const x = Number(rising(15)) - Number(rising(14));
+      const y = Number(rising(13)) - Number(rising(12));
       const confirm = rising(0);
       this.previous = down;
       this.placeSince = null;
-      return { direction: Number(next) - Number(previous), confirm };
+      return { x, y, confirm };
     }
     if (this.captureResolve) {
       const button = down.findIndex((pressed, index) => pressed && rising(index));
