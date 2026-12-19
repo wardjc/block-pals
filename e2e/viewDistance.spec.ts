@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { frames, press } from './helpers';
+import { gotoGame, frames, press } from './helpers';
 
 const URL = '/block-pals/?debug&viewtest';
 
@@ -14,7 +14,7 @@ const dbg = <T>(page: Page, fn: (d: ViewDbg, arg: never) => T, arg?: unknown): P
   page.evaluate(([f, a]) => (new Function('d', 'a', `return (${f})(d, a)`))((window as unknown as { __debug: unknown }).__debug, a), [fn.toString(), arg] as const) as Promise<T>;
 
 async function load(page: Page): Promise<void> {
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug);
   await frames(page, 10);
@@ -82,7 +82,7 @@ test.describe('the longer view (Task 10b)', () => {
     const errors: string[] = [];
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push(String(e)));
-    await page.goto('/block-pals/');
+    await gotoGame(page, '/block-pals/');
     await page.evaluate(() => localStorage.setItem('blockpals.view.v1', '{"v":1,"setting":"far"}'));
     await load(page);
     await dbg(page, d => d.setCamera(0.8, 0.3));

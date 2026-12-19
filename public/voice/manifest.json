@@ -189,6 +189,11 @@
   "text": "A little rest first, then more.",
   "duration": 1.85
  },
+ "pip/0dcb2cc63699": {
+  "file": "pip/0dcb2cc63699.ogg",
+  "text": "Your backpack! Here is everything you've collected.",
+  "duration": 3.35
+ },
  "pip/0e4891189ced": {
   "file": "pip/0e4891189ced.ogg",
   "text": "It's starting to cheer up.",
@@ -238,6 +243,11 @@
   "file": "pip/172b54309413.ogg",
   "text": "It's all smiles now!",
   "duration": 1.45
+ },
+ "pip/1876b6889cce": {
+  "file": "pip/1876b6889cce.ogg",
+  "text": "Backpack time. What would you like to hold?",
+  "duration": 3.13
  },
  "pip/1a191267d837": {
   "file": "pip/1a191267d837.ogg",
@@ -294,10 +304,20 @@
   "text": "Great building! Keep going!",
   "duration": 2.32
  },
+ "pip/241a383a73cf": {
+  "file": "pip/241a383a73cf.ogg",
+  "text": "Here's your backpack. Your things are in here!",
+  "duration": 3.21
+ },
  "pip/242cf23746cf": {
   "file": "pip/242cf23746cf.ogg",
   "text": "A lovely drink of milk!",
   "duration": 1.47
+ },
+ "pip/2514b639c117": {
+  "file": "pip/2514b639c117.ogg",
+  "text": "This is your workbench. What shall we make?",
+  "duration": 3.11
  },
  "pip/25439307e2e7": {
   "file": "pip/25439307e2e7.ogg",
@@ -384,6 +404,11 @@
   "text": "A lovely red apple!",
   "duration": 1.33
  },
+ "pip/3c03ed8afd8d": {
+  "file": "pip/3c03ed8afd8d.ogg",
+  "text": "Making time. Choose a picture to make.",
+  "duration": 3.25
+ },
  "pip/3d3f19e02046": {
   "file": "pip/3d3f19e02046.ogg",
   "text": "You're back! I missed you!",
@@ -393,6 +418,11 @@
   "file": "pip/3d413e42b216.ogg",
   "text": "Your friendly helper is ready. Pick it from the bar.",
   "duration": 3.51
+ },
+ "pip/3d9d4ef4a957": {
+  "file": "pip/3d9d4ef4a957.ogg",
+  "text": "This is your backpack. Choose something to hold.",
+  "duration": 3.49
  },
  "pip/3dda156dc1c0": {
   "file": "pip/3dda156dc1c0.ogg",
@@ -724,6 +754,11 @@
   "text": "Trees have wood. Shall we look for one?",
   "duration": 2.95
  },
+ "pip/8c247861b9c5": {
+  "file": "pip/8c247861b9c5.ogg",
+  "text": "Your workbench! Here we can make new things.",
+  "duration": 3.15
+ },
  "pip/8d46549779d7": {
   "file": "pip/8d46549779d7.ogg",
   "text": "Let's give them a little rest.",
@@ -1023,6 +1058,11 @@
   "file": "pip/c5720213d5ed.ogg",
   "text": "There is a wizard in the tower. Follow me.",
   "duration": 3.23
+ },
+ "pip/c9dd7b125c26": {
+  "file": "pip/c9dd7b125c26.ogg",
+  "text": "Here's your workbench. Pick something to make!",
+  "duration": 3.21
  },
  "pip/ca1b74eae92e": {
   "file": "pip/ca1b74eae92e.ogg",

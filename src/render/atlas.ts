@@ -218,20 +218,35 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
     case 'potato2': potatoTile(ctx, 2); break;
     case 'potato3': potatoTile(ctx, 3); break;
     case 'grassTop':
-      noisy(ctx, '#5aa83a', 1, 0.25);
+      px(ctx, '#83b961', 0, 0, TILE, TILE);
+      // Wide patches wrap over the edges, with one little three-blade tuft.
+      px(ctx, '#8bbf67', 0, 2, 4, 3);
+      px(ctx, '#8bbf67', 14, 2, 2, 3);
+      px(ctx, '#8bbf67', 2, 4, 4, 2);
+      px(ctx, '#79b35c', 8, 8, 6, 3);
+      px(ctx, '#79b35c', 6, 10, 5, 2);
+      px(ctx, '#8bbf67', 8, 14, 4, 2);
+      px(ctx, '#8bbf67', 9, 0, 3);
+      px(ctx, '#70a954', 2, 11, 3);
+      px(ctx, '#9ccb71', 1, 10);
+      px(ctx, '#9ccb71', 3, 9, 1, 2);
+      px(ctx, '#9ccb71', 5, 10);
       break;
     case 'dirt':
       noisy(ctx, '#8b5a2b', 2, 0.25);
       break;
     case 'grassSide':
-      noisy(ctx, '#8b5a2b', 2, 0.25);
-      for (let x = 0; x < TILE; x++) {
-        const depth = 4 + (hash(x, 0, 9) > 0.55 ? 1 : 0) + (hash(x, 1, 9) > 0.85 ? 1 : 0);
-        for (let y = 0; y < depth; y++) {
-          ctx.fillStyle = shade('#5aa83a', 1 + (hash(x, y, 1) - 0.5) * 0.25);
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
+      px(ctx, '#a37349', 0, 0, TILE, TILE);
+      px(ctx, '#ae7e52', 2, 8, 4, 2);
+      px(ctx, '#966841', 9, 11, 5, 2);
+      px(ctx, '#966841', 7, 12, 3);
+      px(ctx, '#ae7e52', 0, 14, 3);
+      px(ctx, '#83b961', 0, 0, TILE, 4);
+      px(ctx, '#8bbf67', 6, 0, 5, 2);
+      px(ctx, '#709f50', 0, 4, TILE);
+      px(ctx, '#79b35c', 2, 3, 4, 3);
+      px(ctx, '#709f50', 3, 6, 2);
+      px(ctx, '#79b35c', 11, 4, 3, 2);
       break;
     case 'stone':
       noisy(ctx, '#9a9a9a', 3, 0.2);
@@ -268,15 +283,19 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
       }
       break;
     case 'leaves':
-      ctx.clearRect(0, 0, TILE, TILE);
-      for (let y = 0; y < TILE; y++) {
-        for (let x = 0; x < TILE; x++) {
-          const r = hash(x, y, 7);
-          if (r < 0.14) continue; // gap
-          ctx.fillStyle = shade('#2f8f2f', 0.8 + r * 0.5);
-          ctx.fillRect(x, y, 1, 1);
-        }
+      px(ctx, '#488c52', 0, 0, TILE, TILE);
+      // Layered sprays with a few openings to see the sky through.
+      for (const [x, y, colour] of [
+        [0, 1, '#579e58'], [8, 0, '#519653'], [5, 5, '#60a35b'],
+        [11, 6, '#559b56'], [0, 8, '#519653'], [6, 11, '#579e58'],
+      ] as const) {
+        px(ctx, colour, x, y + 1, 5, 3);
+        px(ctx, colour, x + 1, y, 3, 5);
+        px(ctx, '#69aa61', x + 1, y + 1, 2);
       }
+      ctx.clearRect(6, 2, 1, 2);
+      ctx.clearRect(1, 6, 2, 1);
+      ctx.clearRect(12, 12, 2, 2);
       break;
     case 'sand':
       noisy(ctx, '#e6d690', 4, 0.14);
@@ -290,18 +309,20 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
       }
       break;
     case 'planks':
-      ctx.fillStyle = '#b8874a';
-      ctx.fillRect(0, 0, TILE, TILE);
-      for (let y = 0; y < TILE; y++) {
-        if (y % 4 === 3) {
-          ctx.fillStyle = '#8c6430';
-          ctx.fillRect(0, y, TILE, 1);
-        }
+      // Continuous boards with a bevel and a bend in the grain around a knot.
+      px(ctx, '#d7a66e', 0, 0, TILE, 8);
+      px(ctx, '#ce9963', 0, 8, TILE, 8);
+      for (const y of [0, 8]) {
+        px(ctx, '#e8bb83', 0, y, TILE);
+        px(ctx, '#a97649', 0, y + 7, TILE);
       }
-      for (let p = 0; p < 4; p++) {
-        ctx.fillStyle = '#8c6430';
-        ctx.fillRect(p % 2 === 0 ? 5 : 11, p * 4, 1, 3);
-      }
+      px(ctx, '#c6925c', 0, 3, 4);
+      px(ctx, '#c6925c', 4, 2, 5);
+      px(ctx, '#c6925c', 9, 3, 7);
+      px(ctx, '#b9814f', 5, 4, 3);
+      px(ctx, '#e3b67d', 4, 5, 6);
+      px(ctx, '#bf8955', 3, 13, 8);
+      px(ctx, '#dcac73', 7, 11, 8);
       break;
     case 'glass':
       ctx.clearRect(0, 0, TILE, TILE);
@@ -331,22 +352,19 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
     case 'bedrock':
       noisy(ctx, '#3d3d3d', 5, 0.6);
       break;
-    case 'pathStone': {
-      // Warm sandy cobbles (3x3 stones in offset rows) with darker gaps.
-      ctx.fillStyle = '#a88f62';
-      ctx.fillRect(0, 0, TILE, TILE);
-      for (let row = 0; row < 4; row++) {
-        const off = row % 2 === 0 ? 0 : 2;
-        for (let bx = -1; bx < 4; bx++) {
-          const x = bx * 5 + off;
-          ctx.fillStyle = shade('#d9c08c', 1 + (hash(bx + 7, row, 11) - 0.5) * 0.18);
-          const x0 = Math.max(0, x);
-          const x1 = Math.min(TILE, x + 4);
-          if (x1 > x0) ctx.fillRect(x0, row * 4, x1 - x0, 3);
-        }
+    case 'pathStone':
+      px(ctx, '#d6bf94', 0, 0, TILE, TILE);
+      // Split the paving stones on the second row across the repeat.
+      px(ctx, '#efdbac', 0, 0, 7, 7);
+      px(ctx, '#ebd4a4', 8, 0, 7, 7);
+      px(ctx, '#f1dfb5', 4, 8, 7, 7);
+      px(ctx, '#ecd7ac', 12, 8, 4, 7);
+      px(ctx, '#ecd7ac', 0, 8, 3, 7);
+      for (const [x, y] of [[0, 0], [8, 0], [4, 8], [12, 8]]) {
+        px(ctx, '#f7e6bf', x, y, 4);
+        px(ctx, '#f7e6bf', x, y + 1, 1, 2);
       }
       break;
-    }
     case 'roofTile': {
       // Red-orange shingles in offset rows, a darker lip under each row.
       for (let row = 0; row < 4; row++) {

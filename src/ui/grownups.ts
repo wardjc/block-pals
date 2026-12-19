@@ -29,6 +29,7 @@ export interface GrownUpsDeps {
   /** The grown-ups' "View distance" choice (stored by the panel under blockpals.view.v1). */
   getViewSetting?(): ViewSetting;
   onViewSettingSaved?(s: ViewSetting): void;
+  changeCharacter?: { portrait(): string; open(): void };
   reload?: () => void;
   /** Test seam for the checksum. */
   sha256?: (text: string) => Promise<string>;
@@ -242,6 +243,20 @@ export class GrownUps {
     }
     card.appendChild(views);
     markView();
+
+    const character = this.deps.changeCharacter;
+    if (character) {
+      const change = el('button', 'gu-action gu-character', 'Change character');
+      const picture = el('img', '');
+      picture.alt = '';
+      picture.src = character.portrait();
+      change.prepend(picture);
+      change.addEventListener('click', () => {
+        character.open();
+        this.close();
+      });
+      card.appendChild(change);
+    }
 
     const setup = el('button', 'gu-action', 'Set up controller');
     const status = el('p', 'gu-status');

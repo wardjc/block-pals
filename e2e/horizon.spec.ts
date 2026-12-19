@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { frames } from './helpers';
+import { gotoGame, frames } from './helpers';
 
 const URL = '/block-pals/?debug&viewtest';
 
@@ -20,7 +20,7 @@ const dbg = <T>(page: Page, fn: (d: HDbg, arg: never) => T, arg?: unknown): Prom
   page.evaluate(([f, a]) => (new Function('d', 'a', `return (${f})(d, a)`))((window as unknown as { __debug: unknown }).__debug, a), [fn.toString(), arg] as const) as Promise<T>;
 
 async function load(page: Page): Promise<void> {
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
   await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug);
   await frames(page, 10);

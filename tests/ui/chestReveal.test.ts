@@ -30,9 +30,11 @@ describe('ChestReveal (the picture cards after a chest opens)', () => {
       expect(c.querySelectorAll('.chest-dots i')).toHaveLength(Math.min(20, e.n));
       expect(c.querySelector('img, .pic-item')).not.toBeNull();
     });
-    // A block shows its atlas tile, an item its emoji picture.
+    // A block shows its atlas tile and an item uses its SVG.
     expect(cs[0].querySelector('img')!.getAttribute('src')).toBe(`tile-${BlockId.RuinCrystal}`);
-    expect(cs[1].querySelector('.pic-item')!.textContent).toContain('💎');
+    expect(cs[1].querySelector('.pic-item')!.getAttribute('data-item')).toBe(String(ItemId.Gem));
+    expect(cs[1].querySelector('.pic-item')!.getAttribute('aria-label')).toBe('gem');
+    expect(cs[1].querySelector('.pic-item svg')).not.toBeNull();
   });
 
   test('pauses the game while open and unpauses when it closes', () => {

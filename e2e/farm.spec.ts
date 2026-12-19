@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { drag, frames, press, ready, screenOfCell, standLooking, URL, walkTo, type Cell, type FarmDbg } from './helpers';
+import { gotoGame, drag, frames, press, ready, screenOfCell, standLooking, URL, walkTo, type Cell, type FarmDbg } from './helpers';
 
 // Village step 2: the browser story for eating and the farm. Item ids: seeds 100..103, Apple 104,
 // Carrot 105, Potato 106, Wheat 107, Egg 108, Milk 109, Wool 110. Blocks: Farmland 16, WoolRed 19,
@@ -227,7 +227,7 @@ test.describe('eating and the farm', () => {
       expect((await page.evaluate(() => (window.__debug as unknown as FarmDbg).flags())).fernSeeds).toBeUndefined();
       return;
     }
-    await expect.poll(() => page.locator('.bubble-picture').textContent(), { timeout: 40_000 }).toBe('🌱');
+    await expect(page.locator('.bubble-picture[aria-label="wheat seeds"] svg')).toBeVisible({ timeout: 40_000 });
     expect([await count(page, WHEAT_SEED), await count(page, CARROT_SEED), await count(page, 102), await count(page, SAPLING)]).toEqual([5, 5, 5, 2]);
     expect((await page.evaluate(() => (window.__debug as unknown as FarmDbg).flags())).fernSeeds).toBe(true);
     await expect.poll(() => page.evaluate(() => (window.__debug as unknown as FarmDbg).voiceLast()), { timeout: 15_000 }).toMatchObject({ key: expect.stringMatching(/^fern\//) });
@@ -327,15 +327,9 @@ test.describe('eating and the farm', () => {
     });
     for (const [label, seeded] of [['v1', { 'blockpals.save.v1': v1 }], ['v2 from step 1', { 'blockpals.save.v2': v2old, 'blockpals.save.v1': v1 }]] as const) {
       const page = await first.context().newPage();
-      await page.addInitScript(seeded => {
-        if (sessionStorage.getItem('seeded')) return;
-        sessionStorage.setItem('seeded', '1');
-        localStorage.clear();
-        for (const [k, v] of Object.entries(seeded)) localStorage.setItem(k, v as string);
-      }, seeded as Record<string, string>);
       const errors: string[] = [];
       page.on('pageerror', e => errors.push(String(e)));
-      await page.goto(URL);
+      await gotoGame(page, URL, seeded as Record<string, string>);
       await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug);
       await frames(page, 10);
       expect(await world(page, [95, 54, 95]), label).toBe(3); // old (47, 6, 47) at +48

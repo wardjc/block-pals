@@ -9,6 +9,13 @@ import { Game } from '../../src/game/game';
 import { generateWorld } from '../../src/core/worldgen';
 import { CraftScreen, craftRows } from '../../src/ui/craft';
 
+function chooseRecipe(id: string): void {
+  document.querySelector<HTMLButtonElement>(`.craft-choice[data-recipe="${id}"]`)!.click();
+}
+function pressHammer(): void {
+  document.querySelector<HTMLButtonElement>('.craft-make')!.click();
+}
+
 const row = (inv: Inventory, id: string) => craftRows(inv).find(r => r.recipe.id === id)!;
 
 describe('craftRows', () => {
@@ -38,6 +45,7 @@ describe('craftRows', () => {
 
 describe('CraftScreen', () => {
   function make(inv: Inventory, t: { now: number }) {
+    document.body.replaceChildren();
     let crafted = 0, full = 0, need = 0;
     const screen = new CraftScreen(document.body, {
       inventory: inv,
@@ -59,12 +67,13 @@ describe('CraftScreen', () => {
     const t = { now: 1000 };
     const { screen, counts } = make(inv, t);
     screen.open();
-    screen.make(0);
+    chooseRecipe('planks');
+    pressHammer();
     t.now += 10;
-    screen.make(0);
+    pressHammer();
     expect(counts().crafted).toBe(1);
     t.now += 200;
-    screen.make(0);
+    pressHammer();
     expect(counts().crafted).toBe(2);
   });
   test('crafting is all-or-nothing: 97 planks + a 2-plank recipe makes 99, 98 says full', () => {
@@ -74,12 +83,13 @@ describe('CraftScreen', () => {
     const t = { now: 0 };
     const { screen, counts } = make(inv, t);
     screen.open();
-    screen.make(0);
+    chooseRecipe('planks');
+    pressHammer();
     expect(counts()).toEqual({ crafted: 1, full: 0, need: 0 });
     expect(inv.count(BlockId.Planks)).toBe(99);
     inv.remove(BlockId.Planks, 1); // 98: no room for 2
     t.now += 1000;
-    screen.make(0);
+    pressHammer();
     expect(counts()).toEqual({ crafted: 1, full: 1, need: 0 });
     expect(inv.count(BlockId.Planks)).toBe(98);
     expect(inv.count(BlockId.Wood)).toBe(1);
@@ -90,7 +100,8 @@ describe('CraftScreen', () => {
     inv.add(BlockId.Planks, 99);
     const { screen, counts } = make(inv, { now: 0 });
     screen.open();
-    screen.make(0);
+    chooseRecipe('planks');
+    pressHammer();
     expect(counts()).toEqual({ crafted: 0, full: 1, need: 0 });
   });
 });
@@ -114,35 +125,67 @@ describe('wool in the craft screen', () => {
     return { screen, picked };
   }
 
-  test('shows the wool picture and the colour block picture, with digit and dots', () => {
+  test('the workbench first shows finished objects and lights up the ones it can make', () => {
     const inv = new Inventory();
     inv.add(ItemId.Wool, 1);
     open(inv);
-    const row = document.querySelectorAll('.craft-row')[4]; // wool-red
-    const wool = row.querySelector(`[data-block="${ItemId.Wool}"]`)!;
-    expect(wool.querySelector('.pic-item')!.textContent).toContain('🧶');
+    const list = document.querySelector('.craft-list')!;
+    expect(list.querySelectorAll('.craft-choice')).toHaveLength(RECIPES.length);
+    expect(list.querySelectorAll('.ready')).toHaveLength(4);
+    expect(list.querySelector('[data-recipe="glass"]')!.classList.contains('dim')).toBe(true);
+    expect(list.querySelector('.craft-item')).toBeNull();
+    expect(document.querySelector('.craft-hammer svg')).not.toBeNull();
+  });
+
+  test('choosing a result reveals its ingredients and their counts without crafting', () => {
+    const inv = new Inventory();
+    inv.add(ItemId.Wool, 1);
+    const { picked } = open(inv);
+    chooseRecipe('wool-red');
+    expect(inv.count(ItemId.Wool)).toBe(1);
+    const wool = document.querySelector<HTMLButtonElement>(`.craft-materials [data-block="${ItemId.Wool}"]`)!;
+    expect(wool.querySelector('.pic-item svg')).not.toBeNull();
+    expect(document.querySelector('.craft-make svg')).not.toBeNull();
     expect(wool.querySelector('.craft-digit')!.textContent).toBe('1');
-    expect(wool.querySelectorAll('.craft-dots i').length).toBe(1);
-    const out = row.querySelector(`[data-block="${BlockId.WoolRed}"]`)!;
+    expect(wool.querySelectorAll('.craft-dots i')).toHaveLength(1);
+    wool.click();
+    expect(picked).toEqual(['wool']);
+    const out = document.querySelector(`.craft-result [data-block="${BlockId.WoolRed}"]`)!;
     expect(out.querySelector('img')!.getAttribute('src')).toBe(`tile-${BlockId.WoolRed}`);
     expect(out.querySelector('.craft-digit')!.textContent).toBe('2');
-    expect(out.querySelectorAll('.craft-dots i').length).toBe(2);
+    expect(out.querySelectorAll('.craft-dots i')).toHaveLength(2);
   });
 
-  test('every recipe picture has a digit and at most 20 dots; no recipe needs reading', () => {
-    open(new Inventory());
-    for (const item of document.querySelectorAll('.craft-item')) {
-      expect(Number(item.querySelector('.craft-digit')!.textContent)).toBeLessThanOrEqual(20);
-      expect(item.querySelectorAll('.craft-dots i').length).toBeLessThanOrEqual(20);
-      expect(item.querySelector('img, .pic-item')).not.toBeNull();
-    }
-    expect(document.querySelector('.craft-list')!.classList.contains('dense')).toBe(true);
+  test('marks just the short ingredient and pulses it when the hammer is pressed', () => {
+    const inv = new Inventory();
+    inv.add(BlockId.Dirt, 2);
+    inv.add(BlockId.Stone, 1);
+    open(inv);
+    chooseRecipe('bricks');
+    const material = (id: BlockId) => document.querySelector(`.craft-materials [data-block="${id}"]`)!;
+    expect(material(BlockId.Dirt).classList.contains('missing')).toBe(false);
+    expect(material(BlockId.Stone).querySelectorAll('.short')).toHaveLength(1);
+    expect(material(BlockId.Stone).querySelector('.craft-missing')!.textContent).toBe('!');
+    expect(material(BlockId.Stone).classList.contains('pulse')).toBe(false);
+    pressHammer();
+    expect(material(BlockId.Stone).classList.contains('pulse')).toBe(true);
+    expect(material(BlockId.Dirt).classList.contains('pulse')).toBe(false);
   });
 
-  test('a missing wool pulses the wool picture', () => {
-    const { screen } = open(new Inventory());
-    screen.make(3);
-    expect(document.querySelectorAll('.craft-row')[3].querySelector(`[data-block="${ItemId.Wool}"]`)!.classList.contains('pulse')).toBe(true);
+  test('pad opens a recipe before making and goes back to the same choice', () => {
+    const inv = new Inventory();
+    inv.add(BlockId.Wood, 1);
+    const { screen } = open(inv);
+    screen.padInput([0, 0], ['collect']);
+    expect(inv.count(BlockId.Planks)).toBe(0);
+    expect(document.querySelector<HTMLButtonElement>('.craft-make')!.hidden).toBe(false);
+    screen.padInput([0, 0], ['collect']);
+    expect(inv.count(BlockId.Planks)).toBe(2);
+    screen.padInput([0, 0], ['place']);
+    expect(screen.isOpen).toBe(true);
+    expect(document.activeElement?.getAttribute('data-recipe')).toBe('planks');
+    screen.padInput([0, 0], ['place']);
+    expect(screen.isOpen).toBe(false);
   });
 
   test('selecting the result selects the coloured block, ready to place', () => {
@@ -157,8 +200,9 @@ describe('wool in the craft screen', () => {
   test('making a recipe with wool in the bag crafts through the screen', () => {
     const inv = new Inventory();
     inv.add(ItemId.Wool, 1);
-    const { screen } = open(inv);
-    screen.make(5);
+    open(inv);
+    chooseRecipe('wool-blue');
+    pressHammer();
     expect(inv.count(BlockId.WoolBlue)).toBe(2);
     expect(inv.count(ItemId.Wool)).toBe(0);
   });

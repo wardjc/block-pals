@@ -8,6 +8,8 @@ export type LineKey =
   | 'placed'
   | 'noPath'
   | 'idleHint'
+  | 'openBackpack'
+  | 'openWorkbench'
   | 'craftNeedMore'
   | 'breakTime'
   | 'welcomeBack'
@@ -122,6 +124,18 @@ export const LINES: Record<LineKey, string[]> = {
     'What shall we build today?',
     'Shall we look for a tree?',
     'Hold your finger on a block to dig it!',
+  ],
+  openBackpack: [
+    "Here's your backpack. Your things are in here!",
+    "This is your backpack. Choose something to hold.",
+    "Your backpack! Here is everything you've collected.",
+    "Backpack time. What would you like to hold?",
+  ],
+  openWorkbench: [
+    "Here's your workbench. Pick something to make!",
+    "This is your workbench. What shall we make?",
+    "Your workbench! Here we can make new things.",
+    "Making time. Choose a picture to make.",
   ],
   craftNeedMore: [
     'We need a few more blocks first.',
@@ -424,6 +438,8 @@ export const LINE_ICONS: Record<LineKey, string> = {
   placed: '🧱',
   noPath: '🤔',
   idleHint: '👀',
+  openBackpack: '🎒',
+  openWorkbench: '🔨',
   craftNeedMore: '➕',
   breakTime: '🤸',
   welcomeBack: '🥰',

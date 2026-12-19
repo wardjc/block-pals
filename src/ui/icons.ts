@@ -1,0 +1,150 @@
+import { ItemId, ITEMS } from '../core/items';
+
+// A shared ink outline and rounded joins keep the silhouettes clear at bag size.
+// Decorative inline SVGs. The containing button or label supplies the name.
+const ink = '#42374a';
+const gold = '#ffcc59';
+const mint = '#7bce83';
+const cream = '#fff4d8';
+const coral = '#ff7968';
+const aqua = '#67d6db';
+
+const svg = (body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"
+    stroke="${ink}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const path = (fill: string, d: string) => `<path fill="${fill}" d="${d}"/>`;
+const line = (d: string, color = ink, width = 3) =>
+  `<path fill="none" stroke="${color}" stroke-width="${width}" d="${d}"/>`;
+const dot = (x: number, y: number, r: number, fill: string) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="none"/>`;
+const shine = (x: number, y: number) =>
+  `<path transform="translate(${x} ${y})" fill="white" stroke="none" d="M0 -6Q1 -1 5 0Q1 1 0 6Q-1 1 -5 0Q-1 -1 0 -6"/>`;
+
+export const controlIcons = {
+  hand: svg(
+    path('#ffc58a', 'M20 54C15 48 10 41 6 34C2 26 10 23 15 28L19 32L15 15C13 8 22 6 24 13L27 24L26 9C26 2 36 2 36 9L37 23L39 13C40 6 49 8 48 15L46 27L49 21C52 15 60 19 57 26L53 43Q52 51 45 55Z') +
+    line('M20 33Q29 30 32 40', '#d88958') +
+    path(aqua, 'M19 50H47Q51 50 51 54V59H16V54Q16 50 19 50Z') + dot(44, 55, 2, cream),
+  ),
+  backpack: svg(
+    path(gold, 'M22 16V11C22 1 42 1 42 11V16H35V12Q32 8 29 12V16Z') +
+    path('#c85451', 'M13 31Q5 30 5 38V49Q5 55 15 54H49Q59 55 59 49V38Q59 30 51 31Z') +
+    path(coral, 'M11 31Q11 12 29 12H35Q53 12 53 31V51Q53 59 45 59H19Q11 59 11 51Z') +
+    line('M17 29Q17 19 26 18', '#ffbc91', 4) +
+    path(gold, 'M18 44Q18 36 25 36H39Q46 36 46 44V52H18Z') +
+    line('M19 43H45M38 44V47') + path(cream, 'M32 19L38 25L32 31L26 25Z'),
+  ),
+  hammer: svg(`<g transform="translate(3 6) scale(.9) rotate(39 32 32)">` +
+    path('#e59956', 'M26 20H38L40 55Q40 61 32 61Q24 61 24 55Z') +
+    line('M30 31V51', gold) +
+    path('#97b6ce', 'M10 8H21V11H26V7H40Q52 7 58 23Q46 17 40 25H26V22H21V26H10Z') +
+    line('M21 11V22M31 12H40', ink) + line('M14 13V20', 'white') + '</g>'),
+};
+
+const apple =
+  path(coral, 'M32 21C12 10 3 31 13 49Q20 62 32 56Q45 62 52 47C61 29 50 11 32 21Z') +
+  line('M32 24Q32 13 26 8', ink, 4) +
+  path(mint, 'M32 17Q32 3 49 5Q48 18 32 17Z') +
+  line('M17 34Q17 28 22 27', cream, 5);
+
+const carrot =
+  path(mint, 'M33 24C24 7 35 4 39 16C43 -2 56 4 48 17C63 10 64 25 43 27Z') +
+  path('#ff993e', 'M7 54Q14 30 28 20C39 12 54 28 44 39Q33 51 11 58Q5 60 7 54Z') +
+  line('M22 26L28 32M35 46L31 42M13 43L17 47') + line('M32 23L36 24', cream);
+
+const potato =
+  path('#e8ab65', 'M8 34C9 16 21 6 35 10Q45 12 47 23C49 30 58 31 57 43C56 58 38 59 23 55Q4 51 8 34Z') +
+  line('M16 29Q19 18 29 17', '#ffe09b', 5) +
+  line('M22 42L24 43M38 26L37 28M42 46L45 45', '#a46042', 4);
+
+const wheat =
+  `<g transform="rotate(26 32 32)">` + line('M32 15V63', ink, 5) +
+  path(gold, 'M32 22Q19 14 32 2Q45 14 32 22Z') +
+  [14, 27, 40].map(y => `<g transform="translate(0 ${y})">` +
+    path(gold, 'M32 15Q16 15 16 0Q32 0 32 15Q48 15 48 0Q32 0 32 15Z') +
+    line('M21 5L24 8', cream) + '</g>').join('') + '</g>';
+
+function seedPacket(crop: string): string {
+  return svg(
+    path(cream, 'M10 7H54V57L48 54L43 57L37 54L32 57L26 54L21 57L16 54L10 57Z') +
+    path(mint, 'M9 6H55V16H9Z') + line('M16 11H24', cream) +
+    `<g transform="translate(13 16) scale(.6)" stroke-width="4.5">${crop}</g>`,
+  );
+}
+
+const bubble = (x: number, y: number, r: number) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="#a8edfa"/>` +
+  dot(x - r * .32, y - r * .32, r * .29, 'white');
+
+export const itemIcons: Record<ItemId, string> = {
+  [ItemId.WheatSeed]: seedPacket(wheat),
+  [ItemId.CarrotSeed]: seedPacket(carrot),
+  [ItemId.PotatoSeed]: seedPacket(potato),
+  [ItemId.AppleSapling]: svg(
+    path('#c58b56', 'M27 32H37L38 52L47 58H16L26 52Z') +
+    path(mint, 'M17 21C16 1 45 -1 47 19C67 23 56 50 37 40Q31 46 24 41C3 49 -1 23 17 21Z') +
+    line('M23 17Q24 11 31 11', '#c7f29a', 4) +
+    `<g transform="translate(29 15) scale(.45)" stroke-width="6">${apple}</g>`,
+  ),
+  [ItemId.Apple]: svg(apple),
+  [ItemId.Carrot]: svg(carrot),
+  [ItemId.Potato]: svg(potato),
+  [ItemId.Wheat]: svg(wheat),
+  [ItemId.Egg]: svg(
+    path(cream, 'M11 38C11 23 23 5 32 5S53 23 53 38C53 66 11 66 11 38Z') +
+    line('M19 31Q21 22 27 17', 'white', 5) + line('M28 51Q42 54 46 41', '#efcc99', 5),
+  ),
+  [ItemId.Milk]: svg(
+    path('#a5ddf0', 'M23 12H41V21Q50 29 50 36V52Q50 59 43 59H21Q14 59 14 52V36Q14 29 23 21Z') +
+    path('#fffdf2', 'M14 36Q23 31 32 35T50 35V52Q50 59 43 59H21Q14 59 14 52Z') +
+    path('#6698e4', 'M20 6H44V14H20Z') + line('M25 26L22 30', 'white') +
+    path(aqua, 'M32 40Q22 52 32 52Q42 52 32 40Z'),
+  ),
+  [ItemId.Wool]: svg(
+    line('M35 51C45 65 53 45 60 55', ink, 6) + line('M35 51C45 65 53 45 60 55', '#f597b5') +
+    '<circle cx="29" cy="31" r="24" fill="#ffa6c2"/>' +
+    line('M7 22Q37 23 46 48M12 15Q43 17 51 40M21 9Q44 12 53 30M6 38Q12 30 22 25M11 47Q19 35 32 31M19 52Q27 42 39 38M29 55Q35 48 44 44') +
+    line('M15 20L21 21M13 38L17 35', '#ffe6ea'),
+  ),
+  [ItemId.BubbleBlaster]: svg(
+    path('#bda0ef', 'M12 30L34 23L41 40L26 44L23 57H9L14 43Q3 38 12 30Z') +
+    path(aqua, 'M29 21L38 17L49 41L39 45Z') + dot(19, 35, 4, gold) +
+    bubble(49, 12, 8) + bubble(55, 28, 5) + bubble(26, 11, 5),
+  ),
+  [ItemId.MagicWand]: svg(
+    line('M10 54L40 24', ink, 13) + line('M10 54L40 24', '#bb92f3', 6) +
+    path(gold, 'M41 4L47 15L60 17L51 27L53 40L41 34L29 40L31 27L22 17L35 15Z') +
+    shine(40, 21) + path(aqua, 'M13 17L15 23L21 25L15 27L13 33L11 27L5 25L11 23Z') +
+    dot(40, 51, 4, coral),
+  ),
+  [ItemId.WaterSquirter]: svg(
+    path(coral, 'M12 30L25 33L19 55Q18 59 7 55Z') +
+    path(aqua, 'M10 19H30Q35 19 35 26V33H10Q1 26 10 19Z') +
+    line('M12 24H21', cream) +
+    path(gold, 'M10 30H28L33 25H47V40H32L28 44H21L18 39H10Z') +
+    path(coral, 'M43 24H50V41H43Z') + dot(26, 36, 3, ink) +
+    line('M42 15L44 9M51 18L56 13M56 25L60 24', '#469cda', 5),
+  ),
+  [ItemId.Gem]: svg(
+    path('#66c6fb', 'M5 25L17 10H47L59 25L32 56Z') +
+    path('#abedfa', 'M5 25L17 10H47L59 25Z') +
+    path('#539cea', 'M19 25L32 10L45 25L32 56Z') +
+    path(aqua, 'M19 25L32 10L45 25Z') + shine(17, 19),
+  ),
+};
+
+/** Shared artwork for existing speech pictures and signs. Generic symbols keep their own pictures. */
+const symbolIcons = new Map<string, string>([
+  ['🖐', controlIcons.hand],
+  ['🎒', controlIcons.backpack],
+  ['🔨', controlIcons.hammer],
+  ['🛠️', controlIcons.hammer],
+]);
+for (const item of Object.values(ITEMS)) {
+  // A sprout or splash in a speech picture can mean planting or watering.
+  if (item.kind !== 'seed' && item.id !== ItemId.WaterSquirter) symbolIcons.set(item.icon, itemIcons[item.id]);
+}
+
+export function symbolIcon(symbol: string): string | undefined {
+  return symbolIcons.get(symbol);
+}

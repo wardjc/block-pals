@@ -1,22 +1,21 @@
-import { ITEMS, isItemId, type StackId } from '../core/items';
+import { isItemId, type StackId } from '../core/items';
+import { itemIcons } from './icons';
+
+/** Only pass markup from the local icon definitions. */
+export function svgPicture(icon: string, cls: string): HTMLElement {
+  const picture = document.createElement('span');
+  picture.className = cls;
+  picture.innerHTML = icon;
+  return picture;
+}
 
 /**
- * The picture for a bag stack: a block is its atlas tile (an img), an item is its emoji with an
- * optional small badge (a seed shows which crop it grows). Pure DOM, no text needed to read it.
+ * A block uses its atlas tile. Each item has its own SVG, including the crop on seed packets.
  */
 export function stackPicture(id: StackId, iconFor: (id: StackId) => string, cls = 'pic'): HTMLElement {
   if (isItemId(id)) {
-    const def = ITEMS[id];
-    const wrap = document.createElement('span');
-    wrap.className = `${cls} pic-item`;
+    const wrap = svgPicture(itemIcons[id], `${cls} pic-item`);
     wrap.dataset.item = String(id);
-    wrap.textContent = def.icon;
-    if (def.badge) {
-      const badge = document.createElement('span');
-      badge.className = 'pic-badge';
-      badge.textContent = def.badge;
-      wrap.appendChild(badge);
-    }
     return wrap;
   }
   const img = document.createElement('img');

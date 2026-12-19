@@ -1,3 +1,4 @@
+import { gotoGame } from './helpers';
 import { test, expect, type Page } from '@playwright/test';
 
 const URL = '/block-pals/?debug';
@@ -90,7 +91,7 @@ async function frames(page: Page, frames = 5): Promise<void> {
 }
 
 async function ready(page: Page): Promise<void> {
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await page.waitForFunction(() => !!window.__debug);
   // Let Pip settle beside the player.
@@ -104,7 +105,7 @@ test('loads with canvas and hotbar and no console errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await expect(page.locator('.hotbar')).toBeVisible();
   await page.waitForFunction(() => !!window.__debug);
@@ -113,7 +114,7 @@ test('loads with canvas and hotbar and no console errors', async ({ page }) => {
 });
 
 test('tap on ground moves the player', async ({ page }) => {
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await page.waitForFunction(() => !!window.__debug);
   await frames(page);
@@ -193,7 +194,7 @@ test('drag turns the camera and does not walk or dig', async ({ page }) => {
 });
 
 test('craft planks via debug inventory', async ({ page }) => {
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await page.waitForFunction(() => !!window.__debug);
   const planksBefore = await page.evaluate(id => window.__debug.game.inventory.count(id), PLANKS);
   await page.evaluate(id => window.__debug.giveItem(id, 2), WOOD);
@@ -204,7 +205,7 @@ test('craft planks via debug inventory', async ({ page }) => {
 });
 
 test('works offline after first load', async ({ page, context }) => {
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   // Reload once so the service worker controls the page.
@@ -226,7 +227,7 @@ test('Pip speaks from a pre-generated clip, also offline', async ({ page, contex
   const clipOk: boolean[] = [];
   page.on('response', r => { if (r.url().endsWith('.ogg')) clipOk.push(r.ok()); });
 
-  await page.goto(URL);
+  await gotoGame(page, URL);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 }); // the world is made in a worker behind the loading picture
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.reload();
@@ -277,7 +278,7 @@ test.describe('the village', () => {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push(String(e)));
     const t0 = Date.now();
-    await page.goto(URL);
+    await gotoGame(page, URL);
     await page.waitForFunction(() => !!window.__debug);
     const loadMs = Date.now() - t0;
     console.log(`load to debug hooks: ${loadMs} ms`);
@@ -487,13 +488,7 @@ test.describe('the village', () => {
     page = await old.context().newPage();
     await old.close();
     // Seed once per tab (sessionStorage survives reloads), after the old tab's own save on the way out.
-    await page.addInitScript(raw => {
-      if (sessionStorage.getItem('seeded')) return;
-      sessionStorage.setItem('seeded', '1');
-      localStorage.clear();
-      localStorage.setItem('blockpals.save.v1', raw);
-    }, v1);
-    await page.goto(URL);
+    await gotoGame(page, URL, { 'blockpals.save.v1': v1 });
     await page.waitForFunction(() => !!window.__debug);
     expect(await page.evaluate(() => window.__debug.worldSize())).toEqual({ x: 192, y: 68, z: 192 });
     for (const [x, y, z, id] of [[47, 6, 47, 3], [30, 6, 30, 8], [10, 12, 10, 9]]) {

@@ -31,7 +31,10 @@ import { GamepadInput } from './input/gamepad';
 import { loadMapping } from './input/mapping';
 import { GestureClassifier, type GestureEvent } from './input/gesture';
 import { createDebouncer, resolveHold, resolveTap } from './input/tap';
-import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makePalModel, makePlayerModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
+import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makePalModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
+import { makeHeroModel, type HeroId } from './render/variants';
+import { loadHero, saveHero } from './render/heroSetting';
+import { renderHeroPortraits } from './render/heroPortraits';
 import { pipHiddenFor } from './render/cameraRig';
 import { GameScene, PICK_RANGE } from './render/scene';
 import { ViewDistance, type ViewSetting } from './render/viewDistance';
@@ -51,6 +54,7 @@ import { DeferredOnce, HELD_KEYS, LockedHold, allowLine, craftSpeech, helperDt, 
 import { DOOR_EMBLEMS, FERN_LINES, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type VillagerId } from './content/villagers';
 import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
+import { HeroPicker } from './ui/heroPicker';
 import { GrownUps } from './ui/grownups';
 import { createAutosaveControl } from './game/autosaveControl';
 import type { Puzzle } from './core/puzzles';
@@ -126,7 +130,10 @@ const autosave = createAutosaveControl(() => startAutosave(game, seed, storage, 
 const usage = new UsageTracker(storage);
 world.onChange((x, y, z) => scene.markSectionDirty(x, y, z));
 
-const playerModel = makePlayerModel();
+const storedHero = loadHero(storage);
+let hero = storedHero ?? 'A';
+const heroModels: Partial<Record<HeroId, ReturnType<typeof makeHeroModel>>> = {};
+let playerModel = heroModels[hero] = makeHeroModel(hero);
 scene.add(playerModel);
 
 // Pip follows the player; Pal holds the logic, main.ts only voices and draws it.
@@ -145,7 +152,7 @@ for (const def of VILLAGERS) {
   scene.add(model);
   villagers.push({ id: def.id, model, cell: house.npcSpot });
 }
-// A picture sign over every door (house -> emoji), floating just in front of the wall.
+// A picture sign over every door, floating just in front of the wall.
 for (const house of village.houses) {
   const emblem = makeEmblem(DOOR_EMBLEMS[house.id]);
   placeEmblem(emblem, house);
@@ -209,7 +216,7 @@ game.on(e => pal.handle(e));
 // The welcome is marked delivered only when it is admitted; an open break bubble holds it until it closes.
 const welcome = new DeferredOnce();
 const tryWelcome = (): void => {
-  if (welcome.take(hud.breakOpen)) pal.greet(hadSave);
+  if (welcome.take(hud.breakOpen || heroPicker.isOpen)) pal.greet(hadSave);
 };
 const greetOnce = (): void => {
   welcome.want();
@@ -263,7 +270,7 @@ game.on(e => {
   if (e.type === 'fed') {
     sfx.gift();
     sparkles.burst(at, 'heart');
-    hud.showBubble(ITEMS[e.gift].icon);
+    hud.showBubble(e.gift);
     react(e.gift === ItemId.Egg ? 'gotEgg' : e.gift === ItemId.Milk ? 'gotMilk' : e.gift === ItemId.Wool ? 'gotWool' : 'fedAnimal');
   } else if (e.type === 'petted' || e.type === 'resting') {
     sfx.pet();
@@ -315,7 +322,7 @@ game.on(e => {
       const at = { x: e.at.x, y: e.at.y + 0.6, z: e.at.z };
       if (e.friend) { sparkles.burst(at, 'heart', 10); sparkles.burst(at, 'star', 8); sfx.friendChime(); }
       else { sparkles.burst(at, 'confetti', 24); sfx.confetti(); }
-      if (e.reward.length > 0) hud.showBubble(ITEMS[e.reward[0].id].icon);
+      if (e.reward.length > 0) hud.showBubble(e.reward[0].id);
       refreshSadMarks();
       if (e.friend) friendHintFor = 8;
       else { grumpSay('cheeredUp'); if (e.reward.length > 0) delayed.after(4.5, () => grumpSay('grumpGift')); }
@@ -336,7 +343,7 @@ function react(key: LineKey): void {
 game.on(e => {
   if (e.type !== 'ate') return;
   if (e.id === ItemId.Milk) sfx.drink(); else sfx.munch();
-  eatEmoji = ITEMS[e.id].icon;
+  eatItem = e.id;
 });
 
 game.on(e => {
@@ -345,14 +352,14 @@ game.on(e => {
   else if (e.type === 'walking') { sfx.walk(); scene.showMarker(e.to); }
 });
 
-let eatEmoji = '🍎';
+let eatItem = ItemId.Apple;
 let eatBite = 0;
 let eatPosed = false;
 let hudRevision = -1;
 let hudSelected: StackId | 'hand' | null = null;
 const bagStacks = (): Array<{ id: StackId; count: number }> =>
   game.inventory.slots().map(id => ({ id, count: game.inventory.count(id) }));
-/** Blocks are atlas tiles; items draw as emoji pictures, so they have no tile url. */
+/** Blocks are atlas tiles; items have their own SVGs, so they have no tile url. */
 const stackIcon = (id: StackId): string => (isItemId(id) ? '' : scene.atlas.iconDataUrl(id));
 function renderHud(): void {
   const sel = game.effectiveSelected();
@@ -369,7 +376,7 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
     sfx.tap();
     renderHud();
   },
-  onBag: () => { if (!craftScreen.isOpen && !grownUps.isOpen && !chestReveal.open) bagTray.open(); },
+  onBag: openBag,
   onCraft: openCraft,
   onGrownUps: () => {},
   onGrownUpsHold: (down, id) => (down ? grownUps.holdStart(id) : grownUps.holdEnd(id)),
@@ -402,13 +409,35 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function syncOverlays(): void {
-  const open = craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+  const open = heroPicker.isOpen || craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
   if (open !== game.paused) tickGrowth(); // close out the interval under the previous menu state
   hud.setOverlayOpen(open);
   game.paused = open;
   if (open) { game.player.setPath(null); game.player.setStick(0, 0); }
 }
-function openCraft(): void { if (!grownUps.isOpen && !bagTray.isOpen && !wizardScreen.isOpen && !chestReveal.open) craftScreen.open(); }
+function openBag(): void {
+  if (!hud.blockingOverlayOpen && !homeFade.running && !heroPicker.isOpen) {
+    unlockMenuAudio();
+    bagTray.open();
+  }
+}
+function openCraft(): void {
+  if (!hud.blockingOverlayOpen && !homeFade.running && !heroPicker.isOpen) {
+    unlockMenuAudio();
+    craftScreen.open();
+  }
+}
+function unlockMenuAudio(): void {
+  sfx.unlock();
+  tapped = true;
+}
+
+type MenuLine = 'openBackpack' | 'openWorkbench';
+let menuLine: MenuLine | null = null;
+function menuOpenChanged(open: boolean, key: MenuLine): void {
+  syncOverlays();
+  menuLine = open ? key : null;
+}
 
 // A chest opened (plan Task 19): a soft chime and the picture cards of what came in (they pause the game for 4 s).
 const chestReveal = new ChestReveal(document.getElementById('ui')!, { iconFor: id => stackIcon(id), onOpenChange: syncOverlays });
@@ -425,22 +454,22 @@ const bagTray = new BagTray(document.getElementById('ui')!, {
   iconFor: stackIcon,
   current: () => game.effectiveSelected(),
   select: id => { game.selected = id; sfx.tap(); renderHud(); },
-  onOpenChange: syncOverlays,
+  onOpenChange: open => menuOpenChanged(open, 'openBackpack'),
 });
 
+const craftCanSpeak = (): boolean => !isAudioLocked() && !(orloLast && voice.speaking());
 const craftScreen = new CraftScreen(document.getElementById('ui')!, {
   inventory: game.inventory,
   tryCraft: id => game.tryCraft(id),
   iconFor: stackIcon,
   ...craftSpeech(() => hud.breakOpen, {
-    // Orlo is never talked over: crafting chatter waits while his line (his goodbye too) is still speaking.
-    say: text => { if (!(orloLast && voice.speaking())) voice.say(text); },
-    needMore: () => { if (!(orloLast && voice.speaking())) speakVariant('craftNeedMore'); },
-    full: () => { if (!(orloLast && voice.speaking())) speakVariant('full'); },
+    say: text => { if (craftCanSpeak()) voice.say(text, 'pip', { holdForAudio: true }); },
+    needMore: () => { if (craftCanSpeak()) speakVariant('craftNeedMore'); },
+    full: () => { if (craftCanSpeak()) speakVariant('full'); },
   }),
   sfxTap: () => sfx.tap(),
   sfxCraft: () => sfx.craft(),
-  onOpenChange: syncOverlays,
+  onOpenChange: open => menuOpenChanged(open, 'openWorkbench'),
 });
 game.onCraftRequest = openCraft;
 
@@ -499,7 +528,7 @@ const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
 });
 /** The screen opens only when no other overlay has the game paused. */
 function openWizard(): void {
-  if (craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open) return;
+  if (heroPicker.isOpen || craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open) return;
   // A hello still held (audio locked, Pip talking) is given up: it must not play after "bye".
   visit.skipCurrent();
   wizardScreen.open();
@@ -516,6 +545,40 @@ game.wizardInFront = () => {
   return d < Math.PI / 3;
 };
 
+let portraits: ReturnType<typeof renderHeroPortraits> | undefined;
+const heroPortrait = (id: HeroId): string => {
+  portraits ??= renderHeroPortraits(scene.renderer);
+  return portraits.get(id)!;
+};
+const heroPicker = new HeroPicker(
+  [document.getElementById('game')!, document.getElementById('ui')!],
+  heroPortrait,
+  id => {
+    saveHero(storage, id);
+    if (id !== hero) {
+      if (eatPosed) setEatPose(playerModel, 0, 0);
+      playerModel.removeFromParent();
+      hero = id;
+      playerModel = heroModels[id] ??= makeHeroModel(id);
+      scene.add(playerModel);
+    }
+    sfx.unlock();
+    tapped = true;
+    sfx.tap();
+  },
+  () => {
+    syncOverlays();
+    if (heroPicker.isOpen) {
+      cancelPress();
+      voice.stop();
+    } else {
+      last = performance.now();
+      viewDistance.pause(2);
+      greetOnce();
+    }
+  },
+);
+
 let pad = new GamepadInput(loadMapping(storage));
 const grownUps = new GrownUps(document.getElementById('ui')!, {
   usage,
@@ -531,6 +594,10 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   snapshotSave: () => JSON.stringify(serialise(game, seed, flags, Date.now(), herd.toJSON(), wizard, play.saved())),
   onOpenChange: syncOverlays,
   getViewSetting: () => viewDistance.currentSetting,
+  changeCharacter: {
+    portrait: () => heroPortrait(hero),
+    open: () => heroPicker.open(hero),
+  },
   onViewSettingSaved: s => viewDistance.setSetting(s),
 });
 
@@ -674,9 +741,14 @@ window.addEventListener('blur', () => cancelPress());
 // A long press must not open a menu or select anything.
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // Capture phase: HUD buttons stop propagation, but a first tap on them must still unlock audio and greet.
-window.addEventListener('pointerdown', () => { sfx.unlock(); greetOnce(); tapped = true; }, { once: true, capture: true });
+window.addEventListener('pointerdown', () => {
+  if (heroPicker.isOpen) return;
+  sfx.unlock(); greetOnce(); tapped = true;
+}, { once: true, capture: true });
 // Clips are fetched on first use; only the greetings are warmed once the first tap has unlocked audio.
-window.addEventListener('pointerdown', () => voice.prefetch([...LINES.hello, ...LINES.welcomeBack]), { once: true, capture: true });
+window.addEventListener('pointerdown', () => {
+  if (!heroPicker.isOpen) voice.prefetch([...LINES.hello, ...LINES.welcomeBack]);
+}, { once: true, capture: true });
 
 const camDir = { x: 0, z: 1 };
 
@@ -914,7 +986,7 @@ function updateVillage(dt: number): void {
   if (hello) {
     const def = villagerById[hello];
     let text = pickVillagerLine(hello, lastHello[hello]);
-    let icon = def.icon;
+    let icon: string | ItemId = def.icon;
     let word: string | undefined = 'Hi!';
     if (hello === 'fern') {
       // Her first hello gives the starter seeds (once per save); later she tops up an empty bag. Saved at once.
@@ -922,7 +994,7 @@ function updateVillage(dt: number): void {
       if (gift) {
         const pool = gift.kind === 'seedGift' ? FERN_LINES.seedGift : FERN_LINES.moreSeeds;
         text = pool.filter(l => l !== lastHello.fern)[Math.floor(Math.random() * Math.max(1, pool.length - 1))] ?? pool[0];
-        icon = '🌱';
+        icon = ItemId.WheatSeed;
         word = undefined;
         sfx.gift();
         renderHud();
@@ -1039,7 +1111,7 @@ function updateGrumps(dt: number, seconds: number): void {
 function updateEating(): void {
   const e = game.eating;
   if (e.active) {
-    setEatPose(playerModel, e.progress, e.bite, eatEmoji);
+    setEatPose(playerModel, e.progress, e.bite, eatItem);
     if (e.bite > eatBite) {
       eatBite = e.bite;
       const q = game.player.pos;
@@ -1099,6 +1171,7 @@ if (location.search.includes('debug')) {
 }
 if (debugOn) {
   (window as unknown as Record<string, unknown>).__debug = {
+    hero: () => hero,
     playerPos: () => ({ ...game.player.pos }),
     giveItem: (id: StackId, n: number) => { game.inventory.add(id, n); renderHud(); },
     // Only registered ids: a bad one would be autosaved and then rejected on the next load.
@@ -1322,6 +1395,13 @@ function frame(now: number): void {
   const dt = Math.min(0.1, rawMs / 1000);
   last = now;
 
+  if (heroPicker.isOpen) {
+    if (!loadingHidden) hideLoading();
+    heroPicker.padInput(pad.pollMenu(now));
+    requestAnimationFrame(frame);
+    return;
+  }
+
   const { stick, look, pressed } = pad.poll(now);
   if (grownUps.isOpen) {
     game.player.setStick(0, 0);
@@ -1387,6 +1467,10 @@ function frame(now: number): void {
   if (wizardScreen.isOpen) {
     pipHeld.offer(voice.speaking(), hud.breakOpen, k => pal.react(k as LineKey));
   }
+  if (menuLine && !voice.speaking() && allowLine(hud.breakOpen, menuLine, isAudioLocked())) {
+    speakVariant(menuLine);
+    menuLine = null;
+  }
   const wizardSpeaking = voice.speaking() && voice.last.key.startsWith('wizard/');
   wizardView.update(dt, now / 1000, game.player.pos, wizardSpeaking, scene.camera.position);
   if (pal.takeHop()) pipHop = 0.0001;
@@ -1435,6 +1519,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 renderHud();
+if (storedHero === null) heroPicker.open(hero);
 // Show Pip's greeting picture straight away; the voice follows the first tap (mobile needs a gesture).
 hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
 requestAnimationFrame(frame);

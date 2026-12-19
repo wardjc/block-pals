@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VillagerId } from '../content/villagers';
 import type { HouseInfo } from '../core/houses';
+import { ItemId } from '../core/items';
+import { itemIcons, symbolIcon } from '../ui/icons';
 import { EMBLEM_SIZE, emblemPlacement } from './emblem';
 
 // Both models stand with their feet at y = 0 and face +z (heading 0).
@@ -15,7 +17,7 @@ function material(colour: number): THREE.MeshLambertMaterial {
   return m;
 }
 
-function box(
+export function box(
   w: number, h: number, d: number, colour: number,
   x: number, y: number, z: number, parent: THREE.Object3D,
 ): THREE.Mesh {
@@ -24,46 +26,6 @@ function box(
   m.position.set(x, y, z);
   parent.add(m);
   return m;
-}
-
-/** A blocky child in bright clothes: teal top, navy trousers, brown hair. */
-export function makePlayerModel(): THREE.Group {
-  const g = new THREE.Group();
-  const skin = 0xf2c9a0;
-  // No two boxes may share a flat face (the GPU flickers between them): shoes poke out past the leg on every side
-  // and the leg stops 0.05 short of the floor, inside the shoe. test: tests/render/zfight.test.ts
-  // legs (pivot groups at the hips: they swing when he walks)
-  const legL = new THREE.Group();
-  legL.position.set(-0.13, 0.5, 0);
-  box(0.24, 0.45, 0.26, 0x1f2f6b, 0, -0.225, 0, legL);
-  box(0.26, 0.1, 0.32, 0xffffff, 0, -0.45, 0.025, legL);
-  const legR = legL.clone();
-  legR.position.x = 0.13;
-  g.add(legL, legR);
-  // torso
-  box(0.54, 0.6, 0.3, 0x14b8a6, 0, 0.8, 0, g);
-  box(0.56, 0.08, 0.31, 0xffd23f, 0, 0.55, 0, g); // yellow belt stripe
-  box(0.26, 0.36, 0.26, skin, 0, 1.27, 0, g); // neck (1.09..1.45: overlaps shirt top 1.10 and head base 1.4)
-  // arms: pivot groups at the shoulders; hands are a hair wider than the sleeves; arms sink 0.01 into the torso
-  const armL = new THREE.Group();
-  armL.position.set(-0.36, 1.05, 0);
-  box(0.2, 0.55, 0.22, 0x14b8a6, 0, -0.18, 0, armL);
-  box(0.22, 0.16, 0.24, skin, 0, -0.5, 0, armL);
-  const armR = armL.clone();
-  armR.position.x = 0.36;
-  g.add(armL, armR);
-  // head
-  const head = new THREE.Group();
-  head.position.set(0, 1.4, 0);
-  box(0.5, 0.5, 0.5, skin, 0, 0.25, 0, head);
-  box(0.54, 0.14, 0.54, 0x5a3a1e, 0, 0.53, -0.01, head); // hair top
-  box(0.54, 0.38, 0.12, 0x5a3a1e, 0, 0.29, -0.22, head); // hair back
-  box(0.1, 0.14, 0.04, 0x222222, -0.12, 0.28, 0.26, head); // eyes
-  box(0.1, 0.14, 0.04, 0x222222, 0.12, 0.28, 0.26, head);
-  box(0.16, 0.04, 0.04, 0xd9534f, 0, 0.11, 0.26, head); // smile
-  g.add(head);
-  g.userData = { legL, legR, armL, armR, head };
-  return g;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -350,15 +312,15 @@ function willow(): THREE.Group {
   return g;
 }
 
-/** One shared material for every merged villager part: each box's colour is baked into the vertices. */
+/** One shared material for every merged character part: each box's colour is baked into the vertices. */
 const VERTEX_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /**
  * Merges everything under `root` into ONE mesh (one draw call), except the subtrees in `pivots`,
  * which stay separate so they can still animate (they are merged on their own). Box colours are
- * baked into vertex colours so the whole villager shares a single material.
+ * baked into vertex colours so the whole character shares a single material.
  */
-function mergeStatic(root: THREE.Object3D, pivots: THREE.Object3D[]): void {
+export function mergeStatic(root: THREE.Object3D, pivots: THREE.Object3D[]): void {
   root.updateMatrixWorld(true);
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const parts: THREE.BufferGeometry[] = [];
@@ -420,11 +382,11 @@ export function idleVillager(g: THREE.Group, seconds: number): void {
 const EMBLEM_QUAD = new THREE.PlaneGeometry(1, 1);
 
 /**
- * A picture sign: an emoji on a soft white disc, a flat square fixed to the wall over each door (see
+ * A picture sign on a soft white disc, a flat square fixed to the wall over each door (see
  * render/emblem.ts for where). It faces straight out of the wall, depth-tested and depth-written with a cut-out
  * edge so it never z-fights or shows through the wall.
  */
-export function makeEmblem(emoji: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+export function makeEmblem(symbol: string): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -437,13 +399,17 @@ export function makeEmblem(emoji: string): THREE.Mesh<THREE.PlaneGeometry, THREE
     c.lineWidth = 6;
     c.strokeStyle = '#ffd23f';
     c.stroke();
-    c.font = '80px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(emoji, size / 2, size / 2 + 6);
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  const icon = symbolIcon(symbol);
+  if (c && icon) drawSvgOnTexture(c, map, icon);
+  else if (c) {
+    c.font = '80px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(symbol, size / 2, size / 2 + 6);
+  }
   const mesh = new THREE.Mesh(EMBLEM_QUAD, new THREE.MeshBasicMaterial({
     map, alphaTest: 0.4, depthTest: true, depthWrite: true, toneMapped: false,
   }));
@@ -474,8 +440,19 @@ export function disposeVillager(g: THREE.Object3D): void {
   g.removeFromParent();
 }
 
+function drawSvgOnTexture(context: CanvasRenderingContext2D, texture: THREE.CanvasTexture, icon: string): void {
+  const image = new Image();
+  image.onload = () => {
+    const inset = 16;
+    const size = context.canvas.width - inset * 2;
+    context.drawImage(image, inset, inset, size, size);
+    texture.needsUpdate = true;
+  };
+  image.src = `data:image/svg+xml,${encodeURIComponent(icon)}`;
+}
+
 /** A small camera-facing picture of the food on a soft white disc (not the door-sign quad: this one turns to face the camera). */
-function makeBiteSprite(emoji: string): THREE.Sprite {
+function makeBiteSprite(food: ItemId): THREE.Sprite {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -485,13 +462,10 @@ function makeBiteSprite(emoji: string): THREE.Sprite {
     c.beginPath();
     c.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
     c.fill();
-    c.font = '80px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(emoji, size / 2, size / 2 + 6);
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  if (c) drawSvgOnTexture(c, map, itemIcons[food]);
   return new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false }));
 }
 
@@ -517,7 +491,7 @@ export function blendArm(current: number, target: number, env: number): number {
   return current * (1 - env) + target * env + 0; // + 0: never -0
 }
 
-export function setEatPose(model: THREE.Group, progress: number, bite: number, foodEmoji = '🍎'): void {
+export function setEatPose(model: THREE.Group, progress: number, bite: number, food = ItemId.Apple): void {
   const { armL, armR, head } = model.userData as { armL: THREE.Object3D; armR: THREE.Object3D; head: THREE.Object3D };
   const p = Math.min(1, Math.max(0, progress));
   const env = eatEnvelope(p);
@@ -525,17 +499,17 @@ export function setEatPose(model: THREE.Group, progress: number, bite: number, f
   armL.rotation.x = blendArm(armL.rotation.x, EAT_ARM, env);
   armR.rotation.x = blendArm(armR.rotation.x, EAT_ARM, env);
   head.rotation.x = Math.abs(Math.sin(p * Math.PI * 3)) * 0.3 * env;
-  let sprites = model.userData.bites as Map<string, THREE.Sprite> | undefined;
+  let sprites = model.userData.bites as Map<ItemId, THREE.Sprite> | undefined;
   if (!sprites) { sprites = new Map(); model.userData.bites = sprites; }
   for (const s of sprites.values()) s.visible = false;
   const scale = env > 0 ? biteScale(bite) : 0;
   if (scale <= 0) return;
-  let sprite = sprites.get(foodEmoji);
+  let sprite = sprites.get(food);
   if (!sprite) {
-    sprite = makeBiteSprite(foodEmoji);
+    sprite = makeBiteSprite(food);
     sprite.position.set(0, 1.62, 0.6);
     model.add(sprite);
-    sprites.set(foodEmoji, sprite);
+    sprites.set(food, sprite);
   }
   sprite.visible = true;
   sprite.scale.set(0.55 * scale, 0.55 * scale, 1);

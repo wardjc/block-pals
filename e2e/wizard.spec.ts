@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, type Page } from '@playwright/test';
-import { drag, frames, press, ready, URL, walkTo, type Cell } from './helpers';
+import { gotoGame, drag, frames, press, ready, URL, walkTo, type Cell } from './helpers';
 
 // The wizard's tower (spec §7g): the browser story. Mythical blocks are ids 40..47 (Starlight,
 // Rainbow, Cloud, Moon, Sun, Dragon-scale, Star, Magic mirror). The gem is the real Gem item (123),
@@ -362,13 +362,7 @@ test.describe('the wizard\'s tower', () => {
     });
     const page = await first.context().newPage();
     await first.close();
-    await page.addInitScript(raw => {
-      if (sessionStorage.getItem('seeded')) return;
-      sessionStorage.setItem('seeded', '1');
-      localStorage.clear();
-      localStorage.setItem('blockpals.save.v2', raw);
-    }, v2);
-    await page.goto(URL);
+    await gotoGame(page, URL, { 'blockpals.save.v2': v2 });
     await page.waitForFunction(() => !!(window as any).__debug);
     const t = await tower(page);
     expect(t.wizardSpot).toEqual([34 + 48, 10 + 48, 82 + 48]);
@@ -397,13 +391,7 @@ test.describe('the wizard\'s tower', () => {
     });
     const page = await first.context().newPage();
     await first.close();
-    await page.addInitScript(raw => {
-      if (sessionStorage.getItem('seeded')) return;
-      sessionStorage.setItem('seeded', '1');
-      localStorage.clear();
-      localStorage.setItem('blockpals.save.v2', raw);
-    }, v2);
-    await page.goto(URL);
+    await gotoGame(page, URL, { 'blockpals.save.v2': v2 });
     await page.waitForFunction(() => !!(window as any).__debug);
     expect(await wizardState(page)).toEqual(wizard);
     for (const [x, y, z, id] of edits) expect(await ev(page, (d, c) => d.game.world.get(c[0], c[1], c[2]), [x + 48, y + 48, z + 48])).toBe(id);

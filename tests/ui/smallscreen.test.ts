@@ -62,13 +62,14 @@ describe('small-screen CSS rules', () => {
   });
 
   test('tall overlays scroll inside themselves and keep their close buttons fixed in view', () => {
-    for (const sel of ['.craft-list', '.bag-tray', '.gu-overlay']) {
+    for (const sel of ['.bag-grid, .craft-list, .craft-detail', '.gu-overlay']) {
       expect(rule(sel), sel).toMatch(/overflow-y: auto/);
       expect(rule(sel), sel).toMatch(/touch-action: pan-y/);
     }
     expect(rule('.gu-card')).toMatch(/max-height: calc\(100dvh - 16px\)/);
     expect(rule('.gu-card')).toMatch(/overflow-y: auto/);
-    for (const sel of ['.craft-close', '.bag-close']) expect(rule(sel), sel).toMatch(/position: fixed/);
+    expect(rule('.bag-shell, .craft-bench')).toMatch(/grid-template-rows: auto minmax\(0, 1fr\)/);
+    for (const sel of ['.craft-close', '.bag-close']) expect(rule(sel), sel).toMatch(/position: absolute/);
     expect(rule('.gu-close')).toMatch(/position: sticky/);
     expect(rule('.break-bubble')).toMatch(/max-width: calc\(100vw - 16px\)/);
   });
@@ -125,7 +126,7 @@ describe('hotbar scrolling', () => {
 });
 
 describe('the craft list follows the controller', () => {
-  test('opening and every pad move bring the selected row into view', () => {
+  test('opening and every pad or keyboard move bring the selected picture into view', () => {
     document.body.replaceChildren();
     const revealed: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) { revealed.push(this); };
@@ -135,7 +136,7 @@ describe('the craft list follows the controller', () => {
       sfxTap: () => {}, sfxCraft: () => {}, onOpenChange: () => {}, now: () => 0,
     });
     screen.open();
-    const rows = [...document.querySelectorAll('.craft-row')];
+    const rows = [...document.querySelectorAll('.craft-choice')];
     expect(rows.length).toBe(10);
     expect(revealed.at(-1)).toBe(rows[0]);
     for (let i = 1; i < 10; i++) {
@@ -145,6 +146,8 @@ describe('the craft list follows the controller', () => {
     }
     screen.padInput([-1, 0], []); // back round
     expect(revealed.at(-1)).toBe(rows[8]);
+    rows[8].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(revealed.at(-1)).toBe(rows[9]);
   });
 });
 

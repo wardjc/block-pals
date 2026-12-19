@@ -4,7 +4,8 @@ import { stackName, type StackId } from '../core/items';
 import { RECIPES, owns, type Recipe } from '../core/recipes';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
-import { stackPicture } from './picture';
+import { stackPicture, svgPicture } from './picture';
+import { controlIcons } from './icons';
 
 export interface CraftRow {
   recipe: Recipe;
@@ -45,24 +46,54 @@ const MAX_DOTS = 20;
 export class CraftScreen {
   private readonly el = document.createElement('div');
   private readonly list = document.createElement('div');
+  private readonly detail = document.createElement('div');
+  private readonly result = document.createElement('div');
+  private readonly materials = document.createElement('div');
+  private readonly backButton = document.createElement('button');
+  private readonly makeButton = document.createElement('button');
   private open_ = false;
+  private showingRecipe = false;
   private selected = 0;
   private padX = 0;
+  private returnFocus: HTMLElement | null = null;
   private readonly allow = createDebouncer(150);
 
   constructor(root: HTMLElement, private readonly deps: CraftDeps) {
     this.el.className = 'craft-screen';
     this.el.hidden = true;
+    this.el.setAttribute('role', 'dialog');
+    this.el.setAttribute('aria-label', 'Workbench');
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click'])
       this.el.addEventListener(type, e => e.stopPropagation());
-    this.list.className = 'craft-list' + (RECIPES.length > 4 ? ' dense' : '');
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'craft-close';
-    close.textContent = '✖';
-    close.setAttribute('aria-label', 'Close');
-    close.addEventListener('click', () => this.close());
-    this.el.append(this.list, close);
+
+    const header = document.createElement('header');
+    header.className = 'craft-header';
+    const hammer = svgPicture(controlIcons.hammer, 'craft-hammer');
+    this.backButton.className = 'craft-close';
+    this.backButton.type = 'button';
+    this.backButton.addEventListener('click', () => this.goBack());
+    header.append(this.backButton, hammer);
+
+    this.list.className = 'craft-list';
+    this.detail.className = 'craft-detail';
+    this.result.className = 'craft-result';
+    this.materials.className = 'craft-materials';
+    this.makeButton.className = 'craft-make';
+    this.makeButton.type = 'button';
+    this.makeButton.append(svgPicture(controlIcons.hammer, 'hammer-picture'));
+    this.makeButton.addEventListener('click', () => this.make());
+    this.detail.append(this.result, this.materials, this.makeButton);
+    const bench = document.createElement('div');
+    bench.className = 'craft-bench';
+    bench.append(header, this.list, this.detail);
+    this.el.append(bench);
+    this.el.addEventListener('keydown', e => {
+      if (e.key === 'Escape') this.goBack();
+      else if (!this.showingRecipe && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+        this.move(e.key === 'ArrowLeft' ? -1 : 1);
+      else return;
+      e.preventDefault();
+    });
     root.appendChild(this.el);
   }
 
@@ -72,12 +103,14 @@ export class CraftScreen {
 
   open(): void {
     if (this.open_) return;
+    this.returnFocus = document.activeElement as HTMLElement | null;
     this.open_ = true;
     this.padX = 0;
-    const firstCan = craftRows(this.deps.inventory).findIndex(r => r.can);
-    this.selected = firstCan === -1 ? 0 : firstCan;
+    const rows = craftRows(this.deps.inventory);
+    this.selected = Math.max(0, rows.findIndex(r => r.can));
     this.el.hidden = false;
-    this.render();
+    this.renderList(rows);
+    this.showList();
     this.deps.onOpenChange(true);
   }
 
@@ -86,133 +119,171 @@ export class CraftScreen {
     this.open_ = false;
     this.el.hidden = true;
     this.deps.onOpenChange(false);
+    this.returnFocus?.focus({ preventScroll: true });
   }
 
-  /** Pad routing while open: left/right choose (edge-triggered), collect makes, place closes. */
+  /** Left/right browse, collect opens a recipe or makes it, place goes back. */
   padInput(stick: [number, number], pressed: Action[]): void {
     const dir = stick[0] > 0.5 ? 1 : stick[0] < -0.5 ? -1 : 0;
-    if (dir !== 0 && dir !== this.padX) {
-      const n = RECIPES.length;
-      this.selected = (this.selected + dir + n) % n;
-      this.deps.sfxTap();
-      this.refreshSelection();
-    }
+    if (!this.showingRecipe && dir !== 0 && dir !== this.padX) this.move(dir);
     this.padX = dir;
     for (const a of pressed) {
-      if (a === 'collect') this.make(this.selected, 'craft:pad');
-      else if (a === 'place') this.close();
+      if (a === 'place') { this.goBack(); return; }
+      if (a === 'collect') {
+        if (this.showingRecipe) this.make();
+        else this.showRecipe(this.selected);
+      }
     }
   }
 
-  make(i: number, source = 'craft:tap'): void {
+  private move(dir: number): void {
+    this.selected = (this.selected + dir + RECIPES.length) % RECIPES.length;
+    this.deps.sfxTap();
+    this.revealSelected();
+  }
+
+  private goBack(): void {
+    if (this.showingRecipe) this.showList();
+    else this.close();
+  }
+
+  private showList(): void {
+    this.showingRecipe = false;
+    this.detail.hidden = true;
+    this.list.hidden = false;
+    this.backButton.textContent = '✖';
+    this.backButton.setAttribute('aria-label', 'Close');
+    this.revealSelected();
+  }
+
+  private showRecipe(i: number): void {
+    this.selected = i;
+    this.showingRecipe = true;
+    this.deps.sfxTap();
+    this.list.hidden = true;
+    this.detail.hidden = false;
+    this.result.classList.remove('made');
+    this.backButton.textContent = '⬅';
+    this.backButton.setAttribute('aria-label', 'Back to things to make');
+    this.renderDetail(craftRows(this.deps.inventory)[i]);
+    this.detail.scrollTop = 0;
+    this.focusRecipeAction();
+  }
+
+  private focusRecipeAction(): void {
+    const action = this.makeButton.hidden ? this.backButton : this.makeButton;
+    action.focus({ preventScroll: true });
+  }
+
+  private make(): void {
+    if (!this.open_ || !this.showingRecipe) return;
     const now = this.deps.now ? this.deps.now() : performance.now();
-    if (!this.allow(source, now)) return;
-    const row = craftRows(this.deps.inventory)[i];
-    if (!row || row.owned) return;
+    if (!this.allow('make', now)) return;
+    const rows = craftRows(this.deps.inventory);
+    const row = rows[this.selected];
+    if (row.owned) return;
     if (!row.can) {
+      this.renderDetail(row);
       if (row.missing.length === 0) {
         (this.deps.sayFull ?? this.deps.sayNeedMore)();
-        this.pulse(i, [row.recipe.output.id]);
+        this.result.firstElementChild?.classList.add('pulse');
       } else {
         this.deps.sayNeedMore();
-        this.pulse(i, row.missing);
+        this.materials.querySelectorAll('.missing').forEach(item => item.classList.add('pulse'));
       }
       return;
     }
     if (this.deps.tryCraft(row.recipe.id)) {
       this.deps.sfxCraft();
-      this.render();
-      this.list.children[i]?.classList.add('made');
+      const updated = craftRows(this.deps.inventory);
+      this.renderList(updated);
+      this.renderDetail(updated[this.selected]);
+      this.result.classList.remove('made');
+      void this.result.offsetWidth;
+      this.result.classList.add('made');
+      this.focusRecipeAction();
     }
   }
 
-  private pulse(i: number, missing: StackId[]): void {
-    const rowEl = this.list.children[i];
-    for (const id of missing)
-      rowEl?.querySelectorAll<HTMLElement>(`[data-block="${id}"]`).forEach(item => {
-        item.classList.remove('pulse');
-        void item.offsetWidth;
-        item.classList.add('pulse');
+  private revealSelected(): void {
+    const tile = this.list.children[this.selected] as HTMLElement;
+    this.highlightSelected();
+    tile.focus({ preventScroll: true });
+    tile.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  private highlightSelected(): void {
+    [...this.list.children].forEach((tile, i) => tile.classList.toggle('selected', i === this.selected));
+  }
+
+  private renderList(rows: CraftRow[]): void {
+    this.list.replaceChildren(...rows.map(({ recipe, can, owned }, i) => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'craft-choice' + (owned ? ' owned' : can ? ' ready' : ' dim');
+      tile.dataset.recipe = recipe.id;
+      tile.setAttribute('aria-label', `${stackName(recipe.output.id)}, ${owned ? 'owned' : can ? 'ready to make' : 'unavailable'}`);
+      tile.append(stackPicture(recipe.output.id, this.deps.iconFor, 'craft-pic'));
+      if (owned) tile.append(this.ownedTick());
+      tile.addEventListener('focus', () => {
+        this.selected = i;
+        this.highlightSelected();
       });
+      tile.addEventListener('click', () => this.showRecipe(i));
+      return tile;
+    }));
   }
 
-  private refreshSelection(): void {
-    [...this.list.children].forEach((c, i) => c.classList.toggle('selected', i === this.selected));
-    // The list scrolls on small screens: the chosen row must never sit out of sight.
-    (this.list.children[this.selected] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
+  private ownedTick(): HTMLElement {
+    const tick = document.createElement('span');
+    tick.className = 'owned-tick';
+    tick.textContent = '✓';
+    tick.setAttribute('aria-label', 'Owned');
+    return tick;
   }
 
-  private item(id: StackId, n: number, have?: number, owned = false): HTMLElement {
+  private renderDetail(row: CraftRow): void {
+    const { output, inputs } = row.recipe;
+    const result = this.item(output.id, output.n);
+    if (row.owned) result.append(this.ownedTick());
+    this.result.replaceChildren(result);
+    this.materials.replaceChildren(...inputs.map(({ id, n }) => this.item(id, n, this.deps.inventory.count(id))));
+    this.makeButton.hidden = row.owned;
+    this.makeButton.classList.toggle('dim', !row.can);
+    this.makeButton.setAttribute('aria-label', `Make ${stackName(output.id)}`);
+  }
+
+  private item(id: StackId, n: number, have = n): HTMLElement {
     const wrap = document.createElement('button');
     wrap.type = 'button';
-    wrap.className = 'craft-item';
+    wrap.className = 'craft-item' + (have < n ? ' missing' : '');
     wrap.dataset.block = String(id);
-    const img = stackPicture(id, this.deps.iconFor, 'craft-pic');
+    const word = stackName(id);
+    wrap.setAttribute('aria-label', `${word}, ${n}${have < n ? `, ${n - have} missing` : ''}`);
+
     const digit = document.createElement('span');
     digit.className = 'craft-digit';
     digit.textContent = String(n);
     const dots = document.createElement('span');
     dots.className = 'craft-dots';
+    dots.setAttribute('aria-hidden', 'true');
     for (let d = 0; d < Math.min(n, MAX_DOTS); d++) {
       const dot = document.createElement('i');
-      if (have !== undefined && d >= have) dot.className = 'short';
-      dots.appendChild(dot);
+      if (d >= have) dot.className = 'short';
+      dots.append(dot);
     }
-    if (owned) wrap.append(img);
-    else wrap.append(img, digit, dots);
-    wrap.addEventListener('click', e => {
-      e.stopPropagation();
+    wrap.append(stackPicture(id, this.deps.iconFor, 'craft-pic'), digit, dots);
+    if (have < n) {
+      const missing = document.createElement('span');
+      missing.className = 'craft-missing';
+      missing.textContent = '!';
+      missing.setAttribute('aria-hidden', 'true');
+      wrap.append(missing);
+    }
+    wrap.addEventListener('click', () => {
       this.deps.sfxTap();
-      const word = stackName(id);
-      if (word) this.deps.say(word); // never speak an empty word for an unknown id
+      if (word) this.deps.say(word);
     });
     return wrap;
-  }
-
-  private sign(s: string): HTMLElement {
-    const el = document.createElement('span');
-    el.className = 'craft-sign';
-    el.textContent = s;
-    return el;
-  }
-
-  private render(): void {
-    const keep = this.list.scrollTop; // a rebuild must not jump the list back to the top
-    this.list.replaceChildren();
-    craftRows(this.deps.inventory).forEach((row, i) => {
-      const el = document.createElement('div');
-      el.className = 'craft-row' + (row.owned ? ' owned' : row.can ? '' : ' dim');
-      el.addEventListener('click', () => {
-        this.selected = i;
-        this.refreshSelection();
-        if (!row.can && !row.owned) this.make(i);
-      });
-      row.recipe.inputs.forEach((inp, k) => {
-        if (k > 0) el.appendChild(this.sign('+'));
-        el.appendChild(this.item(inp.id, inp.n, this.deps.inventory.count(inp.id), row.owned));
-      });
-      el.appendChild(this.sign('='));
-      el.appendChild(this.item(row.recipe.output.id, row.recipe.output.n, undefined, row.owned));
-      if (row.owned) {
-        const tick = document.createElement('span');
-        tick.className = 'owned-tick';
-        tick.textContent = '✅';
-        el.appendChild(tick);
-      }
-      const ok = document.createElement('button');
-      ok.type = 'button';
-      ok.className = 'craft-make';
-      ok.textContent = '✔';
-      ok.setAttribute('aria-label', 'Make');
-      ok.addEventListener('click', e => {
-        e.stopPropagation();
-        this.selected = i;
-        this.make(i);
-      });
-      if (!row.owned) el.appendChild(ok);
-      this.list.appendChild(el);
-    });
-    this.list.scrollTop = keep;
-    this.refreshSelection();
   }
 }

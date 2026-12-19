@@ -102,7 +102,7 @@ describe('WizardScreen: sizes and pictures', () => {
     cs.forEach((c, i) => {
       const kind = MYTHICAL[i];
       expect(c.querySelector('img')!.getAttribute('src')).toContain(String(kind));
-      expect(c.querySelector('.wiz-price .wiz-gem')!.textContent).toBe('💎');
+      expect(c.querySelector('.wiz-price .wiz-gem svg')).not.toBeNull();
       const price = c.querySelector('.wiz-price .wiz-count')!;
       expect(price.querySelector('.wiz-digit')!.textContent).toBe(String(PRICE[kind]));
       expect(price.querySelectorAll('.wiz-dots i')).toHaveLength(PRICE[kind]);
@@ -284,6 +284,7 @@ describe('WizardScreen: puzzles', () => {
     const wants = [...root.querySelectorAll('.wiz-want')];
     expect(wants).toHaveLength(p.wants.length);
     wants.forEach((w, i) => {
+      expect(w.querySelector('.wiz-thing svg')).not.toBeNull();
       expect(w.querySelector('.wiz-digit')!.textContent).toBe(String(p.wants[i].n));
       expect(w.querySelectorAll('.wiz-dots i')).toHaveLength(p.wants[i].n);
     });

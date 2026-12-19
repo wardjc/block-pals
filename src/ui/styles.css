@@ -85,26 +85,19 @@ html, body {
   pointer-events: none;
 }
 
-/* Item pictures (emoji) in the bar, with a small badge for which crop a seed grows. */
-.slot .slot-pic.pic-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  font-size: 50px;
-  line-height: 1;
-  pointer-events: none;
-}
-.slot .pic-badge { font-size: 26px; right: -10px; bottom: auto; top: -8px; }
+.slot-pic { width: 64px; height: 64px; pointer-events: none; }
 .bag-corner {
   position: absolute;
   left: 2px;
   top: 0;
-  font-size: 26px;
-  line-height: 1;
+  width: 26px;
+  height: 26px;
   pointer-events: none;
+}
+.pic-item > svg, .slot-pic > svg, .bag-corner > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* The big mouth button: only while something edible is selected. */
@@ -131,87 +124,113 @@ html, body {
   50% { transform: scale(1.08); }
 }
 
-/* The bag tray: every stack as a picture with a digit and dots. */
-.bag-tray {
+/* The backpack opens onto a stitched pocket with the things the player has picked up. */
+.bag-tray, .craft-screen {
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(40, 70, 110, 0.85);
-  overflow-y: auto;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 8px;
   touch-action: pan-y;
 }
-.bag-tray[hidden] { display: none; }
+.bag-tray { background: rgba(42, 26, 19, .76); }
+.bag-tray[hidden], .craft-screen[hidden] { display: none; }
+.bag-shell, .craft-bench {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.bag-shell {
+  max-width: 720px;
+  padding: 8px 10px 12px;
+  border: 5px solid #56301b;
+  border-radius: 52px 52px 32px 32px;
+  background: linear-gradient(#b87a44, #87502e);
+  box-shadow: inset 0 0 0 3px #d49962, 0 5px 0 #56301b;
+}
+.bag-header, .craft-header {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+}
+.backpack-picture, .hammer-picture, .craft-hammer, .bubble-icon,
+.wiz-gem, .wiz-thing, .wiz-object-icon, .wiz-trade-icon {
+  display: inline-flex;
+  pointer-events: none;
+  vertical-align: middle;
+}
+.backpack-picture > svg, .hammer-picture > svg, .craft-hammer > svg, .bubble-icon > svg,
+.wiz-gem > svg, .wiz-thing > svg, .wiz-object-icon > svg, .wiz-trade-icon > svg {
+  width: 1em;
+  height: 1em;
+}
+.bag-header .backpack-picture { font-size: 80px; }
+.bag-grid, .craft-list, .craft-detail {
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  box-sizing: border-box;
+}
 .bag-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 136px);
+  grid-template-columns: repeat(auto-fill, 128px);
   justify-content: center;
+  align-content: start;
   gap: 10px;
-  width: min(92vw, 1100px);
-  max-height: 86vh;
-  max-height: calc(100dvh - 120px);
-  margin: auto;
-  padding: 10px;
-  overflow-y: auto;
+  min-height: 56px;
+  padding: 12px;
+  border: 2px dashed #e5b584;
+  border-radius: 20px 20px 30px 30px;
+  background: #653922;
 }
 .bag-stack {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  min-height: 150px;
-  padding: 6px 4px 8px;
-  border: 5px solid transparent;
-  border-radius: 22px;
-  background: #fffbea;
+  justify-content: center;
+  gap: 2px 4px;
+  min-height: 122px;
+  padding: 6px 3px;
+  border: 3px solid #c58c59;
+  border-radius: 16px;
+  background: #fce4bf;
   cursor: pointer;
 }
-.bag-stack.selected { border-color: #ff9d00; background: #fff3c4; }
-.bag-stack.focus { box-shadow: 0 0 0 5px #fff, 0 0 20px 6px rgba(255, 157, 0, 0.7); }
-.bag-pic {
-  box-sizing: content-box;
-  position: relative;
-  width: 64px;
-  height: 64px;
-  padding: 4px;
-  border: 3px solid #b9a77a;
-  border-radius: 14px;
-  background: #8a7e66;
+.bag-stack.selected { border-color: #633517; background: #ffd982; }
+.bag-stack.focus { outline: 3px solid #fff4cf; outline-offset: 2px; }
+.bag-pic, .craft-pic {
+  width: 72px;
+  height: 72px;
   image-rendering: pixelated;
   pointer-events: none;
 }
-.bag-pic.pic-item {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 48px;
-  line-height: 1;
-  background: #fffdf2;
-}
-.bag-stack .pic-badge { font-size: 28px; }
-.bag-digit { font: 900 40px/1 system-ui, sans-serif; color: #223; margin-top: 4px; }
+.bag-digit { font: 900 28px/1 system-ui, sans-serif; color: #49291a; }
 .bag-dots {
+  flex: 0 0 100%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 3px;
-  max-width: 120px;
-  min-height: 12px;
-  margin-top: 4px;
 }
-.bag-dots i { width: 10px; height: 10px; border-radius: 50%; background: #2e9e44; }
+.bag-dots i { width: 8px; height: 8px; border-radius: 50%; background: #86502f; }
 .bag-close {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  width: 96px;
-  height: 96px;
-  border: 4px solid rgba(0, 0, 0, 0.25);
-  border-radius: 20px;
-  background: #ff6b5e;
-  color: #fff;
-  font-size: 56px;
+  position: absolute;
+  right: 0;
+  width: 88px;
+  height: 88px;
+  border: 3px solid #64381d;
+  border-radius: 22px;
+  background: #ffdda2;
+  color: #56301b;
+  font: 900 44px/1 system-ui, sans-serif;
   cursor: pointer;
 }
 
@@ -233,18 +252,36 @@ html, body {
 }
 
 
-.craft-btn {
+.hud-menus {
   position: fixed;
   top: 12px;
   right: 12px;
+  display: flex;
+  gap: 12px;
+}
+.bag-btn, .craft-btn {
+  display: grid;
+  place-items: center;
   width: 96px;
   height: 96px;
   padding: 0;
-  border: 4px solid rgba(0, 0, 0, 0.25);
-  border-radius: 20px;
-  background: #fff;
-  font-size: 56px;
+  border: 4px solid;
+  font-size: 58px;
+  line-height: 1;
   cursor: pointer;
+}
+.bag-btn {
+  border-color: #754323;
+  border-radius: 26px 26px 15px 15px;
+  background: #ffd48c;
+  box-shadow: 0 5px 0 #995833;
+}
+.bag-btn .backpack-picture { font-size: 76px; }
+.craft-btn {
+  border-color: #153f67;
+  border-radius: 50%;
+  background: #8fddff;
+  box-shadow: 0 5px 0 #3477a4;
 }
 
 .grownups-hotspot {
@@ -321,169 +358,158 @@ html, body {
   pointer-events: none;
 }
 
-/* Picture crafting screen */
-.craft-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(40, 70, 110, 0.82);
-  overflow: hidden;
-  touch-action: none;
-}
-.craft-screen[hidden] { display: none; }
-.craft-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: min(96vw, 900px);
-  box-sizing: border-box;
-  /* The list scrolls inside itself, so the close button never covers a row. */
-  max-height: calc(100vh - 16px);
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  padding: 8px 0;
-}
-.craft-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border: 6px solid transparent;
-  border-radius: 28px;
-  background: #fffbea;
-}
-.craft-row.selected {
-  border-color: #ff9d00;
-  box-shadow: 0 0 0 5px #fff, 0 0 24px 6px rgba(255, 157, 0, 0.7);
-}
-.craft-row.dim { background: #cfd6dd; }
-.craft-row.dim .craft-item,
-.craft-row.dim .craft-sign { opacity: 0.55; }
-.craft-row.dim .craft-make { background: #98a3ad; box-shadow: 0 6px 0 #747e87; }
-.craft-row.owned { background: #dff3e2; }
-.owned-tick { font-size: 64px; line-height: 1; margin-left: 12px; }
-.craft-row.made { animation: craft-pop 0.4s ease; }
-.craft-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 96px;
-  min-height: 88px;
-  padding: 4px 8px;
-  border: 0;
+/* Finished objects sit on the bench. One recipe at a time opens on the work surface. */
+.craft-screen { background: rgba(21, 38, 51, .83); }
+.craft-bench {
+  max-width: 900px;
+  border: 4px solid #593822;
   border-radius: 18px;
-  background: transparent;
+  background:
+    repeating-linear-gradient(0deg, #744629 0 2px, transparent 2px 57px, #ebbc80 57px 59px),
+    linear-gradient(105deg, #ac7547, #d8a46e 45%, #ad7447);
+  box-shadow: 0 6px 0 #593822;
+}
+.craft-header {
+  background: linear-gradient(#935e38, #784727);
+  border-bottom: 4px solid #593822;
+}
+.craft-hammer {
+  font: 76px/1 system-ui, sans-serif;
+  filter: drop-shadow(0 3px 1px #53321e);
+}
+.craft-close {
+  position: absolute;
+  left: 4px;
+  width: 88px;
+  height: 88px;
+  border: 3px solid #163a58;
+  border-radius: 16px;
+  background: #a5e5ff;
+  color: #173952;
+  font: 900 44px/1 system-ui, sans-serif;
   cursor: pointer;
 }
-.craft-pic {
-  box-sizing: content-box;
-  width: 72px;
-  height: 72px;
-  padding: 4px;
-  border: 3px solid #b9a77a;
-  border-radius: 14px;
-  background: #8a7e66;
-  image-rendering: pixelated;
-  pointer-events: none;
+.craft-list, .craft-detail {
+  padding: 12px 8px;
 }
-.craft-pic.pic-item {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 52px;
-  line-height: 1;
-  background: #fffdf2;
-}
-/* A small second picture in the corner: which crop a seed grows. */
-.pic-badge {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  font-size: 0.5em;
-  line-height: 1;
-  padding: 2px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.2);
-}
-.craft-pic.pic-item { position: relative; }
-/* Seven recipes: two columns of smaller rows so all of them fit one tablet screen. */
-.craft-list.dense {
+.craft-list {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: min(98vw, 1240px);
-  margin-top: 56px;
-  max-height: calc(100dvh - 64px);
+  grid-template-columns: repeat(auto-fit, 126px);
+  justify-content: center;
+  align-content: start;
+  gap: 12px;
 }
-.craft-list.dense .craft-row { gap: 4px; padding: 6px 8px; border-width: 5px; border-radius: 22px; }
-.craft-list.dense .craft-item { min-width: 80px; padding: 2px 4px; }
-.craft-list.dense .craft-pic { width: 52px; height: 52px; padding: 3px; }
-.craft-list.dense .craft-pic.pic-item { font-size: 38px; }
-.craft-list.dense .craft-digit { font-size: 34px; }
-.craft-list.dense .craft-dots { max-width: 80px; }
-.craft-list.dense .craft-dots i { width: 10px; height: 10px; }
-.craft-list.dense .craft-sign { font-size: 40px; padding: 0 2px; }
-.craft-list.dense .craft-make { width: 96px; height: 88px; margin-left: 4px; font-size: 52px; }
-.craft-digit { font: 900 44px/1 system-ui, sans-serif; color: #223; }
+.craft-choice, .craft-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 3px solid #6b452e;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.craft-choice {
+  min-height: 112px;
+  background: #fce6b4;
+}
+.craft-choice.ready {
+  border-color: #8a611d;
+  background: radial-gradient(circle, #fffbe4, #ffd47e);
+  box-shadow: 0 0 9px 2px #ffe1a3;
+}
+.craft-choice.dim { background: #78593f; }
+.craft-choice.dim .craft-pic { opacity: .57; filter: saturate(.55); }
+.craft-choice.owned { background: #c9df9f; }
+.craft-choice.selected { outline: 3px solid #d3f4ff; outline-offset: 2px; }
+.owned-tick, .craft-missing {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #246739;
+  color: #fff;
+  font: 900 25px/1 system-ui, sans-serif;
+}
+.craft-choice .craft-pic { width: 80px; height: 80px; }
+.craft-detail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-content: start;
+  gap: 12px;
+}
+.craft-detail[hidden], .craft-list[hidden], .craft-make[hidden] { display: none; }
+.craft-materials {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: #765132;
+  box-shadow: inset 0 2px 3px #57341f;
+}
+.craft-item {
+  width: 96px;
+  min-height: 112px;
+  gap: 4px;
+  padding: 4px;
+  background: #fce9cb;
+}
+.craft-result .craft-item { background: #ffdf8e; }
+.craft-item.missing { border-color: #9b3525; background: #ffe1d6; }
+.craft-missing { background: #a53425; }
+.craft-digit {
+  position: absolute;
+  right: 3px;
+  bottom: 20px;
+  padding: 2px 5px;
+  border-radius: 9px;
+  background: #fff9e6;
+  color: #402c22;
+  font: 900 26px/1 system-ui, sans-serif;
+}
 .craft-dots {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px;
-  max-width: 96px;
-  min-height: 14px;
-  margin-top: 4px;
 }
-.craft-dots i { width: 12px; height: 12px; border-radius: 50%; background: #2e9e44; }
-.craft-dots i.short { background: #e2554a; }
-.craft-sign { font: 900 52px/1 system-ui, sans-serif; color: #556; padding: 0 4px; }
+.craft-dots i {
+  width: 8px;
+  height: 8px;
+  border: 2px solid #35663a;
+  border-radius: 50%;
+  background: #35663a;
+}
+.craft-dots i.short { border-color: #a53425; background: transparent; }
 .craft-make {
-  width: 112px;
-  height: 96px;
-  margin-left: 12px;
-  border: 0;
-  border-radius: 24px;
-  background: #2fb34a;
-  box-shadow: 0 6px 0 #1f7d33;
-  color: #fff;
-  font-size: 64px;
-  line-height: 1;
-  cursor: pointer;
-}
-.craft-make:active { transform: translateY(4px); box-shadow: 0 2px 0 #1f7d33; }
-.craft-close {
-  position: fixed;
-  z-index: 2;
-  top: 12px;
-  right: 12px;
   width: 96px;
   height: 96px;
-  border: 4px solid rgba(0, 0, 0, 0.25);
-  border-radius: 20px;
-  background: #ff6b5e;
-  color: #fff;
-  font-size: 56px;
+  border: 4px solid #163a58;
+  border-radius: 50%;
+  background: #8fddff;
+  box-shadow: 0 5px 0 #3477a4;
+  font: 58px/1 system-ui, sans-serif;
   cursor: pointer;
 }
-.craft-item.pulse { animation: craft-pulse 0.6s ease 3; }
+.craft-make.dim { background: #bcb4a4; box-shadow: 0 5px 0 #716557; }
+.craft-make:active { transform: translateY(3px); }
+.craft-item.pulse { animation: craft-pulse .6s ease 3; }
+.craft-result.made { animation: craft-pop .4s ease; }
 @keyframes craft-pulse {
-  0%, 100% { transform: scale(1); background: transparent; }
-  50% { transform: scale(1.25); background: rgba(226, 85, 74, 0.35); }
+  50% { box-shadow: inset 0 0 0 5px #ac3b27; }
 }
 @keyframes craft-pop {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.06); }
-  100% { transform: scale(1); }
+  40% { transform: scale(1.08); }
 }
 
-/* Grown-ups area */
 .gu-ring {
   position: fixed; top: 8px; left: 8px; width: 80px; height: 80px; border-radius: 50%; z-index: 40;
   --p: 0deg;
@@ -542,19 +568,14 @@ html, body {
 
 /* Small screens: everything the child touches stays at least 88 px, so make room instead of shrinking. */
 @media (max-width: 719px) {
-  .craft-list.dense { grid-template-columns: 1fr; width: calc(100vw - 16px); margin-top: 112px; max-height: calc(100dvh - 120px); }
-  .craft-row { flex-wrap: wrap; }
   .bubble-picture { font-size: 44px; }
   .bubble-word { font-size: 28px; }
   .gu-bar-row { grid-template-columns: 78px 1fr 52px; }
 }
 @media (max-height: 419px) {
   .hotbar { bottom: 4px; padding: 12px 8px 4px; }
-  /* Beside the craft button, off the bar, instead of above it. */
-  .munch-btn { top: 12px; bottom: auto; right: 120px; }
+  .munch-btn { top: 12px; right: 228px; bottom: auto; }
   .bubble, .break-bubble { top: 8px; padding: 8px 16px; }
-  .bag-grid { max-height: calc(100dvh - 16px); }
-  .craft-list.dense { margin: 0 120px 0 8px; width: calc(100vw - 128px); max-height: calc(100dvh - 16px); }
   .gu-sum { font-size: 40px; }
   .gu-display { font-size: 36px; min-height: 48px; }
   .gu-card { padding: 12px 20px; }
@@ -901,8 +922,6 @@ html, body {
   image-rendering: pixelated;
   pointer-events: none;
 }
-.chest-pic.pic-item { display: flex; align-items: center; justify-content: center; font-size: 56px; line-height: 1; }
-.chest-card .pic-badge { font-size: 28px; }
 .chest-digit { font: 900 44px/1 system-ui, sans-serif; color: #223; margin-top: 4px; }
 .chest-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 110px; min-height: 12px; margin-top: 4px; }
 .chest-dots i { width: 10px; height: 10px; border-radius: 50%; background: #2e9e44; }
@@ -952,6 +971,58 @@ html, body {
 .home-fade[hidden] { display: none; }
 
 @media (max-height: 419px) {
-  /* Beside the grown-ups corner, off the bar; after the base Home rule. */
-  .home-btn { top: 12px; bottom: auto; left: 112px; }
+  .home-btn { top: 12px; left: 112px; bottom: auto; }
 }
+@media (max-height: 419px) and (max-width: 551px) {
+  .hud-menus { top: 8px; }
+  .bag-btn, .craft-btn { width: 88px; height: 88px; }
+  .munch-btn { top: 103px; right: 12px; }
+  .home-btn { top: 104px; left: 12px; width: 88px; height: 88px; }
+}
+
+.hero-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(10px, 2vmin, 24px);
+  background: radial-gradient(ellipse at 50% 40%, #fff5d5, #f1dfb6);
+}
+.hero-picker[hidden] { display: none; }
+.hero-cards {
+  width: min(100%, 980px);
+  height: min(100%, 720px, 105vw);
+  display: grid;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2vmin, 24px);
+}
+.hero-card {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 4px solid #fff9eb;
+  border-radius: clamp(14px, 3vw, 30px);
+  background: radial-gradient(ellipse at 50% 50%, #f8f0b3, #f5d684);
+  box-shadow: 0 5px 0 #b58f5d;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hero-card:nth-child(2) { background: radial-gradient(ellipse at 50% 50%, #f8e8ff, #dbc5ee); }
+.hero-card:nth-child(3) { background: radial-gradient(ellipse at 50% 50%, #eaf8e8, #bce3cd); }
+.hero-card:nth-child(4) { background: radial-gradient(ellipse at 50% 50%, #ffefd1, #ffc68e); }
+.hero-card:nth-child(5) { background: radial-gradient(ellipse at 50% 50%, #ffe9ec, #f4b7ce); }
+.hero-card:nth-child(6) { background: radial-gradient(ellipse at 50% 50%, #e4f5ff, #b0d4f1); }
+.hero-card.is-selected { outline: 4px solid #3d302b; outline-offset: 0; }
+.hero-card:active { transform: translateY(3px); }
+.hero-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.gu-character {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 14px 4px 8px;
+}
+.gu-character img { width: 30px; height: 44px; object-fit: contain; }
