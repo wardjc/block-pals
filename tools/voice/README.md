@@ -26,8 +26,8 @@ The model files (`kokoro-v1.0.int8.onnx`, `voices-v1.0.bin`, about 100 MB) are d
 git-ignored `.voice-cache/`. Or pass your own with `--model` and `--voices`. Both files are checked against pinned SHA-256 sums; the tool stops on a mismatch.
 Only missing clips are generated (`--no-only-missing` redoes everything). `--prune` deletes clips no line uses.
 
-The two Pip announcements for the backpack and workbench are listed in [pending.json](pending.json).
-Run the generator for `pip` to create their OGGs and manifest entries, then remove their keys from that list.
+[pending.json](pending.json) lists the export keys awaiting recordings. Run the generator for the
+listed speakers to create the OGGs and manifest entries, then remove the completed keys from the list.
 The clip test checks coverage for every line outside this list.
 
 ## How it hangs together
@@ -43,4 +43,6 @@ The clip test checks coverage for every line outside this list.
 - The wizard's counting sentences ("bring me three apples and two carrots") are stitched from fragment clips (the
   `countAsk` lead-in, the numbers one to twenty, each thing singular and plural, "and") by `Voice.sayParts`, which never
   uses the tablet voice: a fragment without a clip is skipped.
+- The new Everyday and Star questions export their parts from `wizardQuestionTexts()`. If one of their
+  clips is unavailable, the same player speaks the entire question using the device voice, preferring UK English.
 - Lines must not contain cheers or sound effects ("whee", "yay", "hooray"...): the voice would read them as words. A test checks.

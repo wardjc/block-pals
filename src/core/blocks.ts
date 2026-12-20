@@ -42,8 +42,7 @@ export enum BlockId {
   Potato1,
   Potato2,
   Potato3,
-  // The wizard's eight mythical blocks. 36 to 39 stay spare; 48 to 55 are kept for later mythical
-  // blocks; the caves plan uses 56 to 64 (65 to 71 reserved). Existing ids still never change.
+  // The wizard's original mythical blocks. 36 to 39 stay spare.
   StarlightCrystal = 40,
   RainbowBlock,
   CloudBlock,
@@ -52,6 +51,15 @@ export enum BlockId {
   DragonScaleBlock,
   StarBlock,
   MagicMirror,
+  // Prizes for Orlo’s Star games.
+  HoneyStar = 48,
+  MintStar,
+  BerryStar,
+  SkyStar,
+  LilacStar,
+  PeachStar,
+  MeadowStar,
+  PearlStar,
   // The caves (spec 7h). 65 to 71 stay reserved. Existing ids still never change.
   GlowMushroom = 56,
   CrystalBlue,
@@ -149,6 +157,14 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
   [BlockId.StarBlock]: mythical(BlockId.StarBlock, 'star block', 'star', { shimmer: true }),
   [BlockId.MagicMirror]: mythical(BlockId.MagicMirror, 'magic mirror', 'mirror', { shimmer: true, transparent: true }),
   // The caves: full bright cubes. Glow is a bright tile (like the Lamp), never a real light.
+  [BlockId.HoneyStar]: mythical(BlockId.HoneyStar, 'honey star', 'honeyStar'),
+  [BlockId.MintStar]: mythical(BlockId.MintStar, 'mint star', 'mintStar'),
+  [BlockId.BerryStar]: mythical(BlockId.BerryStar, 'berry star', 'berryStar'),
+  [BlockId.SkyStar]: mythical(BlockId.SkyStar, 'sky star', 'skyStar'),
+  [BlockId.LilacStar]: mythical(BlockId.LilacStar, 'lilac star', 'lilacStar'),
+  [BlockId.PeachStar]: mythical(BlockId.PeachStar, 'peach star', 'peachStar'),
+  [BlockId.MeadowStar]: mythical(BlockId.MeadowStar, 'meadow star', 'meadowStar'),
+  [BlockId.PearlStar]: mythical(BlockId.PearlStar, 'pearl star', 'pearlStar'),
   [BlockId.GlowMushroom]: cave(BlockId.GlowMushroom, 'glowing mushroom', 'glowMushroom', true),
   [BlockId.CrystalBlue]: cave(BlockId.CrystalBlue, 'blue crystal', 'crystalBlue', true),
   [BlockId.CrystalPink]: cave(BlockId.CrystalPink, 'pink crystal', 'crystalPink', true),

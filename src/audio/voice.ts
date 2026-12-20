@@ -309,10 +309,10 @@ export class Voice {
    * Speaks a sentence stitched from pre-recorded fragments (the wizard's counting sentence), back to
    * back with `gapMs` between them. It is one line for every rule: speaking() stays true from the call,
    * through the gaps, until the last part ends; a newer say(), sayParts() or stop() cuts it and no
-   * later part plays. It never uses the tablet voice: a part without a clip is skipped, and with audio
-   * locked or no clips at all nothing is said.
+   * later part plays. Missing clips are skipped by default. Questions that need every part can
+   * use whole-line speech while recordings are pending.
    */
-  sayParts(speaker: string, texts: string[], gapMs = 120): void {
+  sayParts(speaker: string, texts: string[], gapMs = 120, opts: { fallbackToSpeech?: boolean } = {}): void {
     const parts = texts.filter((t) => !!t);
     if (parts.length === 0) return; // like say(''): never cuts the line that is playing
     let keys: string[];
@@ -337,6 +337,12 @@ export class Voice {
     void (async () => {
       const bufs = await Promise.all(keys.map((k) => this.loadBuffer(k).catch(() => null)));
       if (token !== this.token) return;
+      if (opts.fallbackToSpeech && bufs.some(b => b === null)) {
+        const state = d.audio()?.ctx.state;
+        if (state != null && state !== 'running') { quiet(); return; }
+        this.fallback(parts.join(' '), this.requested);
+        return;
+      }
       const queue = bufs.flatMap((b, i) => (b ? [{ buf: b, key: keys[i] }] : []));
       if (queue.length === 0) { this.last = { source: 'none', key: keys[0] }; quiet(); return; }
       const out = await this.runningAudio(token);

@@ -10,14 +10,13 @@ import { WIZARD_STOCK } from '../../src/game/wizardTrade';
 const ids = Object.keys(BLOCKS).map(Number);
 
 describe('cave block ids', () => {
-  test('ids 0..39 unchanged, 56..64 pinned; 48..55 and 65..71 unused', () => {
+  test('ids 0..39 unchanged, 56..64 pinned; 65..71 unused', () => {
     expect(BlockId.Potato3).toBe(35);
     expect(BlockId.MagicMirror).toBe(47);
     expect([
       BlockId.GlowMushroom, BlockId.CrystalBlue, BlockId.CrystalPink, BlockId.CrystalGreen, BlockId.GemOre,
       BlockId.MossyBricks, BlockId.Chest, BlockId.ChestOpen, BlockId.RuinCrystal,
     ]).toEqual([56, 57, 58, 59, 60, 61, 62, 63, 64]);
-    for (let id = 48; id <= 55; id++) expect(ids, `id ${id}`).not.toContain(id);
     for (let id = 65; id <= 71; id++) expect(ids, `id ${id}`).not.toContain(id);
     expect(Math.max(...ids)).toBe(64);
   });

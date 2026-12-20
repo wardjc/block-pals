@@ -22,16 +22,20 @@ export const CLEAN_MAX_WRONG = 2;
 
 /** 0 none, 1 the right card or shelf picture pulses, 2 ghost slots and fading cards, 3 the wizard helps him through. */
 export type HintLevel = 0 | 1 | 2 | 3;
-export type PickResult = 'right' | 'wrong' | 'already';
+export type PickResult = 'right' | 'wrong' | 'already' | 'placed';
 
 const emptyBasket = (): Record<Thing, number> => ({ apple: 0, carrot: 0, potato: 0, wheat: 0, egg: 0 });
 
-export class PuzzleSession {
-  readonly puzzle: Puzzle;
+export class PuzzleSession<P extends Puzzle = Puzzle> {
+  readonly puzzle: P;
   /** Counting: what is in the on-screen basket. Never his bag. */
   readonly basket: Record<Thing, number> = emptyBasket();
   /** Answer puzzles: wrong cards hidden by hint 2. */
   readonly faded = new Set<number>();
+  /** Tile indices already used, ordered by their slot in the word. */
+  readonly letters: number[] = [];
+  /** Counters moved into view (addition) or crossed out (subtraction). */
+  readonly moved = new Set<number>();
   wrong = 0;
   solved = false;
   /** Finished by the wizard (hint 3). The block is given just the same. */
@@ -46,7 +50,7 @@ export class PuzzleSession {
   /** Wrong cards already tried once: tapping them again is not a fresh, useful move. */
   private readonly tried = new Set<number>();
 
-  constructor(puzzle: Puzzle) {
+  constructor(puzzle: P) {
     this.puzzle = puzzle;
     if (puzzle.kind === 'count') for (const w of puzzle.wants) this.wants[w.thing] = w.n;
   }
@@ -66,7 +70,21 @@ export class PuzzleSession {
   pick(option: number): PickResult {
     if (this.solved || this.puzzle.kind === 'count') return 'already';
     if (!Number.isInteger(option) || option < 0 || option >= this.puzzle.options.length) return 'wrong';
-    if (option === this.puzzle.answer) {
+    if (this.puzzle.kind === 'spell' && this.letters.includes(option)) return 'already';
+    const right = this.puzzle.kind === 'spell'
+      ? this.puzzle.options[option] === this.puzzle.word[this.letters.length]
+      : option === this.puzzle.answer;
+    if (right) {
+      if (this.puzzle.kind === 'spell') {
+        this.letters.push(option);
+        this.faded.clear();
+        this.tried.clear();
+        this.quiet = 0;
+        if (this.letters.length < this.puzzle.word.length) {
+          if (this.level >= 2) this.fadeOne();
+          return 'placed';
+        }
+      }
       this.solved = true;
       return 'right';
     }
@@ -79,6 +97,22 @@ export class PuzzleSession {
     this.raise();
     if (wasHint2) this.fadeOne();
     return 'wrong';
+  }
+
+  /** The next usable tile avoids pointing to two identical letters at once. */
+  nextLetter(): number {
+    const p = this.puzzle;
+    if (p.kind !== 'spell') return -1;
+    return p.options.findIndex((letter, i) => !this.letters.includes(i) && letter === p.word[this.letters.length]);
+  }
+
+  toggleCounter(i: number): void {
+    if (this.solved || this.puzzle.kind !== 'sum' || !this.puzzle.counters) return;
+    const { first, second, subtract } = this.puzzle.counters;
+    if (!Number.isInteger(i) || i < 0 || i >= (subtract ? first : second)) return;
+    if (this.moved.has(i)) this.moved.delete(i);
+    else this.moved.add(i);
+    this.quiet = 0;
   }
 
   /** Counting: one picture from the shelf into the basket. Solves when the basket equals the wants. */
@@ -141,7 +175,17 @@ export class PuzzleSession {
   private fadeOne(): void {
     this.fadeClock = 0;
     if (this.puzzle.kind === 'count') return;
-    const { options, answer } = this.puzzle;
+    const p = this.puzzle;
+    if (p.kind === 'spell') {
+      const unused = p.options.length - this.letters.length - this.faded.size;
+      if (unused <= MIN_CARDS_SHOWING) return;
+      const needed = p.word[this.letters.length];
+      const wrong = p.options.findIndex((letter, i) => letter !== needed && !this.letters.includes(i) && !this.faded.has(i));
+      if (wrong >= 0) this.faded.add(wrong);
+      return;
+    }
+    if (!('answer' in p)) return;
+    const { options, answer } = p;
     if (options.length - this.faded.size <= MIN_CARDS_SHOWING) return;
     for (let i = 0; i < options.length; i++) {
       if (i !== answer && !this.faded.has(i)) {
@@ -159,6 +203,13 @@ export class PuzzleSession {
   /** Hint 3: Orlo lights the answer and the puzzle completes itself. */
   private finishForHim(): void {
     if (this.puzzle.kind === 'count') for (const t of THINGS) this.basket[t] = this.wants[t];
+    if (this.puzzle.kind === 'spell') {
+      while (this.letters.length < this.puzzle.word.length) {
+        const next = this.nextLetter();
+        if (next < 0) break;
+        this.letters.push(next);
+      }
+    }
     this.level = 3;
     this.helped = true;
     this.solved = true;

@@ -7,6 +7,7 @@ import { GrowthClock, STAGE_MS, TREE_STAGE_MS } from './growth';
 import { Inventory, MAX_STACK } from './inventory';
 import { cleanGrumpFields, grumpsOf, isDefaultStats, mergeGrumpProgress, type SavedFriend, type SavedGrump, type SavedGrumps, type SavedGrumpStats } from './grumpSave';
 import { isItemId } from './items';
+import { isStarBlock, STAR_BLOCKS } from './mythical';
 import { isStandable, settleCell, type Cell } from './pathfind';
 import type { TowerInfo } from './tower';
 import type { Rect, VillageLayout } from './village';
@@ -57,6 +58,11 @@ export const WIZARD_COUNT_MAX = 100_000;
 /** What a save may hold about the wizard. Every field is optional: a missing or bad one means its default. */
 export interface SavedWizard {
   gift?: boolean; met?: boolean; led?: boolean; solved?: number; clean?: number; bought?: number; hints?: string[];
+}
+
+interface SavedWizardV3 extends SavedWizard {
+  star?: WizardState['star'];
+  starBlocks?: WizardState['starBlocks'];
 }
 
 export interface SaveFlags {
@@ -110,8 +116,9 @@ export interface SaveDataV2 {
  * Version 3: the bigger, deeper world (192 x 68 x 192). Every coordinate is a WORLD coordinate; the
  * old meadow sits at `origin`. The fields are the v2 fields plus origin and migratedFrom.
  */
-export interface SaveData extends Omit<SaveDataV2, 'version'> {
+export interface SaveData extends Omit<SaveDataV2, 'version' | 'wizard'> {
   version: 3;
+  wizard?: SavedWizardV3;
   /** Where meadow cell (0, 0, 0) sits: always [48, 48, 48] (informational: a v3 save is never shifted). */
   origin: [number, number, number];
   /** Set when this save was made by migrating an older one. */
@@ -340,9 +347,9 @@ const defaultWizard = (): WizardState => ({ gift: false, met: false, led: false,
  * `solved`, and only known hint names are kept (once each). Anything that is not an object is
  * dropped whole. Nothing here can ever reject the save.
  */
-function cleanWizard(value: unknown): SavedWizard | undefined {
+function cleanWizard(value: unknown, starGames = true): SavedWizardV3 | undefined {
   if (!isRecord(value)) return undefined;
-  const out: SavedWizard = {};
+  const out: SavedWizardV3 = {};
   for (const key of ['gift', 'met', 'led'] as const) if (typeof value[key] === 'boolean') out[key] = value[key];
   const count = (v: unknown): number | undefined => (isInt(v) ? Math.min(WIZARD_COUNT_MAX, Math.max(0, v)) : undefined);
   for (const key of ['solved', 'clean', 'bought'] as const) {
@@ -354,11 +361,24 @@ function cleanWizard(value: unknown): SavedWizard | undefined {
     const hints = value.hints.filter((h, i, all): h is string => typeof h === 'string' && WIZARD_HINT_NAMES.includes(h) && all.indexOf(h) === i);
     if (hints.length > 0) out.hints = hints;
   }
+  if (starGames && isRecord(value.star)) {
+    const clean = count(value.star.clean) ?? 0;
+    const solved = Math.max(clean, count(value.star.solved) ?? 0);
+    if (solved > 0) out.star = { clean, solved };
+  }
+  if (starGames && isRecord(value.starBlocks)) {
+    const blocks: Record<number, number> = {};
+    for (const id of STAR_BLOCKS) {
+      const n = count(value.starBlocks[id]);
+      if (n) blocks[id] = n;
+    }
+    if (Object.keys(blocks).length > 0) out.starBlocks = blocks;
+  }
   return out;
 }
 
 /** The full state from a cleaned (partial) saved object. A dropped `solved` is never less than the clean solves kept. */
-function wizardState(saved: SavedWizard | undefined): WizardState {
+function wizardState(saved: SavedWizardV3 | undefined): WizardState {
   const w = defaultWizard();
   if (!saved) return w;
   w.gift = saved.gift ?? false;
@@ -368,14 +388,18 @@ function wizardState(saved: SavedWizard | undefined): WizardState {
   w.solved = Math.max(saved.solved ?? 0, w.clean);
   w.bought = saved.bought ?? 0;
   w.hints = [...(saved.hints ?? [])];
+  if (saved.star) w.star = { ...saved.star };
+  if (saved.starBlocks) w.starBlocks = { ...saved.starBlocks };
   return w;
 }
 
 const sameWizard = (a: WizardState, b: WizardState): boolean => JSON.stringify(toSaved(a)) === JSON.stringify(toSaved(b));
 
-function toSaved(w: WizardState): SavedWizard {
-  const out: SavedWizard = { gift: w.gift, met: w.met, led: w.led, solved: w.solved, clean: w.clean, bought: w.bought };
+function toSaved(w: WizardState): SavedWizardV3 {
+  const out: SavedWizardV3 = { gift: w.gift, met: w.met, led: w.led, solved: w.solved, clean: w.clean, bought: w.bought };
   if (w.hints.length > 0) out.hints = [...w.hints];
+  if (w.star) out.star = { ...w.star };
+  if (w.starBlocks) out.starBlocks = { ...w.starBlocks };
   return out;
 }
 
@@ -399,7 +423,7 @@ function mergeFlags(next: SaveFlags, prev: SaveFlags): SaveFlags {
 }
 
 function mergeWizard(next: WizardState, prev: WizardState): WizardState {
-  return {
+  const merged: WizardState = {
     gift: next.gift || prev.gift,
     met: next.met || prev.met,
     led: next.led || prev.led,
@@ -408,6 +432,15 @@ function mergeWizard(next: WizardState, prev: WizardState): WizardState {
     bought: Math.max(next.bought, prev.bought),
     hints: [...next.hints, ...prev.hints.filter(h => !next.hints.includes(h))],
   };
+  if (next.star || prev.star) merged.star = {
+    solved: Math.max(next.star?.solved ?? 0, prev.star?.solved ?? 0),
+    clean: Math.max(next.star?.clean ?? 0, prev.star?.clean ?? 0),
+  };
+  for (const id of STAR_BLOCKS) {
+    const n = Math.max(next.starBlocks?.[id] ?? 0, prev.starBlocks?.[id] ?? 0);
+    if (n > 0) (merged.starBlocks ??= {})[id] = n;
+  }
+  return merged;
 }
 
 function validInventory(inv: unknown): boolean {
@@ -471,9 +504,9 @@ export function inspectSave(
     if ('order' in parsed && Inventory.validOrder(parsed.order)) own.order = [...(parsed.order as number[])];
     Object.assign(own, cleanItems(parsed.items, parsed.itemOrder));
     if (version !== 1) Object.assign(own, cleanFarm(parsed, box));
-    // The wizard's fields hold no coordinates: cleaned the same way for v2 and v3, never shifted.
+    // The wizard's fields hold no coordinates. Star games only appear in v3.
     if (version !== 1) {
-      const wizard = cleanWizard(parsed.wizard);
+      const wizard = cleanWizard(parsed.wizard, version === 3);
       if (wizard) own.wizard = wizard;
     }
 
@@ -591,6 +624,8 @@ interface Session {
   mode: 'ok' | 'unreadable' | 'conflict';
   pendingMigration: boolean;
   grumpStats?: SavedGrumpStats | null;
+  /** Last Star inventory/layout that this tab has actually seen in its own game. */
+  starSnapshot?: string;
 }
 const sessions = new WeakMap<Storage, Session>();
 const sessionOf = (storage: Storage): Session => {
@@ -627,6 +662,37 @@ function preserveBad(storage: Storage, raw: string): boolean {
   return false;
 }
 
+function starEdits(data: SaveData): SaveData['edits'] {
+  return data.edits.filter(e => isStarBlock(e[3]));
+}
+
+function starSnapshot(data: SaveData, placed = starEdits(data)): string {
+  return JSON.stringify([STAR_BLOCKS.map(id => data.inventory[id] ?? 0), placed, data.wizard?.starBlocks ?? {}]);
+}
+
+/** A stale tab keeps the stored Star layout and preserves the larger total of each prize. */
+function keepStarBlocks(next: SaveData, prev: SaveData, kept: SaveData['edits']): Pick<SaveData, 'inventory' | 'edits' | 'order'> {
+  const at = ([x, y, z]: SaveData['edits'][number]) => `${x},${y},${z}`;
+  const cells = new Set(kept.map(at));
+  const local = starEdits(next);
+  const edits = [...next.edits.filter(e => !isStarBlock(e[3]) && !cells.has(at(e))), ...kept];
+  const inventory = { ...next.inventory };
+  const order = [...new Set([...(next.order ?? Object.keys(next.inventory).map(Number)), ...(prev.order ?? []).filter(isStarBlock)])];
+  for (const id of STAR_BLOCKS) {
+    const stored = prev.inventory[id] ?? 0;
+    const localTotal = (next.inventory[id] ?? 0) + local.filter(e => e[3] === id).length;
+    const storedPlaced = kept.filter(e => e[3] === id).length;
+    const n = Math.min(MAX_STACK, Math.max(stored, localTotal - storedPlaced));
+    if (n > 0) {
+      inventory[id] = n;
+      if (!order.includes(id)) order.push(id);
+    } else {
+      delete inventory[id];
+    }
+  }
+  return { inventory, edits, order };
+}
+
 /**
  * Writes v3 to its own key. Never touches the v1 or v2 key. It refuses (returns false, writes
  * nothing) when: a save from a newer build (version above 3) is stored; the stored v3 cannot be
@@ -656,6 +722,8 @@ export function storeSave(storage: Storage | null, data: SaveData): boolean {
     let wizard = data.wizard;
     let flags = data.flags;
     let grumpProgress: Pick<SaveData, 'friends' | 'grumpStats'> = {};
+    let starFields: Partial<Pick<SaveData, 'inventory' | 'edits' | 'order'>> = {};
+    const localStarSnapshot = starSnapshot(data);
     if (existing.raw !== null) {
       const stored = parseExisting(existing.raw);
       if (stored && typeof stored.version === 'number' && stored.version > 3) return false;
@@ -669,15 +737,24 @@ export function storeSave(storage: Storage | null, data: SaveData): boolean {
           ? session.grumpStats?.every((n, i) => n === storedStats[i]) === true
           : session.grumpStats === null;
         grumpProgress = mergeGrumpProgress(data, checked.data, clockIsCurrent);
+        const placed = starEdits(checked.data);
+        const storedSnapshot = starSnapshot(checked.data, placed);
+        const storedPrizes = checked.data.wizard?.starBlocks;
+        const countersBehind = STAR_BLOCKS.some(id => (data.wizard?.starBlocks?.[id] ?? 0) < (storedPrizes?.[id] ?? 0));
+        const stale = (session.starSnapshot !== storedSnapshot && localStarSnapshot !== storedSnapshot) || countersBehind;
+        if (stale && (placed.length > 0 || STAR_BLOCKS.some(id => checked.data.inventory[id] > 0))) {
+          starFields = keepStarBlocks(data, checked.data, placed);
+        }
       }
       if (checked?.data.wizard) {
         const merged = mergeWizard(wizardState(cleanWizard(data.wizard)), wizardState(checked.data.wizard));
         if (!sameWizard(merged, defaultWizard())) wizard = toSaved(merged);
       }
     }
-    const out: SaveData = { ...data, ...grumpProgress, gen, flags };
+    const out: SaveData = { ...data, ...grumpProgress, ...starFields, gen, flags };
     if (wizard) out.wizard = wizard; else delete out.wizard;
     storage.setItem(SAVE_KEY, JSON.stringify(out));
+    session.starSnapshot = localStarSnapshot;
     session.grumpStats = data.grumpStats ? [...data.grumpStats] : null;
     session.pendingMigration = false;
     return true;
@@ -725,6 +802,7 @@ export function readSave(storage: Storage | null): SaveData | null {
     const v3 = readKey(storage, SAVE_KEY);
     if (!v3.ok) { session.mode = 'unreadable'; return null; }
     const current = inspectSave(v3.raw, [3]);
+    session.starSnapshot = current ? starSnapshot(current.data) : undefined;
     const grumpStats = current?.data.grumpStats;
     session.grumpStats = grumpStats ? [...grumpStats] : null;
     if (current) {

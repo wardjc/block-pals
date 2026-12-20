@@ -55,6 +55,7 @@ describe('the controller keeps its place when the screen redraws', () => {
       pipNudge: () => {}, rng: mulberry32(3), now: () => (t += 1000), celebrate: () => {}, onOpenChange: () => {},
     });
     screen.open();
+    screen.element.querySelector<HTMLButtonElement>('[data-track="everyday"]')!.click();
     for (let i = 0; i < 40 && screen.session!.puzzle.kind !== 'count'; i++) { screen.tab('trade'); screen.tab('puzzle'); }
     return { screen, root: screen.element };
   }
@@ -81,7 +82,7 @@ describe('the controller keeps its place when the screen redraws', () => {
     const { screen, root } = counting();
     for (let i = 0; i < 40 && screen.session!.puzzle.kind === 'count'; i++) { screen.tab('trade'); screen.tab('puzzle'); }
     const p = screen.session!.puzzle;
-    if (p.kind === 'count') throw new Error('no answer puzzle');
+    if (!('answer' in p)) throw new Error('no answer puzzle');
     for (let i = 0; i < 30; i++) {
       if (root.querySelector('.focus')?.getAttribute('data-option') === String(p.answer)) break;
       screen.padMove(1, 0);

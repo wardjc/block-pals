@@ -75,11 +75,11 @@ const GLOW: CaveTile[] = ['glowMushroom', 'crystalBlue', 'crystalPink', 'crystal
 describe('cave tiles', () => {
   test('ten cave tiles appended after the mythical tiles; the atlas has room and old positions never move', () => {
     expect(CAVE_TILES).toEqual(['glowMushroom', 'crystalBlue', 'crystalPink', 'crystalGreen', 'ruinCrystal', 'gemOre', 'mossyBricks', 'chestSide', 'chestTop', 'chestOpenTop']);
-    expect(TILE_NAMES.slice(46)).toEqual(CAVE_TILES);
+    expect(TILE_NAMES.slice(46, 56)).toEqual(CAVE_TILES);
     expect(TILE_NAMES.indexOf('lamp')).toBe(16);
     expect(TILE_NAMES.indexOf('mirror')).toBe(45);
-    expect(ATLAS_ROWS).toBe(14);
-    expect(TILE_NAMES.length).toBe(56);
+    expect(ATLAS_ROWS).toBe(16);
+    expect(TILE_NAMES.length).toBe(64);
     expect(TILE_NAMES.length).toBeLessThanOrEqual(ATLAS_COLS * ATLAS_ROWS);
   });
 

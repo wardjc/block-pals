@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
 import { MYTHICAL } from '../../src/core/mythical';
 import {
   BACKUP_V2_KEY, BAD_V3_KEY, LEGACY_SAVE_KEY, SAVE_KEY, V2_SAVE_KEY, WIZARD_COUNT_MAX, WIZARD_HINT_NAMES, applySave, parseSave,
   readSave, serialise, startAutosave, storeSave, type SaveData,
 } from '../../src/core/save';
+import { World } from '../../src/core/world';
 import { GEN_VERSION, generateWorld } from '../../src/core/worldgen';
 import { Game } from '../../src/game/game';
 import { newWizardState, type WizardState } from '../../src/game/wizardTrade';
@@ -19,12 +20,15 @@ const raw = (extra: Record<string, unknown>): string => JSON.stringify({ ...base
 const wiz = (over: Partial<WizardState> = {}): WizardState => ({ ...newWizardState(), ...over });
 const stored = (): Record<string, unknown> => JSON.parse(localStorage.getItem(SAVE_KEY)!) as Record<string, unknown>;
 
+let generated: ReturnType<typeof generateWorld>;
 let world: ReturnType<typeof generateWorld>;
 const makeGame = (): Game => new Game(world);
 
+beforeAll(() => { generated = generateWorld(1234); });
 beforeEach(() => {
   localStorage.clear();
-  world = generateWorld(1234);
+  const { sizeX, sizeY, sizeZ, buffer } = generated.world;
+  world = { ...generated, world: World.fromBuffer(sizeX, sizeY, sizeZ, buffer.slice()) };
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -282,4 +286,44 @@ describe('wizard save fields', () => {
       expect(stored().wizard).toMatchObject({ gift: true, solved: 12, clean: 8, bought: 5 });
     });
   });
+});
+
+test('Star progress, prizes and placed Star blocks survive writes from a stale tab', () => {
+  const staleTab = {
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: (key: string, value: string) => localStorage.setItem(key, value),
+  } as Storage;
+  expect(storeSave(localStorage, base())).toBe(true);
+  const stale = readSave(staleTab)!;
+  const game = makeGame();
+  game.inventory.add(48, 2);
+  game.world.set(30, 15, 30, 49 as BlockId);
+  const current = serialise(game, 1234, undefined, 0, undefined,
+    wiz({ star: { clean: 3, solved: 4 }, starBlocks: { 48: 2, 49: 1 } }));
+  expect(storeSave(localStorage, current)).toBe(true);
+  expect(storeSave(staleTab, stale)).toBe(true);
+  expect(storeSave(staleTab, stale)).toBe(true);
+  const kept = readSave(localStorage)!;
+  expect(kept.wizard).toMatchObject({ star: { clean: 3, solved: 4 }, starBlocks: { 48: 2, 49: 1 } });
+  expect(kept.inventory[48]).toBe(2);
+  expect(kept.edits).toContainEqual([30, 15, 30, 49]);
+});
+
+test('placing a Star block in a current tab moves it out of the saved bag', () => {
+  const game = makeGame();
+  game.inventory.add(48, 1);
+  const snapshot = () => serialise(game, 1234, undefined, 0, undefined, wiz({ starBlocks: { 48: 1 } }));
+  expect(storeSave(localStorage, snapshot())).toBe(true);
+  game.inventory.remove(48, 1);
+  game.world.set(30, 15, 30, 48 as BlockId);
+  expect(storeSave(localStorage, snapshot())).toBe(true);
+  const kept = readSave(localStorage)!;
+  expect(kept.inventory[48] ?? 0).toBe(0);
+  expect(kept.edits).toContainEqual([30, 15, 30, 48]);
+});
+
+test('Star counters are optional and validated only on v3', () => {
+  const incoming = { star: { solved: 4, clean: -7 }, starBlocks: { 40: 2, 48: 3, 55: -2, 72: 1 } };
+  expect(parseSave(raw({ wizard: incoming }))?.wizard).toEqual({ star: { solved: 4, clean: 0 }, starBlocks: { 48: 3 } });
+  expect(parseSave(raw({ version: 2, wizard: incoming }))?.wizard).toEqual({});
 });

@@ -62,7 +62,7 @@ import { WIZARD_STOCK, newWizardState } from './game/wizardTrade';
 import { WizardVisit } from './game/wizardVisit';
 import { makeTowerLead } from './game/leadTower';
 import { HeldPipLine, mayWizardGreet, wizardSpeech } from './game/speechPolicy';
-import { WIZARD_ICONS, WIZARD_LINES, countSentence, pickWizardLine, wizardPartTexts, type WizardKey } from './content/wizard';
+import { WIZARD_ICONS, WIZARD_LINES, CHOOSE_GAME, countSentence, pickWizardLine, wizardPartTexts, type WizardKey } from './content/wizard';
 import { WizardView } from './render/wizard';
 import { Beacon, beaconScreen, markerShown } from './render/beacon';
 import { EdgeMarker } from './ui/marker';
@@ -499,23 +499,27 @@ const wizardSay = (key: WizardKey): void => {
   if (!text) return;
   lastWizard[key] = text;
   lastWizardKey = key;
-  // Held like the hellos: with audio locked or suspended he says nothing rather than use the tablet voice.
-  wizardAgain = () => { orloSpoke(); voice.say(text, 'wizard', { holdForAudio: true }); };
-  orloSpoke();
-  voice.say(text, 'wizard', { holdForAudio: true });
+  wizardAgain = () => {
+    orloSpoke();
+    if (key === 'patternAsk' || key === 'matchAsk') voice.sayParts('wizard', [text]);
+    else voice.say(text, 'wizard', { holdForAudio: true });
+  };
+  wizardAgain();
 };
-const wizardCount = (p: Puzzle): void => {
+const wizardParts = (parts: string[], fallbackToSpeech = false): void => {
+  wizardAgain = () => { orloSpoke(); voice.sayParts('wizard', parts, 120, { fallbackToSpeech }); };
+  wizardAgain();
+};
+const wizardQuestion = (p: Puzzle): void => {
   const lead = pickWizardLine('countAsk', lastWizard.countAsk);
   lastWizard.countAsk = lead;
   lastWizardKey = 'countAsk';
-  const parts = [lead, ...countSentence(p)];
-  wizardAgain = () => { orloSpoke(); voice.sayParts('wizard', parts); };
-  orloSpoke();
-  voice.sayParts('wizard', parts); // stitched clips only, never the tablet voice
+  wizardParts([lead, ...countSentence(p)]);
 };
 const wizardVoice = wizardSpeech(() => hud.breakOpen, {
   line: k => wizardSay(k as WizardKey),
-  countSentence: p => wizardCount(p as Puzzle),
+  countSentence: p => wizardQuestion(p as Puzzle),
+  parts: parts => wizardParts(parts, true),
   again: () => wizardAgain?.(),
 });
 /** Pip's line held while Orlo's screen is open, said only when nobody is speaking. */
@@ -525,7 +529,7 @@ const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
   state: () => wizard,
   save: () => saveNow(),
   iconFor: id => scene.atlas.iconDataUrl(id as BlockId),
-  speak: { line: k => wizardVoice.line(k), countSentence: p => wizardVoice.countSentence(p), again: () => wizardVoice.again() },
+  speak: { line: k => wizardVoice.line(k), countSentence: p => wizardVoice.countSentence(p), parts: p => wizardVoice.parts?.(p), again: () => wizardVoice.again() },
   // Pip never talks over Orlo: his nudge waits until Orlo has finished, his "a magic block!" until the screen closes.
   pipNudge: () => pipHeld.want('puzzleStuck'),
   pipGot: () => { pendingPip ??= 'gotMagicBlock'; },
@@ -533,7 +537,7 @@ const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
   celebrate: () => wizardView.celebrate(),
   onOpenChange: open => {
     syncOverlays();
-    if (open) voice.prefetch(wizardPartTexts(), 'wizard');
+    if (open) voice.prefetch([...wizardPartTexts(), CHOOSE_GAME], 'wizard');
     else pipHeld.clear();
   },
   sfx: { tap: () => sfx.tap(), gift: () => { sfx.gift(); renderHud(); }, nudge: () => sfx.nudge(), solved: () => sfx.solved() },

@@ -1,9 +1,6 @@
-/**
- * The wizard's picture puzzles (spec §7g): counting with a basket, "what comes next?" patterns and
- * matching. Pure and DOM-free. A puzzle is only symbols, numbers and thing names, never words to
- * read; the screen draws them as pictures, digits and dots. There is no timer and nothing to get
- * wrong for good: the session (src/game/puzzleSession.ts) always walks him to the answer.
- */
+import { SPELL_WORDS, WORD_QUESTIONS, type Picture, type WordOption } from '../content/wizardWords.ts';
+
+/** Orlo’s seeded puzzle generators. Sessions handle hints and completion. */
 
 export const SHAPES = ['circle', 'square', 'triangle', 'star'] as const;
 export const COLOURS = ['red', 'blue', 'yellow', 'green'] as const;
@@ -15,11 +12,46 @@ export interface Sym { shape: Shape; colour: Colour }
 export type Thing = typeof THINGS[number];
 export type MatchMode = 'colour' | 'shape' | 'both' | 'outline';
 
-export type Puzzle =
+export type ClassicPuzzle =
   | { kind: 'count'; level: number; wants: Array<{ thing: Thing; n: number }>; shelf: Thing[] }
   | { kind: 'pattern'; level: number; seq: Sym[]; options: Sym[]; answer: number }
   | { kind: 'match'; level: number; mode: MatchMode; target: Sym; options: Sym[]; answer: number };
+export type PuzzleTrack = 'everyday' | 'star';
+export type NumberKind = 'sum' | 'skip' | 'double' | 'half' | 'groups' | 'missing';
+export type WordKind = keyof typeof WORD_QUESTIONS;
+
+export interface NumberPuzzle {
+  kind: NumberKind;
+  level: number;
+  display: string;
+  speech: (string | number)[];
+  options: number[];
+  answer: number;
+  counters?: { first: number; second: number; subtract: boolean };
+  groups?: { count: number; size: number };
+}
+
+export interface WordPuzzle {
+  kind: WordKind;
+  level: number;
+  display: string;
+  speech: string[];
+  picture?: Picture;
+  options: WordOption[];
+  answer: number;
+}
+
+export interface SpellPuzzle {
+  kind: 'spell';
+  level: number;
+  word: string;
+  picture?: Picture;
+  options: string[];
+}
+
+export type Puzzle = ClassicPuzzle | NumberPuzzle | WordPuzzle | SpellPuzzle;
 export type PuzzleKind = Puzzle['kind'];
+type ClassicKind = ClassicPuzzle['kind'];
 
 export const MAX_LEVEL = 9;
 /** Clean solves (at most two wrong picks, no help) needed for each step up the ladder. */
@@ -100,7 +132,7 @@ const COUNT_LADDER: readonly CountRule[] = [
   { kinds: 2, lo: 5, hi: 14, total: 20 },
 ];
 
-function makeCount(level: number, rng: Rng): Puzzle {
+function makeCount(level: number, rng: Rng): ClassicPuzzle {
   const rule = COUNT_LADDER[level]!;
   const total = Math.min(20, rule.total ?? 20);
   const things = some(rng, THINGS, rule.kinds);
@@ -119,7 +151,7 @@ function makeCount(level: number, rng: Rng): Puzzle {
 
 // ---- patterns ("what comes next?") ----
 
-function makePattern(level: number, rng: Rng): Puzzle {
+function makePattern(level: number, rng: Rng): ClassicPuzzle {
   const optionCount = level <= 5 ? 3 : 4;
   let seq: Sym[];
   let next: Sym;
@@ -186,7 +218,7 @@ function matchMode(level: number): MatchMode {
   return 'outline';
 }
 
-function makeMatch(level: number, rng: Rng): Puzzle {
+function makeMatch(level: number, rng: Rng): ClassicPuzzle {
   const mode = matchMode(level);
   const target: Sym = { shape: pick(rng, SHAPES), colour: pick(rng, COLOURS) };
   const otherColours = COLOURS.filter(c => c !== target.colour);
@@ -213,20 +245,20 @@ function makeMatch(level: number, rng: Rng): Puzzle {
 
 // ---- choosing the next puzzle ----
 
-const MAKERS: Record<PuzzleKind, (level: number, rng: Rng) => Puzzle> = {
+const MAKERS: Record<ClassicKind, (level: number, rng: Rng) => ClassicPuzzle> = {
   count: makeCount,
   pattern: makePattern,
   match: makeMatch,
 };
 
 /** The kind mix: L0 and L1 count 50%, match 30%, pattern 20%; from L2 equal thirds. */
-function weights(level: number): Array<[PuzzleKind, number]> {
+function weights(level: number): Array<[ClassicKind, number]> {
   return level <= 1
     ? [['count', 0.5], ['match', 0.3], ['pattern', 0.2]]
     : [['count', 1 / 3], ['match', 1 / 3], ['pattern', 1 / 3]];
 }
 
-function chooseKind(level: number, rng: Rng, banned: PuzzleKind | null): PuzzleKind {
+function chooseKind(level: number, rng: Rng, banned: ClassicKind | null): ClassicKind {
   const w = weights(level).filter(([k]) => k !== banned);
   const sum = w.reduce((s, [, x]) => s + x, 0);
   let r = unit(rng) * sum;
@@ -243,7 +275,7 @@ const samePuzzle = (a: Puzzle, b: Puzzle | undefined): boolean => b !== undefine
  * A new puzzle for `level` (clamped to 0..9). Never exactly the same as `last`, and never the same
  * kind three times in a row when the caller also passes the one before (`beforeLast`).
  */
-export function makePuzzle(level: number, rng: () => number, last?: Puzzle, beforeLast?: Puzzle): Puzzle {
+export function makePuzzle(level: number, rng: Rng, last?: ClassicPuzzle, beforeLast?: ClassicPuzzle): ClassicPuzzle {
   const lv = clampLevel(level);
   const banned = last && beforeLast && last.kind === beforeLast.kind ? last.kind : null;
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -259,4 +291,94 @@ export function makePuzzle(level: number, rng: () => number, last?: Puzzle, befo
 export function describe(p: Puzzle): { digits: number[]; things: Thing[] } {
   if (p.kind !== 'count') return { digits: [], things: [] };
   return { digits: p.wants.map(w => w.n), things: p.wants.map(w => w.thing) };
+}
+
+const TRACK_GAMES = {
+  everyday: ['count', 'pattern', 'match', 'sum', 'skip', 'phonics', 'common', 'picture'],
+  star: ['sum', 'double', 'half', 'groups', 'missing', 'vowel', 'spell', 'sentence'],
+} as const satisfies Record<PuzzleTrack, readonly PuzzleKind[]>;
+
+function numberPuzzle(
+  kind: NumberKind, level: number, rng: Rng, display: string, speech: NumberPuzzle['speech'], result: number, max: number,
+): NumberPuzzle {
+  const nearby = [-2, -1, 1, 2, 3].map(offset => result + offset).filter(n => n >= 0 && n <= max);
+  const options = shuffle(rng, [result, ...some(rng, nearby, 2)]);
+  return { kind, level, display, speech, options, answer: options.indexOf(result) };
+}
+
+function trackMath(kind: NumberKind, track: PuzzleTrack, level: number, rng: Rng): NumberPuzzle {
+  const max = track === 'star' ? Math.min(100, 25 + level * 9) : Math.min(20, 5 + level * 2);
+  const step = () => pick(rng, [2, 5, 10] as const);
+  const question = (display: string, speech: NumberPuzzle['speech'], result: number, cap = 100) =>
+    numberPuzzle(kind, level, rng, display, speech, result, cap);
+  if (kind === 'skip') {
+    const by = step();
+    const start = int(rng, 0, Math.min(level, 7)) * by;
+    const terms = [start, start + by, start + by * 2];
+    return question(`${terms.join(', ')}, ?`, [`Count on in ${{ 2: 'twos', 5: 'fives', 10: 'tens' }[by]}.`, ...terms, 'What comes next?'], start + by * 3);
+  }
+  if (kind === 'groups') {
+    const size = step();
+    const count = int(rng, 1, 3 + level);
+    return { ...question(`${count} × ${size} = ?`, ['How many altogether in', count, 'groups of', size], count * size, 120),
+      groups: { count, size } };
+  }
+  if (kind === 'double' || kind === 'half') {
+    const n = int(rng, 2, Math.floor(max / 2));
+    return kind === 'double'
+      ? question(`Double ${n}`, ['What is double', n], 2 * n)
+      : question(`Half of ${2 * n}`, ['What is half of', 2 * n], n);
+  }
+  const subtract = unit(rng) < 0.5;
+  const first = int(rng, track === 'star' ? 10 : 2, subtract ? max : max - 1);
+  const second = int(rng, 1, subtract ? first : max - first);
+  const result = subtract ? first - second : first + second;
+  const sign = subtract ? '−' : '+';
+  const op = subtract ? 'take away' : 'plus';
+  if (kind === 'missing') {
+    return level >= 4 && unit(rng) < 0.5
+      ? question(`□ ${sign} ${second} = ${result}`, ['What number is missing?', 'blank', op, second, 'equals', result], first)
+      : question(`${first} ${sign} □ = ${result}`, ['What number is missing?', first, op, 'blank', 'equals', result], second);
+  }
+  const sum = question(`${first} ${sign} ${second} = ?`, ['What is', first, op, second], result, track === 'star' ? 100 : 20);
+  if (track === 'everyday') sum.counters = { first, second, subtract };
+  return sum;
+}
+
+function makeTrackGame(kind: PuzzleKind, track: PuzzleTrack, level: number, rng: Rng): Puzzle {
+  switch (kind) {
+    case 'count':
+    case 'pattern':
+    case 'match':
+      return MAKERS[kind](level, rng);
+    case 'sum':
+    case 'skip':
+    case 'double':
+    case 'half':
+    case 'groups':
+    case 'missing':
+      return trackMath(kind, track, level, rng);
+    case 'spell': {
+      const picture = pick(rng, SPELL_WORDS.slice(0, 3 + level));
+      const letters = [...picture.label];
+      if (level >= 5) letters.push(pick(rng, [...'bdfkmnprst'].filter(c => !letters.includes(c))));
+      return { kind, level, word: picture.label, picture, options: shuffle(rng, letters) };
+    }
+    default: {
+      const { choices, ...prompt } = pick(rng, WORD_QUESTIONS[kind].slice(0, 3 + level));
+      const options = shuffle(rng, choices);
+      return { kind, level, ...prompt, options, answer: options.indexOf(choices[0]) };
+    }
+  }
+}
+
+/** Each track has its own recent questions and level. */
+export function makeTrackPuzzle(track: PuzzleTrack, level: number, rng: Rng, last?: Puzzle, beforeLast?: Puzzle): Puzzle {
+  const lv = clampLevel(level);
+  const kinds = TRACK_GAMES[track].filter(kind => kind !== last?.kind || kind !== beforeLast?.kind);
+  for (let i = 0; i < 8; i++) {
+    const p = makeTrackGame(pick(rng, kinds), track, lv, rng);
+    if (!samePuzzle(p, last)) return p;
+  }
+  return makeTrackGame(kinds.find(kind => kind !== last?.kind)!, track, lv, rng);
 }

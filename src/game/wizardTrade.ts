@@ -1,6 +1,7 @@
 import { MAX_STACK } from '../core/inventory';
 import { ItemId } from '../core/items';
-import { BUNDLE, MYTHICAL, PRICE } from '../core/mythical';
+import type { PuzzleTrack } from '../core/puzzles';
+import { BUNDLE, MYTHICAL, PRICE, STAR_BLOCKS } from '../core/mythical';
 
 /**
  * The wizard's trades (spec §7g): gems for bundles of mythical blocks, the one free welcome block,
@@ -45,6 +46,9 @@ export interface WizardState {
   clean: number;
   bought: number;
   hints: string[];
+  star?: { solved: number; clean: number };
+  /** Lifetime prizes per block. Placing a block changes the bag, not this count. */
+  starBlocks?: Record<number, number>;
 }
 
 export const newWizardState = (): WizardState => ({
@@ -108,9 +112,16 @@ export function rewardKind(held: (id: number) => number, stock: WizardStock = WI
 }
 
 /** A solved puzzle gives 1 block, the wizard's choice. If every stack is full there is no block (the wizard still cheers). */
-export function puzzleReward(inv: Bag, stock: WizardStock = WIZARD_STOCK): { kind: number; n: 1 } | null {
-  const kind = rewardKind(id => inv.count(id), stock);
+export function puzzleReward(
+  inv: Bag, stock: WizardStock = WIZARD_STOCK, track: PuzzleTrack = 'everyday', wizard?: WizardState,
+): { kind: number; n: 1 } | null {
+  const prizes = track === 'star' ? { ...stock, order: STAR_BLOCKS } : stock;
+  const kind = rewardKind(id => inv.count(id), prizes);
   if (kind === null || inv.add(kind, 1) !== 1) return null;
+  if (track === 'star' && wizard) {
+    const counts = wizard.starBlocks ??= {};
+    counts[kind] = safeCount(counts[kind]) + 1;
+  }
   return { kind, n: 1 };
 }
 
@@ -120,7 +131,8 @@ function safeCount(n: number): number {
 }
 
 /** A solve always counts; a clean one also counts towards the level (which comes from `clean`, so it only rises). */
-export function recordSolve(w: WizardState, session: { clean(): boolean }): void {
-  w.solved = safeCount(w.solved) + 1;
-  w.clean = safeCount(w.clean) + (session.clean() ? 1 : 0);
+export function recordSolve(w: WizardState, session: { clean(): boolean }, track: PuzzleTrack = 'everyday'): void {
+  const progress = track === 'star' ? (w.star ??= { solved: 0, clean: 0 }) : w;
+  progress.solved = safeCount(progress.solved) + 1;
+  progress.clean = safeCount(progress.clean) + (session.clean() ? 1 : 0);
 }

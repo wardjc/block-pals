@@ -585,6 +585,14 @@ describe('Voice.sayParts (the wizard\'s stitched counting sentence)', () => {
     expect(r.synth.speak).not.toHaveBeenCalled();
   });
 
+  it('can speak a complete question while its recorded parts are pending', async () => {
+    const r = rig({ manifest: partManifest(['Bring me', 'apples']) });
+    r.voice.sayParts('wizard', PARTS, 120, { fallbackToSpeech: true });
+    await settle();
+    expect(r.sources).toHaveLength(0);
+    expect(r.synth.speak.mock.calls[0]?.[0]).toMatchObject({ text: 'Bring me three apples', lang: 'en-GB' });
+  });
+
   it('with no clips at all it says nothing, never the tablet voice, and does not stay speaking', async () => {
     for (const opts of [{ manifest: {} }, { manifestFails: true }, { clip: 'missing' as const }, { noAudio: true }]) {
       const r = rig(opts);

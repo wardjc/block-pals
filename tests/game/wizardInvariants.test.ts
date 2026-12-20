@@ -6,10 +6,11 @@ import { MAX_STACK } from '../../src/core/inventory';
 import { ItemId, type StackId } from '../../src/core/items';
 import { MYTHICAL, PRICE, isMythical } from '../../src/core/mythical';
 import type { Cell } from '../../src/core/pathfind';
-import { THINGS, levelFor, makePuzzle, type Puzzle } from '../../src/core/puzzles';
+import { THINGS, levelFor, makePuzzle, type ClassicPuzzle as Puzzle } from '../../src/core/puzzles';
 import { mulberry32 } from '../../src/core/rng';
 import { applySave, readSave, serialise, storeSave, type SaveData, type SaveFlags } from '../../src/core/save';
 import type { TowerInfo } from '../../src/core/tower';
+import { World } from '../../src/core/world';
 import { generateWorld } from '../../src/core/worldgen';
 import { Game } from '../../src/game/game';
 import { PuzzleSession } from '../../src/game/puzzleSession';
@@ -80,7 +81,7 @@ const comparable = (d: SaveData): Omit<SaveData, 'player' | 'savedAt'> => {
 };
 
 /** If he kept playing (or just waited), would this puzzle finish? It always must. */
-function wouldFinish(session: PuzzleSession): boolean {
+function wouldFinish(session: PuzzleSession<Puzzle>): boolean {
   for (let t = 0; t < 60 && !session.solved; t++) session.update(1);
   return session.solved;
 }
@@ -97,9 +98,11 @@ function stream(seed: number, steps: number): StreamResult {
   let clock = 0;
   const visit = new WizardVisit(() => clock);
 
-  const applied = generateWorld(SEED);
-  let game = new Game(applied);
-  const tower = applied.tower;
+  const generated = generateWorld(SEED);
+  const { world, tower } = generated;
+  // Boot supplies the generated terrain to applySave. Reuse a fresh copy of that terrain per reload.
+  const fresh = () => ({ ...generated, world: World.fromBuffer(world.sizeX, world.sizeY, world.sizeZ, world.buffer.slice()) });
+  let game = new Game(fresh());
   let w: WizardState = newWizardState();
   game.inventory.add(BlockId.Planks, 30);
   game.inventory.add(ItemId.Apple, 5);
@@ -112,7 +115,7 @@ function stream(seed: number, steps: number): StreamResult {
   let expectedMythical = mythicalInWorld(game, tower) + mythicalInBag(game);
   let open = false;
   let tab: 'trade' | 'puzzle' = 'trade';
-  let session = null as PuzzleSession | null;
+  let session = null as PuzzleSession<Puzzle> | null;
   let last: Puzzle | undefined;
   let beforeLast: Puzzle | undefined;
   let stale: SaveData | null = null;
@@ -143,7 +146,7 @@ function stream(seed: number, steps: number): StreamResult {
     newPuzzle(); // a new puzzle as soon as one is solved
   };
   const reload = (data: SaveData): void => {
-    const next = applySave(data, now);
+    const next = applySave(data, now, fresh());
     game = new Game(next);
     w = next.wizard;
     open = false;
@@ -275,7 +278,7 @@ function stream(seed: number, steps: number): StreamResult {
       // A stale tab writes an older save over his: the level and the flags never go back.
       expect(storeSave(storage, serialise(game, SEED, flags, now, undefined, w))).toBe(true);
       expect(storeSave(storage, stale)).toBe(true);
-      const back = applySave(readSave(storage)!, now).wizard;
+      const back = applySave(readSave(storage)!, now, fresh()).wizard;
       expect(back).toEqual(w);
       expect(levelFor(back.clean)).toBe(levelFor(w.clean));
       // The live tab saves again straight after.

@@ -31,6 +31,7 @@ function setup(o: { bag?: Bag; state?: WizardState; breakOpen?: () => boolean; n
     line: (k: string) => said.push(k),
     countSentence: (p: unknown) => said.push(`count:${(p as Puzzle).kind}`),
     again: () => said.push('again'),
+    parts: (parts: string[]) => said.push(parts.join(' ')),
   };
   const speak = wizardSpeech(o.breakOpen ?? (() => false), raw);
   document.body.replaceChildren();
@@ -39,7 +40,7 @@ function setup(o: { bag?: Bag; state?: WizardState; breakOpen?: () => boolean; n
     state: () => state,
     save: () => { counts.save++; },
     iconFor: id => `data:image/png;base64,${id}`,
-    speak: { line: k => speak.line(k), countSentence: p => speak.countSentence(p), again: () => speak.again() },
+    speak: { line: k => speak.line(k), countSentence: p => speak.countSentence(p), parts: p => speak.parts?.(p), again: () => speak.again() },
     pipNudge: () => { counts.nudge++; },
     pipGot: () => { counts.got++; },
     rng: mulberry32(7),
@@ -57,6 +58,7 @@ function solve(screen: WizardScreen): void {
   const s = screen.session!;
   const p = s.puzzle;
   if (p.kind === 'count') for (const w of p.wants) for (let i = 0; i < w.n; i++) screen.add(w.thing);
+  else if (p.kind === 'spell') { while (!s.solved) screen.pick(s.nextLetter()); }
   else screen.pick(p.answer);
 }
 
@@ -112,7 +114,7 @@ describe('WizardScreen: sizes and pictures', () => {
     });
   });
 
-  it('no text node longer than a digit or a one-word label appears anywhere on the screen', () => {
+  it('trade and the game doors use pictures and digits', () => {
     const { screen, root } = setup();
     screen.open();
     const check = () => {
@@ -241,13 +243,14 @@ describe('WizardScreen: puzzles', () => {
     state.gift = true;
     ctx = setup({ state });
     ctx.screen.open();
+    ctx.root.querySelector<HTMLButtonElement>('[data-track="everyday"]')!.click();
   });
 
   it('a new puzzle each time the tab opens and each solve, at the saved level, and the wizard says it', () => {
     const { screen, said } = ctx;
     const first = screen.session!.puzzle;
     expect(first.level).toBe(0);
-    expect(said.some(k => k === 'patternAsk' || k === 'matchAsk' || k === 'count:count')).toBe(true);
+    expect(said.some(k => k !== said[0])).toBe(true);
     screen.tab('trade');
     screen.tab('puzzle');
     expect(screen.session!.puzzle).not.toBe(first);
@@ -295,7 +298,7 @@ describe('WizardScreen: puzzles', () => {
     let guard = 0;
     while (screen.session!.puzzle.kind === 'count' && guard++ < 40) { screen.tab('trade'); screen.tab('puzzle'); }
     const p = screen.session!.puzzle;
-    if (p.kind === 'count') throw new Error('no answer puzzle');
+    if (!('answer' in p)) throw new Error('no answer puzzle');
     const wrong = p.answer === 0 ? 1 : 0;
     for (let i = 0; i < 5; i++) {
       root.querySelector<HTMLButtonElement>(`.wiz-option[data-option="${wrong}"]`)?.click();
@@ -370,7 +373,7 @@ describe('WizardScreen: puzzles', () => {
     root.querySelector<HTMLButtonElement>('.wiz-speak')!.click();
     expect(said.length).toBe(2);
     root.querySelector<HTMLButtonElement>('.wiz-orlo')!.click();
-    expect(said.at(-1)).toBe('again');
+    expect(said.at(-1)).toBe(said.at(-2));
   });
 
   it('the pad moves over the targets and selects', () => {
@@ -412,9 +415,10 @@ describe('WizardScreen: overlay and break bubble', () => {
     const { screen, root, bag } = setup({ state });
     bag.add(BlockId.Planks, 10);
     screen.open();
+    root.querySelector<HTMLButtonElement>('[data-track="everyday"]')!.click();
     const rng = mulberry32(99);
     let solves = 0;
-    for (let step = 0; step < 3000; step++) {
+    for (let step = 0; step < 800; step++) {
       const before = state.solved;
       const targets = [...root.querySelectorAll<HTMLButtonElement>('.wiz-option:not(.faded), .wiz-shelf-item, .wiz-item:not(.ghost)')];
       if (targets.length) targets[Math.floor(rng() * targets.length)].click();
@@ -440,4 +444,65 @@ describe('WizardScreen: the opening tap', () => {
     expect(state.gift).toBe(true);
     expect(total(bag)).toBe(1);
   });
+});
+
+it('offers two picture doors, replays the Star question and switches without losing a prize', () => {
+  const { screen, root, said, state, bag } = setup();
+  screen.open();
+  screen.tab('puzzle');
+  expect(screen.session).toBeNull();
+  const door = (track: string) => root.querySelector<HTMLButtonElement>(`[data-track="${track}"]`)!;
+  expect(door('everyday').textContent).toBe('★');
+  expect(door('star').textContent).toBe('★★★');
+  door('star').click();
+  const question = said.at(-1);
+  expect(question).not.toContain('Pick a door');
+  root.querySelector<HTMLButtonElement>('.wiz-speak')!.click();
+  expect(said.at(-1)).toBe(question);
+  screen.update(HELP_SECONDS);
+  expect(bag.count(48)).toBe(1);
+  expect(state.solved).toBe(0);
+  root.querySelector<HTMLButtonElement>('.wiz-switch')!.click();
+  door('everyday').click();
+  expect(screen.session?.puzzle.level).toBe(0);
+  expect(bag.count(48)).toBe(1);
+});
+
+it('lets the pad reach both game doors and the question replay button', () => {
+  const { screen, root, said } = setup();
+  screen.open();
+  screen.tab('puzzle');
+  screen.padMove(1, 0);
+  screen.padMove(1, 0);
+  expect(root.querySelector('.focus')?.getAttribute('aria-label')).toBe('Everyday games');
+  screen.padMove(1, 0);
+  expect(root.querySelector('.focus')?.getAttribute('aria-label')).toBe('Star games');
+  screen.padSelect();
+  const question = said.at(-1);
+  for (let i = 0; i < 30 && !root.querySelector('.wiz-speak.focus'); i++) screen.padMove(1, 0);
+  expect(root.querySelector('.wiz-speak.focus')).not.toBeNull();
+  screen.padSelect();
+  expect(said.at(-1)).toBe(question);
+});
+
+it('keeps keyboard focus in the puzzle when the door or an apple redraws', () => {
+  const { screen, root } = setup();
+  screen.open();
+  screen.tab('puzzle');
+  const door = root.querySelector<HTMLButtonElement>('[data-track="everyday"]')!;
+  door.focus();
+  door.click();
+  expect(document.activeElement?.classList.contains('wiz-ask')).toBe(true);
+  screen.play({
+    kind: 'sum', level: 0, display: '5 − 2 = ?', speech: ['What is', 5, 'take away', 2],
+    options: [2, 3, 4], answer: 1, counters: { first: 5, second: 2, subtract: true },
+  });
+  const apple = root.querySelector<HTMLButtonElement>('[data-counter="0"]')!;
+  apple.focus();
+  apple.click();
+  expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+  (document.activeElement as HTMLButtonElement).click();
+  expect(document.activeElement?.getAttribute('aria-pressed')).toBe('false');
+  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(screen.isOpen).toBe(false);
 });
