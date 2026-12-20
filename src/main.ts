@@ -463,6 +463,7 @@ game.on(e => {
 });
 
 const bagTray = new BagTray(document.getElementById('ui')!, {
+  hero: { portrait: () => heroPortrait(hero), change: () => heroPicker.open(hero) },
   stacks: bagStacks,
   iconFor: stackIcon,
   current: () => game.effectiveSelected(),
