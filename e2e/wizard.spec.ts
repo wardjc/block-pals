@@ -55,14 +55,25 @@ async function openScreen(page: Page): Promise<void> {
   await expect.poll(() => ev(page, d => d.wizard().isOpen)).toBe(true);
 }
 
+/** Goes through the one-star door, if the two doors are showing. */
+async function everyday(page: Page): Promise<void> {
+  await page.evaluate(() => document.querySelector<HTMLElement>('.wiz-door[data-track="everyday"]')?.click());
+}
+
 /** Opens the puzzle tab until a puzzle of `kind` shows. */
 async function puzzleOf(page: Page, kind: string): Promise<any> {
-  for (let i = 0; i < 40; i++) {
-    const p = await ev<any>(page, d => d.wizard().puzzle());
-    if (p && p.kind === kind && !p.solved) return p;
-    await ev(page, d => { d.wizard().tab('trade'); d.wizard().tab('puzzle'); });
-  }
-  throw new Error(`no ${kind} puzzle`);
+  // One round trip: there are many kinds now, so the matching one can take a while to come up.
+  const p = await ev<any>(page, (d, k) => {
+    for (let i = 0; i < 200; i++) {
+      const now = d.wizard().puzzle();
+      if (now && now.kind === k && !now.solved) return now;
+      d.wizard().tab('trade'); d.wizard().tab('puzzle');
+      document.querySelector<HTMLElement>('.wiz-door[data-track="everyday"]')?.click();
+    }
+    return null;
+  }, kind);
+  if (!p) throw new Error(`no ${kind} puzzle`);
+  return p;
 }
 
 async function giftTaken(page: Page): Promise<void> {
@@ -217,6 +228,8 @@ test.describe('the wizard\'s tower', () => {
     await page.waitForFunction(() => !!(window as any).__debug);
     expect((await wizardState(page)).clean).toBe(3);
     await ev(page, d => { d.wizard().open(); d.wizard().tab('puzzle'); });
+    await page.waitForTimeout(600); // clicks are ignored for a moment after the screen opens (ghost-click guard)
+    await everyday(page);
     expect((await ev<any>(page, d => d.wizard().puzzle())).level).toBe(1);
   });
 
@@ -225,6 +238,7 @@ test.describe('the wizard\'s tower', () => {
     await faceWizard(page);
     await giftTaken(page);
     await ev(page, d => d.wizard().tab('puzzle'));
+    await everyday(page);
     const before = await total(page);
     await ev(page, d => d.wizard().advance(12.5));
     expect(await ev(page, d => d.wizard().hint())).toBe(1);
