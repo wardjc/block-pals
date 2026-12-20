@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { BlockId } from '../../src/core/blocks';
 import { ItemId, type StackId } from '../../src/core/items';
@@ -113,5 +113,21 @@ describe('BagTray', () => {
     bag.padSelect();
     bag.close();
     expect(bag.isOpen).toBe(false);
+  });
+});
+
+describe('the change-character picture', () => {
+  test('sits after the last stack for the pad, closes the bag and opens the choices', () => {
+    const change = vi.fn();
+    const select = vi.fn();
+    const tray = new BagTray(document.body, {
+      stacks: () => [], iconFor: () => '', select, onOpenChange: () => {},
+      hero: { portrait: () => 'data:,', change },
+    });
+    tray.open();
+    tray.padSelect();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(tray.isOpen).toBe(false);
+    expect(select).not.toHaveBeenCalled();
   });
 });

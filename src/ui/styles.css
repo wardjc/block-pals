@@ -1123,3 +1123,8 @@ html, body {
   .wiz-head { padding-right: 104px; box-sizing: border-box; flex-wrap: wrap; }
   .wiz-head .wiz-orlo { display: none; }
 }
+
+/* His own "change character" button, in the backpack's header (opposite the close button). */
+.bag-hero { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 88px; height: 88px; padding: 4px; border: 4px solid #5a3018; border-radius: 22px; background: #ffe2a8; cursor: pointer; }
+.bag-hero img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.bag-hero.focus, .bag-hero:focus-visible { outline: 5px solid #fff3c4; }
