@@ -77,6 +77,7 @@ export interface WizardSpeaker {
   line(key: string): void;
   /** A counting sentence stitched from recorded parts ("bring me 3 apples and 2 carrots"). */
   countSentence(parts: unknown): void;
+  parts?(parts: string[]): void;
   /** Says the last line again (the 🔊 button). */
   again(): void;
 }
@@ -89,6 +90,7 @@ export function wizardSpeech<S extends WizardSpeaker>(breakOpen: () => boolean, 
   return {
     line: key => { if (!breakOpen()) speak.line(key); },
     countSentence: parts => { if (!breakOpen()) speak.countSentence(parts); },
+    parts: parts => { if (!breakOpen()) speak.parts?.(parts); },
     again: () => { if (!breakOpen()) speak.again(); },
   };
 }

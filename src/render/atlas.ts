@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS, BlockId } from '../core/blocks';
+import { STAR_TILES, isStarTile, paintStarTile, type StarTile } from './starTiles';
 import type { Face } from './mesher';
 import { CAVE_TILES, paintCave, type CaveTile } from './caveTiles';
 import { MYTHICAL_TILES, paintMythical, SHIMMER_TILES, type MythicalTile, type ShimmerFrame } from './mythicalTiles';
@@ -9,8 +10,7 @@ export { MYTHICAL_TILES, paintMythical, SHIMMER_TILES, type MythicalTile, type P
 
 const TILE = 16;
 const COLS = 4;
-/** 12 rows since the mythical blocks, 14 since the caves (56 tiles). New tiles are appended; existing positions never move. */
-const ROWS = 14;
+
 
 export type TileName =
   | 'grassTop' | 'grassSide' | 'dirt' | 'stone' | 'woodSide' | 'woodTop' | 'leaves'
@@ -21,7 +21,7 @@ export type TileName =
   | 'carrot0' | 'carrot1' | 'carrot2' | 'carrot3'
   | 'potato0' | 'potato1' | 'potato2' | 'potato3'
   | MythicalTile
-  | CaveTile;
+  | CaveTile | StarTile;
 
 export const TILE_NAMES: TileName[] = [
   'grassTop', 'grassSide', 'dirt', 'stone', 'woodSide', 'woodTop', 'leaves',
@@ -33,7 +33,9 @@ export const TILE_NAMES: TileName[] = [
   'potato0', 'potato1', 'potato2', 'potato3',
   ...MYTHICAL_TILES,
   ...CAVE_TILES,
+  ...STAR_TILES,
 ];
+const ROWS = Math.ceil(TILE_NAMES.length / COLS);
 export const ATLAS_COLS = COLS;
 export const ATLAS_ROWS = ROWS;
 
@@ -162,6 +164,10 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
   }
   if (isCaveTile(name)) {
     paintCave(name, ctx);
+    return;
+  }
+  if (isStarTile(name)) {
+    paintStarTile(name, ctx);
     return;
   }
   switch (name) {
@@ -451,6 +457,14 @@ export function tileFor(id: BlockId, face: Face): TileName {
     case BlockId.DragonScaleBlock: return 'dragonScale';
     case BlockId.StarBlock: return 'star';
     case BlockId.MagicMirror: return 'mirror';
+    case BlockId.HoneyStar: return 'honeyStar';
+    case BlockId.MintStar: return 'mintStar';
+    case BlockId.BerryStar: return 'berryStar';
+    case BlockId.SkyStar: return 'skyStar';
+    case BlockId.LilacStar: return 'lilacStar';
+    case BlockId.PeachStar: return 'peachStar';
+    case BlockId.MeadowStar: return 'meadowStar';
+    case BlockId.PearlStar: return 'pearlStar';
     case BlockId.GlowMushroom: return 'glowMushroom';
     case BlockId.CrystalBlue: return 'crystalBlue';
     case BlockId.CrystalPink: return 'crystalPink';

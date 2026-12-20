@@ -1028,6 +1028,102 @@ html, body {
 }
 .gu-character img { width: 30px; height: 44px; object-fit: contain; }
 
+.wiz-doors { display: flex; gap: clamp(12px, 4vw, 40px); padding: 14px; flex-wrap: wrap; justify-content: center; }
+.wiz-door {
+  width: clamp(132px, 28vw, 230px);
+  min-height: clamp(160px, 35vh, 290px);
+  border: 8px solid #8c632d;
+  border-bottom-width: 13px;
+  border-radius: 48% 48% 12px 12px / 30% 30% 12px 12px;
+  background: linear-gradient(90deg, #dff4ea, #b4e4d2 48%, #dff4ea 52%, #b4e4d2);
+  box-shadow: inset 0 0 0 4px #fff7db, 0 7px 0 #d8c79a;
+  color: #664500;
+  font: 800 clamp(27px, 5vw, 64px)/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.wiz-door[data-track="star"] {
+  border-color: #604d87;
+  background: linear-gradient(90deg, #f1e6ff, #d3bdf1 48%, #f1e6ff 52%, #d3bdf1);
+}
+.wiz-switch {
+  flex: 0 0 88px;
+  height: 88px;
+  border: 0;
+  border-radius: 24px;
+  background: #fffbea;
+  box-shadow: 0 5px 0 #d8c79a;
+  font-size: 44px;
+  cursor: pointer;
+}
+.wizard-screen button:focus-visible { outline: 5px solid #26559e; outline-offset: 3px; }
+.wiz-learning-game { box-sizing: border-box; max-width: 100%; }
+.wiz-learning-game .wiz-ask, .wiz-learning-game .wiz-options { flex-wrap: wrap; justify-content: center; }
+.wiz-learning-game .wiz-ask { width: 100%; }
+.wiz-question { font: 750 clamp(24px, 4vw, 46px)/1.15 system-ui, sans-serif; }
+.wiz-answer { display: grid; gap: 2px; justify-items: center; font: 750 clamp(25px, 4vw, 44px)/1.05 system-ui, sans-serif; }
+.wiz-answer-text { font-size: clamp(20px, 3vw, 30px); }
+.wiz-word-picture { font: 400 clamp(28px, 6vw, 54px)/0.92 system-ui, sans-serif; white-space: pre-line; }
+.wiz-letter-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.wiz-letter-slot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  border-bottom: 4px solid #9aa7c7;
+  font: 750 36px/1 system-ui, sans-serif;
+}
+.kind-spell .wiz-options { gap: 9px; }
+.kind-spell .wiz-option { width: 88px; height: 88px; }
+.wiz-counter-tray { display: grid; justify-items: center; gap: 6px; width: 100%; }
+.wiz-fixed-counters, .wiz-moving-counters, .wiz-object-groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.wiz-fixed-counters, .wiz-moving-counters {
+  min-width: 50px;
+  min-height: 48px;
+  border: 2px solid #b0c9df;
+  border-radius: 14px;
+  padding: 4px;
+  background: #e9f6ff;
+}
+.wiz-moving-counters { border-style: dashed; background: #fff3c4; }
+.wiz-counter, .wiz-apple {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  font-size: 30px;
+}
+.wiz-counter { border: 2px solid #bb6638; background: #fff9ec; cursor: pointer; }
+.wiz-counter.moved { border-color: #387651; }
+.wiz-fixed-counters .wiz-counter.moved { background: #ddf6e2; }
+.kind-sum .wiz-counter[aria-pressed="true"].crossed { opacity: 0.4; text-decoration: line-through; }
+.wiz-object-group {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 1px 2px;
+  padding: 5px;
+  border: 2px solid #91a7c7;
+  border-radius: 9px;
+  background: #edf5ff;
+}
+.wiz-group-apple { font-size: 19px; line-height: 1.05; }
+@media (max-width: 699px) {
+  .wiz-head { gap: 8px; }
+  .wiz-tabs { margin-left: 0; gap: 8px; }
+  .wiz-head .wiz-tab, .wiz-head .wiz-orlo, .wiz-head .wiz-speak { width: 88px; height: 88px; flex-shrink: 0; }
+  .wiz-gems { gap: 3px; font-size: 32px; }
+}
+@media (max-width: 620px) {
+  .wizard-screen { padding-right: 8px; }
+  .wiz-head { padding-right: 104px; box-sizing: border-box; flex-wrap: wrap; }
+  .wiz-head .wiz-orlo { display: none; }
+}
+
 /* His own "change character" button, in the backpack's header (opposite the close button). */
 .bag-hero { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 88px; height: 88px; padding: 4px; border: 4px solid #5a3018; border-radius: 22px; background: #ffe2a8; cursor: pointer; }
 .bag-hero img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }

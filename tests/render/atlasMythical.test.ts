@@ -26,7 +26,7 @@ describe('mythical tiles', () => {
     expect(MYTHICAL_TILES).toEqual(['starlight', 'rainbow', 'cloud', 'moon', 'sun', 'dragonScale', 'star', 'mirror']);
     expect(TILE_NAMES.indexOf('potato3')).toBe(37);
     expect(TILE_NAMES.slice(38, 46)).toEqual(MYTHICAL_TILES);
-    expect(ATLAS_ROWS).toBe(14); // the cave tiles follow in rows 12 and 13
+    expect(ATLAS_ROWS).toBe(16); // Caves and Star prizes follow the mythical tiles
     expect(TILE_NAMES.length).toBeLessThanOrEqual(ATLAS_COLS * ATLAS_ROWS);
   });
 

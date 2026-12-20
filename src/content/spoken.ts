@@ -1,6 +1,6 @@
 import { LINES } from './lines.ts';
 import { FERN_LINES, VILLAGERS, VILLAGER_LINES } from './villagers.ts';
-import { WIZARD_LINES, wizardPartTexts } from './wizard.ts';
+import { WIZARD_LINES, wizardPartTexts, wizardQuestionTexts } from './wizard.ts';
 
 /**
  * Every line the game can speak, per speaker (pip, bramble, pebble, fern, granny, wizard), de-duplicated.
@@ -14,6 +14,6 @@ export function spokenLines(): Record<string, string[]> {
     out[v.speaker] = [...new Set(own)];
   }
   // Orlo the wizard: his lines and the fragments his counting sentences are stitched from.
-  out.wizard = [...new Set([...Object.values(WIZARD_LINES).flat(), ...wizardPartTexts()])];
+  out.wizard = [...new Set([...Object.values(WIZARD_LINES).flat(), ...wizardPartTexts(), ...wizardQuestionTexts()])];
   return out;
 }

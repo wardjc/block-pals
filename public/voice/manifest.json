@@ -1259,6 +1259,46 @@
   "text": "Plants start as seeds. Shall we grow some?",
   "duration": 3.17
  },
+ "wizard/004d1155aca1": {
+  "file": "wizard/004d1155aca1.ogg",
+  "text": "Count on in twos.",
+  "duration": 1.4
+ },
+ "wizard/013ff6972b63": {
+  "file": "wizard/013ff6972b63.ogg",
+  "text": "thirty-one",
+  "duration": 0.96
+ },
+ "wizard/029aea39a2ed": {
+  "file": "wizard/029aea39a2ed.ogg",
+  "text": "ninety-seven",
+  "duration": 1.15
+ },
+ "wizard/039f7bd6bc6c": {
+  "file": "wizard/039f7bd6bc6c.ogg",
+  "text": "paint",
+  "duration": 0.71
+ },
+ "wizard/03fcc994bfc4": {
+  "file": "wizard/03fcc994bfc4.ogg",
+  "text": "sixty-eight",
+  "duration": 1.05
+ },
+ "wizard/05bb011cdff3": {
+  "file": "wizard/05bb011cdff3.ogg",
+  "text": "fifty-seven",
+  "duration": 1.13
+ },
+ "wizard/06c3f5b1e113": {
+  "file": "wizard/06c3f5b1e113.ogg",
+  "text": "How many altogether in",
+  "duration": 1.76
+ },
+ "wizard/07a90cdc8def": {
+  "file": "wizard/07a90cdc8def.ogg",
+  "text": "fifty-five",
+  "duration": 1.11
+ },
  "wizard/0803c20fe9ea": {
   "file": "wizard/0803c20fe9ea.ogg",
   "text": "Look at the glowing picture.",
@@ -1268,6 +1308,11 @@
   "file": "wizard/08a195a5e778.ogg",
   "text": "Can you solve my puzzle, young friend?",
   "duration": 2.38
+ },
+ "wizard/0916d1780fc7": {
+  "file": "wizard/0916d1780fc7.ogg",
+  "text": "The dog has a ball.",
+  "duration": 1.46
  },
  "wizard/0980251c778a": {
   "file": "wizard/0980251c778a.ogg",
@@ -1294,20 +1339,55 @@
   "text": "The stars will be here, young friend.",
   "duration": 2.28
  },
+ "wizard/0c8ba279a938": {
+  "file": "wizard/0c8ba279a938.ogg",
+  "text": "Pip said hello.",
+  "duration": 1.19
+ },
  "wizard/0cc78df1faa0": {
   "file": "wizard/0cc78df1faa0.ogg",
   "text": "That was a tricky one. Well done.",
   "duration": 2.92
+ },
+ "wizard/0d865cd1d3c2": {
+  "file": "wizard/0d865cd1d3c2.ogg",
+  "text": "Pick a door. One star for Everyday, three for Star.",
+  "duration": 3.92
  },
  "wizard/0d8691616df8": {
   "file": "wizard/0d8691616df8.ogg",
   "text": "Choose a block. Gems are what I like best.",
   "duration": 3.4
  },
+ "wizard/0f7c0baba1d1": {
+  "file": "wizard/0f7c0baba1d1.ogg",
+  "text": "This is my bag.",
+  "duration": 1.38
+ },
+ "wizard/0f881a63f3e9": {
+  "file": "wizard/0f881a63f3e9.ogg",
+  "text": "Which picture starts like thick?",
+  "duration": 1.99
+ },
+ "wizard/11a394a644ee": {
+  "file": "wizard/11a394a644ee.ogg",
+  "text": "A rabbit has long",
+  "duration": 1.42
+ },
+ "wizard/1370979c37a4": {
+  "file": "wizard/1370979c37a4.ogg",
+  "text": "Which picture starts like chop?",
+  "duration": 1.95
+ },
  "wizard/14b32067e579": {
   "file": "wizard/14b32067e579.ogg",
   "text": "Glim says you should pick a gift.",
   "duration": 1.92
+ },
+ "wizard/152beb990848": {
+  "file": "wizard/152beb990848.ogg",
+  "text": "thirty-nine",
+  "duration": 0.98
  },
  "wizard/1552af770990": {
   "file": "wizard/1552af770990.ogg",
@@ -1319,15 +1399,65 @@
   "text": "Come back whenever you like.",
   "duration": 1.63
  },
+ "wizard/16292baa5a90": {
+  "file": "wizard/16292baa5a90.ogg",
+  "text": "On my feet I wear",
+  "duration": 1.61
+ },
+ "wizard/162d15a0c695": {
+  "file": "wizard/162d15a0c695.ogg",
+  "text": "goat",
+  "duration": 0.63
+ },
  "wizard/17b6f75c9a23": {
   "file": "wizard/17b6f75c9a23.ogg",
   "text": "Look closely. Something is shining.",
   "duration": 2.92
  },
+ "wizard/184e4283ddc3": {
+  "file": "wizard/184e4283ddc3.ogg",
+  "text": "seventy-seven",
+  "duration": 1.23
+ },
+ "wizard/1866a538f0ed": {
+  "file": "wizard/1866a538f0ed.ogg",
+  "text": "forty-two",
+  "duration": 1.07
+ },
+ "wizard/1bd478fee389": {
+  "file": "wizard/1bd478fee389.ogg",
+  "text": "sixty-nine",
+  "duration": 1.05
+ },
+ "wizard/1d7c4c83182f": {
+  "file": "wizard/1d7c4c83182f.ogg",
+  "text": "What number is missing?",
+  "duration": 1.46
+ },
+ "wizard/1d9dd7d50adc": {
+  "file": "wizard/1d9dd7d50adc.ogg",
+  "text": "Which picture starts like chin?",
+  "duration": 1.95
+ },
+ "wizard/1e6f755f54e7": {
+  "file": "wizard/1e6f755f54e7.ogg",
+  "text": "fifty-eight",
+  "duration": 1.0
+ },
+ "wizard/1f7a7912b358": {
+  "file": "wizard/1f7a7912b358.ogg",
+  "text": "fifty",
+  "duration": 0.79
+ },
  "wizard/206d637de4a5": {
   "file": "wizard/206d637de4a5.ogg",
   "text": "Slowly does it. Look at each picture.",
   "duration": 3.13
+ },
+ "wizard/20cec707d894": {
+  "file": "wizard/20cec707d894.ogg",
+  "text": "eighty",
+  "duration": 0.84
  },
  "wizard/2113e7923823": {
   "file": "wizard/2113e7923823.ogg",
@@ -1339,40 +1469,190 @@
   "text": "Not enough gems yet. Would you like a puzzle?",
   "duration": 3.5
  },
+ "wizard/22fa6121da96": {
+  "file": "wizard/22fa6121da96.ogg",
+  "text": "sun",
+  "duration": 0.65
+ },
+ "wizard/24cc792901c6": {
+  "file": "wizard/24cc792901c6.ogg",
+  "text": "Make the word",
+  "duration": 1.11
+ },
+ "wizard/2540b5a981a0": {
+  "file": "wizard/2540b5a981a0.ogg",
+  "text": "eighty-eight",
+  "duration": 0.98
+ },
  "wizard/29e0789156cb": {
   "file": "wizard/29e0789156cb.ogg",
   "text": "A fine choice. Glim approves.",
   "duration": 2.79
+ },
+ "wizard/2a50ddf9299c": {
+  "file": "wizard/2a50ddf9299c.ogg",
+  "text": "boat",
+  "duration": 0.67
+ },
+ "wizard/2ab55ff0b72c": {
+  "file": "wizard/2ab55ff0b72c.ogg",
+  "text": "A bird has",
+  "duration": 1.15
  },
  "wizard/2d7ccca0a574": {
   "file": "wizard/2d7ccca0a574.ogg",
   "text": "Your bag is full of those. Build with some!",
   "duration": 3.23
  },
+ "wizard/2d885aa81d3c": {
+  "file": "wizard/2d885aa81d3c.ogg",
+  "text": "toast",
+  "duration": 0.75
+ },
+ "wizard/2e363ca0c970": {
+  "file": "wizard/2e363ca0c970.ogg",
+  "text": "Can you see me?",
+  "duration": 1.17
+ },
  "wizard/2f10cfcd85fa": {
   "file": "wizard/2f10cfcd85fa.ogg",
   "text": "Not quite. Try once more.",
   "duration": 2.54
+ },
+ "wizard/30948f52869e": {
+  "file": "wizard/30948f52869e.ogg",
+  "text": "fifty-nine",
+  "duration": 1.05
+ },
+ "wizard/30f088ea6673": {
+  "file": "wizard/30f088ea6673.ogg",
+  "text": "he",
+  "duration": 0.52
+ },
+ "wizard/310b10440a1d": {
+  "file": "wizard/310b10440a1d.ogg",
+  "text": "fifty-six",
+  "duration": 1.13
+ },
+ "wizard/310b66a9fd98": {
+  "file": "wizard/310b66a9fd98.ogg",
+  "text": "sixty-six",
+  "duration": 1.11
  },
  "wizard/3219083708de": {
   "file": "wizard/3219083708de.ogg",
   "text": "Glim and I helped a little. Well done.",
   "duration": 3.17
  },
+ "wizard/3357f79419e1": {
+  "file": "wizard/3357f79419e1.ogg",
+  "text": "Which picture starts like shed?",
+  "duration": 1.95
+ },
+ "wizard/338ef507ddcf": {
+  "file": "wizard/338ef507ddcf.ogg",
+  "text": "Here he is.",
+  "duration": 1.11
+ },
+ "wizard/3478fe69c7dc": {
+  "file": "wizard/3478fe69c7dc.ogg",
+  "text": "coin",
+  "duration": 0.71
+ },
  "wizard/37e6afb13cc2": {
   "file": "wizard/37e6afb13cc2.ogg",
   "text": "What comes next?",
   "duration": 1.38
+ },
+ "wizard/387f1fe4b7f0": {
+  "file": "wizard/387f1fe4b7f0.ogg",
+  "text": "sixty",
+  "duration": 0.88
  },
  "wizard/38a9de4b9ef1": {
   "file": "wizard/38a9de4b9ef1.ogg",
   "text": "I would like",
   "duration": 1.02
  },
+ "wizard/39448f7f4bba": {
+  "file": "wizard/39448f7f4bba.ogg",
+  "text": "ninety-one",
+  "duration": 0.98
+ },
+ "wizard/39d15ef2fa7b": {
+  "file": "wizard/39d15ef2fa7b.ogg",
+  "text": "ninety-six",
+  "duration": 1.09
+ },
+ "wizard/3cf28b33c5e1": {
+  "file": "wizard/3cf28b33c5e1.ogg",
+  "text": "thirty-eight",
+  "duration": 1.05
+ },
  "wizard/3e2e95f5ad97": {
   "file": "wizard/3e2e95f5ad97.ogg",
   "text": "potato",
   "duration": 0.88
+ },
+ "wizard/3e7df3642b82": {
+  "file": "wizard/3e7df3642b82.ogg",
+  "text": "I see the cat.",
+  "duration": 1.17
+ },
+ "wizard/3ece1471f44f": {
+  "file": "wizard/3ece1471f44f.ogg",
+  "text": "my",
+  "duration": 0.71
+ },
+ "wizard/41505ff4db62": {
+  "file": "wizard/41505ff4db62.ogg",
+  "text": "The duck is in the pond.",
+  "duration": 1.61
+ },
+ "wizard/42efdd720cb1": {
+  "file": "wizard/42efdd720cb1.ogg",
+  "text": "forty-three",
+  "duration": 1.05
+ },
+ "wizard/4335eeff40c6": {
+  "file": "wizard/4335eeff40c6.ogg",
+  "text": "thirty-six",
+  "duration": 1.07
+ },
+ "wizard/43b5e0087589": {
+  "file": "wizard/43b5e0087589.ogg",
+  "text": "twenty-seven",
+  "duration": 1.11
+ },
+ "wizard/46dcd4dd65b6": {
+  "file": "wizard/46dcd4dd65b6.ogg",
+  "text": "moon",
+  "duration": 0.79
+ },
+ "wizard/490528f36deb": {
+  "file": "wizard/490528f36deb.ogg",
+  "text": "there",
+  "duration": 0.67
+ },
+ "wizard/496a06316177": {
+  "file": "wizard/496a06316177.ogg",
+  "text": "sixty-seven",
+  "duration": 1.11
+ },
+ "wizard/49ba8a4e84c3": {
+  "file": "wizard/49ba8a4e84c3.ogg",
+  "text": "sixty-one",
+  "duration": 0.96
+ },
+ "wizard/4a225ae41685": {
+  "file": "wizard/4a225ae41685.ogg",
+  "text": "seventy-five",
+  "duration": 1.23
+ },
+ "wizard/4a240ec058b4": {
+  "file": "wizard/4a240ec058b4.ogg",
+  "text": "she",
+  "duration": 0.56
  },
  "wizard/4a8d119bcece": {
   "file": "wizard/4a8d119bcece.ogg",
@@ -1384,10 +1664,30 @@
   "text": "Glim and I will be here.",
   "duration": 1.8
  },
+ "wizard/4c6f16d407e0": {
+  "file": "wizard/4c6f16d407e0.ogg",
+  "text": "ninety-two",
+  "duration": 1.07
+ },
  "wizard/4db2c1df4610": {
   "file": "wizard/4db2c1df4610.ogg",
   "text": "five",
   "duration": 0.69
+ },
+ "wizard/4dc8c39cea1b": {
+  "file": "wizard/4dc8c39cea1b.ogg",
+  "text": "sixty-four",
+  "duration": 1.09
+ },
+ "wizard/4e4592a97867": {
+  "file": "wizard/4e4592a97867.ogg",
+  "text": "one hundred",
+  "duration": 1.09
+ },
+ "wizard/4f70f926498d": {
+  "file": "wizard/4f70f926498d.ogg",
+  "text": "seventy-six",
+  "duration": 1.13
  },
  "wizard/4fa6024f1249": {
   "file": "wizard/4fa6024f1249.ogg",
@@ -1399,10 +1699,35 @@
   "text": "Can you finish the row?",
   "duration": 1.51
  },
+ "wizard/4fded106d020": {
+  "file": "wizard/4fded106d020.ogg",
+  "text": "thirty-seven",
+  "duration": 1.15
+ },
  "wizard/4ffc80205a8f": {
   "file": "wizard/4ffc80205a8f.ogg",
   "text": "Quite right. Glim is pleased.",
   "duration": 2.73
+ },
+ "wizard/54576d054149": {
+  "file": "wizard/54576d054149.ogg",
+  "text": "eighty-three",
+  "duration": 1.07
+ },
+ "wizard/54816f7f3bdb": {
+  "file": "wizard/54816f7f3bdb.ogg",
+  "text": "I can see some ducks.",
+  "duration": 1.49
+ },
+ "wizard/555fd2e0be6d": {
+  "file": "wizard/555fd2e0be6d.ogg",
+  "text": "The dog is on the mat.",
+  "duration": 1.61
+ },
+ "wizard/55b647f51bc7": {
+  "file": "wizard/55b647f51bc7.ogg",
+  "text": "forty-six",
+  "duration": 1.07
  },
  "wizard/56544addf847": {
   "file": "wizard/56544addf847.ogg",
@@ -1414,10 +1739,25 @@
   "text": "You have plenty of those. Build with some first.",
   "duration": 3.61
  },
+ "wizard/581c18fcfb53": {
+  "file": "wizard/581c18fcfb53.ogg",
+  "text": "twenty-two",
+  "duration": 1.05
+ },
+ "wizard/592f3ce14a53": {
+  "file": "wizard/592f3ce14a53.ogg",
+  "text": "thirty-two",
+  "duration": 1.07
+ },
  "wizard/5a61046853f2": {
   "file": "wizard/5a61046853f2.ogg",
   "text": "Bring me",
   "duration": 0.86
+ },
+ "wizard/5bd325dda6e5": {
+  "file": "wizard/5bd325dda6e5.ogg",
+  "text": "ninety-eight",
+  "duration": 1.05
  },
  "wizard/5ccf6d56c545": {
   "file": "wizard/5ccf6d56c545.ogg",
@@ -1429,6 +1769,21 @@
   "text": "fifteen",
   "duration": 0.86
  },
+ "wizard/5dc8221cf689": {
+  "file": "wizard/5dc8221cf689.ogg",
+  "text": "eighty-two",
+  "duration": 1.02
+ },
+ "wizard/5ece240085b9": {
+  "file": "wizard/5ece240085b9.ogg",
+  "text": "duck",
+  "duration": 0.63
+ },
+ "wizard/6184d6847d59": {
+  "file": "wizard/6184d6847d59.ogg",
+  "text": "blank",
+  "duration": 0.73
+ },
  "wizard/626512c14539": {
   "file": "wizard/626512c14539.ogg",
   "text": "Glim and I were counting stars.",
@@ -1439,15 +1794,70 @@
   "text": "Please put in my basket",
   "duration": 1.69
  },
+ "wizard/631cf56c0c75": {
+  "file": "wizard/631cf56c0c75.ogg",
+  "text": "twenty-five",
+  "duration": 1.09
+ },
+ "wizard/64875fcccaac": {
+  "file": "wizard/64875fcccaac.ogg",
+  "text": "fish",
+  "duration": 0.69
+ },
  "wizard/64ab24335af6": {
   "file": "wizard/64ab24335af6.ogg",
   "text": "Magic blocks for shiny gems. Choose one.",
   "duration": 3.46
  },
+ "wizard/6525f2e663e8": {
+  "file": "wizard/6525f2e663e8.ogg",
+  "text": "sheep",
+  "duration": 0.65
+ },
+ "wizard/66acf4aeecc1": {
+  "file": "wizard/66acf4aeecc1.ogg",
+  "text": "take away",
+  "duration": 0.86
+ },
+ "wizard/676e6f35cfc1": {
+  "file": "wizard/676e6f35cfc1.ogg",
+  "text": "we",
+  "duration": 0.61
+ },
+ "wizard/67b3b953df73": {
+  "file": "wizard/67b3b953df73.ogg",
+  "text": "seventy-nine",
+  "duration": 1.13
+ },
+ "wizard/67c0fccad5fd": {
+  "file": "wizard/67c0fccad5fd.ogg",
+  "text": "feet",
+  "duration": 0.73
+ },
+ "wizard/6a8437dd0009": {
+  "file": "wizard/6a8437dd0009.ogg",
+  "text": "plus",
+  "duration": 0.69
+ },
+ "wizard/6a912eb365e8": {
+  "file": "wizard/6a912eb365e8.ogg",
+  "text": "ninety-five",
+  "duration": 1.09
+ },
  "wizard/6c0de8698dec": {
   "file": "wizard/6c0de8698dec.ogg",
   "text": "Take another look. Glim is helping.",
   "duration": 2.94
+ },
+ "wizard/6cded49aa577": {
+  "file": "wizard/6cded49aa577.ogg",
+  "text": "Find the picture",
+  "duration": 1.19
+ },
+ "wizard/6de55ed4f61c": {
+  "file": "wizard/6de55ed4f61c.ogg",
+  "text": "What is half of",
+  "duration": 1.17
  },
  "wizard/6f904e7cdc49": {
   "file": "wizard/6f904e7cdc49.ogg",
@@ -1459,10 +1869,25 @@
   "text": "eighteen",
   "duration": 0.9
  },
+ "wizard/7194b8a5d921": {
+  "file": "wizard/7194b8a5d921.ogg",
+  "text": "Which picture ends like dish?",
+  "duration": 1.95
+ },
  "wizard/72c51ac7f8d7": {
   "file": "wizard/72c51ac7f8d7.ogg",
   "text": "bundles of wheat",
   "duration": 1.4
+ },
+ "wizard/7354948b0f14": {
+  "file": "wizard/7354948b0f14.ogg",
+  "text": "sixty-five",
+  "duration": 1.13
+ },
+ "wizard/73de3a8da197": {
+  "file": "wizard/73de3a8da197.ogg",
+  "text": "What is double",
+  "duration": 1.13
  },
  "wizard/76c2436b593f": {
   "file": "wizard/76c2436b593f.ogg",
@@ -1474,6 +1899,11 @@
   "text": "Hello, young friend. I am Orlo the wizard.",
   "duration": 3.34
  },
+ "wizard/79e791b3858a": {
+  "file": "wizard/79e791b3858a.ogg",
+  "text": "eighty-five",
+  "duration": 1.07
+ },
  "wizard/7a0ed756c3ab": {
   "file": "wizard/7a0ed756c3ab.ogg",
   "text": "Here is a puzzle for you.",
@@ -1484,20 +1914,65 @@
   "text": "Not that one. Try again.",
   "duration": 2.46
  },
+ "wizard/7d3620d657c9": {
+  "file": "wizard/7d3620d657c9.ogg",
+  "text": "sixty-two",
+  "duration": 1.09
+ },
+ "wizard/7de4d7479aea": {
+  "file": "wizard/7de4d7479aea.ogg",
+  "text": "Fill the gap in",
+  "duration": 1.23
+ },
  "wizard/7ecb51f231e2": {
   "file": "wizard/7ecb51f231e2.ogg",
   "text": "Welcome to my tower, young friend.",
   "duration": 2.3
+ },
+ "wizard/7f72f0b09265": {
+  "file": "wizard/7f72f0b09265.ogg",
+  "text": "ninety-three",
+  "duration": 1.09
+ },
+ "wizard/806e06364f05": {
+  "file": "wizard/806e06364f05.ogg",
+  "text": "Come and see.",
+  "duration": 0.96
+ },
+ "wizard/80b2f559a147": {
+  "file": "wizard/80b2f559a147.ogg",
+  "text": "equals",
+  "duration": 0.86
  },
  "wizard/8269d62b12d5": {
   "file": "wizard/8269d62b12d5.ogg",
   "text": "Puzzles are free. Shall we try one?",
   "duration": 2.98
  },
+ "wizard/82bad57040d9": {
+  "file": "wizard/82bad57040d9.ogg",
+  "text": "eighty-six",
+  "duration": 1.05
+ },
+ "wizard/85246f3d9508": {
+  "file": "wizard/85246f3d9508.ogg",
+  "text": "twenty-one",
+  "duration": 0.94
+ },
+ "wizard/85551f2dcaa5": {
+  "file": "wizard/85551f2dcaa5.ogg",
+  "text": "seventy-one",
+  "duration": 1.09
+ },
  "wizard/864c57ea2d6f": {
   "file": "wizard/864c57ea2d6f.ogg",
   "text": "A gift for you, young friend. Choose a block.",
   "duration": 3.32
+ },
+ "wizard/871ff9d0bdbb": {
+  "file": "wizard/871ff9d0bdbb.ogg",
+  "text": "twenty-four",
+  "duration": 1.07
  },
  "wizard/8819d19069fa": {
   "file": "wizard/8819d19069fa.ogg",
@@ -1509,20 +1984,90 @@
   "text": "nineteen",
   "duration": 0.92
  },
+ "wizard/88ddff0da7c9": {
+  "file": "wizard/88ddff0da7c9.ogg",
+  "text": "forty",
+  "duration": 0.79
+ },
  "wizard/8a13a01d705b": {
   "file": "wizard/8a13a01d705b.ogg",
   "text": "fourteen",
   "duration": 0.86
+ },
+ "wizard/8af56de68279": {
+  "file": "wizard/8af56de68279.ogg",
+  "text": "you",
+  "duration": 0.63
  },
  "wizard/8ca439a9a044": {
   "file": "wizard/8ca439a9a044.ogg",
   "text": "Glim is making it easier for you.",
   "duration": 2.11
  },
+ "wizard/8cd1ed0cfba4": {
+  "file": "wizard/8cd1ed0cfba4.ogg",
+  "text": "eighty-four",
+  "duration": 1.02
+ },
+ "wizard/9054cc2304e6": {
+  "file": "wizard/9054cc2304e6.ogg",
+  "text": "snail",
+  "duration": 0.73
+ },
+ "wizard/920bd803a5e7": {
+  "file": "wizard/920bd803a5e7.ogg",
+  "text": "I wear my hat on my",
+  "duration": 1.69
+ },
+ "wizard/92649725750f": {
+  "file": "wizard/92649725750f.ogg",
+  "text": "Which picture starts like shop?",
+  "duration": 1.9
+ },
+ "wizard/943e08233219": {
+  "file": "wizard/943e08233219.ogg",
+  "text": "twenty-eight",
+  "duration": 0.96
+ },
+ "wizard/94efdd6f628e": {
+  "file": "wizard/94efdd6f628e.ogg",
+  "text": "train",
+  "duration": 0.71
+ },
+ "wizard/9551f5f35a5c": {
+  "file": "wizard/9551f5f35a5c.ogg",
+  "text": "Which picture ends like moth?",
+  "duration": 1.92
+ },
+ "wizard/9553e82d40e5": {
+  "file": "wizard/9553e82d40e5.ogg",
+  "text": "eighty-seven",
+  "duration": 1.11
+ },
  "wizard/9694e6397cac": {
   "file": "wizard/9694e6397cac.ogg",
   "text": "Together we did it.",
   "duration": 1.4
+ },
+ "wizard/974e63feb4f1": {
+  "file": "wizard/974e63feb4f1.ogg",
+  "text": "thirty-three",
+  "duration": 1.05
+ },
+ "wizard/9909c5ffbda7": {
+  "file": "wizard/9909c5ffbda7.ogg",
+  "text": "forty-four",
+  "duration": 1.02
+ },
+ "wizard/9c9e11934cd9": {
+  "file": "wizard/9c9e11934cd9.ogg",
+  "text": "What is",
+  "duration": 0.88
+ },
+ "wizard/9d989e8d27dc": {
+  "file": "wizard/9d989e8d27dc.ogg",
+  "text": "cat",
+  "duration": 0.67
  },
  "wizard/9f8f7eec5dea": {
   "file": "wizard/9f8f7eec5dea.ogg",
@@ -1534,20 +2079,45 @@
   "text": "seven",
   "duration": 0.77
  },
+ "wizard/a16ea8c0a22a": {
+  "file": "wizard/a16ea8c0a22a.ogg",
+  "text": "The cat is on the mat.",
+  "duration": 1.61
+ },
  "wizard/a1a21e764a5a": {
   "file": "wizard/a1a21e764a5a.ogg",
   "text": "Let us try a puzzle together.",
   "duration": 1.78
+ },
+ "wizard/a3c72173e9f9": {
+  "file": "wizard/a3c72173e9f9.ogg",
+  "text": "seventy-four",
+  "duration": 1.17
  },
  "wizard/a4b0dfa872d2": {
   "file": "wizard/a4b0dfa872d2.ogg",
   "text": "Shiny gems buy sets of magic blocks.",
   "duration": 2.7
  },
+ "wizard/a66fe08bebc1": {
+  "file": "wizard/a66fe08bebc1.ogg",
+  "text": "fifty-two",
+  "duration": 1.02
+ },
+ "wizard/a72bb44b373a": {
+  "file": "wizard/a72bb44b373a.ogg",
+  "text": "A fish can swim in the",
+  "duration": 1.57
+ },
  "wizard/a74e59d4d328": {
   "file": "wizard/a74e59d4d328.ogg",
   "text": "Four magic blocks for you, young friend.",
   "duration": 2.28
+ },
+ "wizard/a7871bb4979b": {
+  "file": "wizard/a7871bb4979b.ogg",
+  "text": "Can she hop?",
+  "duration": 1.13
  },
  "wizard/a91de6b09d9b": {
   "file": "wizard/a91de6b09d9b.ogg",
@@ -1564,20 +2134,60 @@
   "text": "Find the matching picture.",
   "duration": 1.53
  },
+ "wizard/aa8c41330509": {
+  "file": "wizard/aa8c41330509.ogg",
+  "text": "zero",
+  "duration": 0.77
+ },
  "wizard/ab9d02841706": {
   "file": "wizard/ab9d02841706.ogg",
   "text": "Come and see Glim and me again.",
   "duration": 1.69
+ },
+ "wizard/abc1350f2b5b": {
+  "file": "wizard/abc1350f2b5b.ogg",
+  "text": "said",
+  "duration": 0.65
+ },
+ "wizard/ac29ee6211bd": {
+  "file": "wizard/ac29ee6211bd.ogg",
+  "text": "fifty-three",
+  "duration": 1.05
  },
  "wizard/ad782ecdac77": {
   "file": "wizard/ad782ecdac77.ogg",
   "text": "two",
   "duration": 0.63
  },
+ "wizard/b11b504c2d51": {
+  "file": "wizard/b11b504c2d51.ogg",
+  "text": "Find the word",
+  "duration": 1.07
+ },
+ "wizard/b1428fac791b": {
+  "file": "wizard/b1428fac791b.ogg",
+  "text": "I have one hat.",
+  "duration": 1.3
+ },
+ "wizard/b1b6a2e149ad": {
+  "file": "wizard/b1b6a2e149ad.ogg",
+  "text": "to eat my soup.",
+  "duration": 1.3
+ },
  "wizard/b2bf0fff0ddf": {
   "file": "wizard/b2bf0fff0ddf.ogg",
   "text": "That is right! You are very clever.",
   "duration": 2.82
+ },
+ "wizard/b3e0f62fa104": {
+  "file": "wizard/b3e0f62fa104.ogg",
+  "text": "frog",
+  "duration": 0.65
+ },
+ "wizard/b422cc17d7ed": {
+  "file": "wizard/b422cc17d7ed.ogg",
+  "text": "Finish the sentence",
+  "duration": 1.42
  },
  "wizard/b4ddce182ecf": {
   "file": "wizard/b4ddce182ecf.ogg",
@@ -1594,15 +2204,45 @@
   "text": "three",
   "duration": 0.71
  },
+ "wizard/b91d85b68a08": {
+  "file": "wizard/b91d85b68a08.ogg",
+  "text": "twenty-six",
+  "duration": 1.02
+ },
+ "wizard/bb0c0c867fdc": {
+  "file": "wizard/bb0c0c867fdc.ogg",
+  "text": "seventy",
+  "duration": 0.96
+ },
+ "wizard/bbccdf2efb33": {
+  "file": "wizard/bbccdf2efb33.ogg",
+  "text": "the",
+  "duration": 0.44
+ },
+ "wizard/bc0690c4d3b8": {
+  "file": "wizard/bc0690c4d3b8.ogg",
+  "text": "fifty-four",
+  "duration": 1.07
+ },
  "wizard/bcc180cc3322": {
   "file": "wizard/bcc180cc3322.ogg",
   "text": "Fill my basket with",
   "duration": 1.44
  },
+ "wizard/bce08408342a": {
+  "file": "wizard/bce08408342a.ogg",
+  "text": "A bee makes",
+  "duration": 0.98
+ },
  "wizard/bd111dcb4b34": {
   "file": "wizard/bd111dcb4b34.ogg",
   "text": "eggs",
   "duration": 0.69
+ },
+ "wizard/bd182d73f65a": {
+  "file": "wizard/bd182d73f65a.ogg",
+  "text": "eighty-one",
+  "duration": 0.94
  },
  "wizard/bec9703f7a45": {
   "file": "wizard/bec9703f7a45.ogg",
@@ -1613,6 +2253,16 @@
   "file": "wizard/bf2c9d27e329.ogg",
   "text": "Look carefully. Which is the same?",
   "duration": 2.92
+ },
+ "wizard/bf8744c9bff0": {
+  "file": "wizard/bf8744c9bff0.ogg",
+  "text": "forty-seven",
+  "duration": 1.11
+ },
+ "wizard/bfc86ca8820b": {
+  "file": "wizard/bfc86ca8820b.ogg",
+  "text": "eighty-nine",
+  "duration": 1.0
  },
  "wizard/c0d94d09a927": {
   "file": "wizard/c0d94d09a927.ogg",
@@ -1634,6 +2284,16 @@
   "text": "seventeen",
   "duration": 0.98
  },
+ "wizard/c184ac0a1864": {
+  "file": "wizard/c184ac0a1864.ogg",
+  "text": "A duck can",
+  "duration": 1.13
+ },
+ "wizard/c1eb72435dd5": {
+  "file": "wizard/c1eb72435dd5.ogg",
+  "text": "Here we go.",
+  "duration": 1.17
+ },
  "wizard/c22f6452ec49": {
   "file": "wizard/c22f6452ec49.ogg",
   "text": "A little puzzle, just for you.",
@@ -1644,15 +2304,55 @@
   "text": "thirteen",
   "duration": 0.92
  },
+ "wizard/c29853001262": {
+  "file": "wizard/c29853001262.ogg",
+  "text": "twenty-nine",
+  "duration": 1.0
+ },
  "wizard/c5310db16399": {
   "file": "wizard/c5310db16399.ogg",
   "text": "There you are. Build something wonderful.",
   "duration": 3.13
  },
+ "wizard/c54450b325c1": {
+  "file": "wizard/c54450b325c1.ogg",
+  "text": "thirty",
+  "duration": 0.79
+ },
+ "wizard/c5c53c7dea68": {
+  "file": "wizard/c5c53c7dea68.ogg",
+  "text": "thirty-five",
+  "duration": 1.11
+ },
+ "wizard/c626ad012c9a": {
+  "file": "wizard/c626ad012c9a.ogg",
+  "text": "seventy-three",
+  "duration": 1.11
+ },
+ "wizard/c780e843bfc4": {
+  "file": "wizard/c780e843bfc4.ogg",
+  "text": "to help it fly.",
+  "duration": 1.19
+ },
+ "wizard/c80e78cd6ea9": {
+  "file": "wizard/c80e78cd6ea9.ogg",
+  "text": "seventy-two",
+  "duration": 1.11
+ },
+ "wizard/cc1c6b0c5a7a": {
+  "file": "wizard/cc1c6b0c5a7a.ogg",
+  "text": "The rabbit has a carrot.",
+  "duration": 1.65
+ },
  "wizard/cc5a0c506761": {
   "file": "wizard/cc5a0c506761.ogg",
   "text": "eleven",
   "duration": 0.86
+ },
+ "wizard/ce42b8adb39d": {
+  "file": "wizard/ce42b8adb39d.ogg",
+  "text": "Which picture starts like chat?",
+  "duration": 1.9
  },
  "wizard/cffa50a32cb1": {
   "file": "wizard/cffa50a32cb1.ogg",
@@ -1669,15 +2369,45 @@
   "text": "eight",
   "duration": 0.65
  },
+ "wizard/d488263ae02e": {
+  "file": "wizard/d488263ae02e.ogg",
+  "text": "thirty-four",
+  "duration": 1.07
+ },
  "wizard/d5f2b384f4ce": {
   "file": "wizard/d5f2b384f4ce.ogg",
   "text": "Gems turn into magic blocks in my tower.",
   "duration": 2.61
  },
+ "wizard/d6786348cdc5": {
+  "file": "wizard/d6786348cdc5.ogg",
+  "text": "sixty-three",
+  "duration": 1.09
+ },
+ "wizard/d76dfc43dbbe": {
+  "file": "wizard/d76dfc43dbbe.ogg",
+  "text": "Which picture has the middle sound in weather?",
+  "duration": 2.72
+ },
+ "wizard/d88d473b374e": {
+  "file": "wizard/d88d473b374e.ogg",
+  "text": "come",
+  "duration": 0.65
+ },
  "wizard/d8bfad4b74d5": {
   "file": "wizard/d8bfad4b74d5.ogg",
   "text": "carrot",
   "duration": 0.69
+ },
+ "wizard/d8f89350af2a": {
+  "file": "wizard/d8f89350af2a.ogg",
+  "text": "Count on in fives.",
+  "duration": 1.4
+ },
+ "wizard/d9b747b38c1e": {
+  "file": "wizard/d9b747b38c1e.ogg",
+  "text": "ninety-four",
+  "duration": 1.07
  },
  "wizard/dbdc2217599d": {
   "file": "wizard/dbdc2217599d.ogg",
@@ -1694,10 +2424,40 @@
   "text": "We solved it together, young friend.",
   "duration": 2.13
  },
+ "wizard/deea3eef06f8": {
+  "file": "wizard/deea3eef06f8.ogg",
+  "text": "forty-eight",
+  "duration": 0.98
+ },
  "wizard/df3dd7e70a6e": {
   "file": "wizard/df3dd7e70a6e.ogg",
   "text": "Glim is giving you a clue.",
   "duration": 1.74
+ },
+ "wizard/e49512524f47": {
+  "file": "wizard/e49512524f47.ogg",
+  "text": "dog",
+  "duration": 0.75
+ },
+ "wizard/e5759199972f": {
+  "file": "wizard/e5759199972f.ogg",
+  "text": "fifty-one",
+  "duration": 0.96
+ },
+ "wizard/e7e694c58cd5": {
+  "file": "wizard/e7e694c58cd5.ogg",
+  "text": "book",
+  "duration": 0.59
+ },
+ "wizard/eb875812858d": {
+  "file": "wizard/eb875812858d.ogg",
+  "text": "some",
+  "duration": 0.54
+ },
+ "wizard/ed43a8a09e9b": {
+  "file": "wizard/ed43a8a09e9b.ogg",
+  "text": "ship",
+  "duration": 0.61
  },
  "wizard/edd7576a2979": {
   "file": "wizard/edd7576a2979.ogg",
@@ -1709,6 +2469,36 @@
   "text": "That is not it. Try another.",
   "duration": 2.73
  },
+ "wizard/effad2824538": {
+  "file": "wizard/effad2824538.ogg",
+  "text": "ninety-nine",
+  "duration": 0.98
+ },
+ "wizard/f00087f26101": {
+  "file": "wizard/f00087f26101.ogg",
+  "text": "forty-five",
+  "duration": 1.09
+ },
+ "wizard/f0df6b7d3263": {
+  "file": "wizard/f0df6b7d3263.ogg",
+  "text": "forty-one",
+  "duration": 0.92
+ },
+ "wizard/f249cc3af490": {
+  "file": "wizard/f249cc3af490.ogg",
+  "text": "Sit over there.",
+  "duration": 1.11
+ },
+ "wizard/f36bb711a771": {
+  "file": "wizard/f36bb711a771.ogg",
+  "text": "Count on in tens.",
+  "duration": 1.42
+ },
+ "wizard/f59617b7cdba": {
+  "file": "wizard/f59617b7cdba.ogg",
+  "text": "I use a",
+  "duration": 1.09
+ },
  "wizard/f7ca663ad590": {
   "file": "wizard/f7ca663ad590.ogg",
   "text": "That one needs more gems. A puzzle might help.",
@@ -1719,19 +2509,49 @@
   "text": "Take your time. Look at the glow.",
   "duration": 2.77
  },
+ "wizard/f86c49c5ae85": {
+  "file": "wizard/f86c49c5ae85.ogg",
+  "text": "seventy-eight",
+  "duration": 1.11
+ },
  "wizard/f890d49474e9": {
   "file": "wizard/f890d49474e9.ogg",
   "text": "carrots",
   "duration": 0.71
+ },
+ "wizard/f9e0588d420f": {
+  "file": "wizard/f9e0588d420f.ogg",
+  "text": "twenty-three",
+  "duration": 1.07
+ },
+ "wizard/fbec17cb2fcb": {
+  "file": "wizard/fbec17cb2fcb.ogg",
+  "text": "rain",
+  "duration": 0.73
  },
  "wizard/fc955a19ae4f": {
   "file": "wizard/fc955a19ae4f.ogg",
   "text": "twenty",
   "duration": 0.82
  },
+ "wizard/fd3575d2ba5c": {
+  "file": "wizard/fd3575d2ba5c.ogg",
+  "text": "ninety",
+  "duration": 0.86
+ },
+ "wizard/fdd15d6fb946": {
+  "file": "wizard/fdd15d6fb946.ogg",
+  "text": "forty-nine",
+  "duration": 1.0
+ },
  "wizard/fe05bcdcdc49": {
   "file": "wizard/fe05bcdcdc49.ogg",
   "text": "one",
   "duration": 0.63
+ },
+ "wizard/ff797988c3a8": {
+  "file": "wizard/ff797988c3a8.ogg",
+  "text": "groups of",
+  "duration": 1.02
  }
 }

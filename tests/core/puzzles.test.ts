@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../src/core/rng';
 import {
   CLEAN_PER_LEVEL, COLOURS, MAX_LEVEL, SHAPES, THINGS, describe as describePuzzle, levelFor, makePuzzle,
-  sameSym, type Puzzle, type Sym,
+  sameSym, type ClassicPuzzle as Puzzle, type Sym,
 } from '../../src/core/puzzles';
 
 const LEVELS = [...Array(MAX_LEVEL + 1).keys()];

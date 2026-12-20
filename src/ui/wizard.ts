@@ -1,6 +1,7 @@
-import { levelFor, makePuzzle, type Puzzle, type Sym, type Thing } from '../core/puzzles';
+import { levelFor, makeTrackPuzzle, type NumberPuzzle, type Puzzle, type PuzzleTrack, type Sym, type Thing } from '../core/puzzles';
 import { ItemId } from '../core/items';
-import type { WizardKey } from '../content/wizard';
+import { CHOOSE_GAME, questionParts, type WizardKey } from '../content/wizard';
+import type { Picture } from '../content/wizardWords';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
 import { PuzzleSession, type HintLevel } from '../game/puzzleSession';
@@ -11,8 +12,8 @@ import { itemIcons } from './icons';
 import { svgPicture } from './picture';
 
 /**
- * Orlo's screen (spec §7g): a full-screen overlay like the craft screen. Pictures, digits and dots
- * only, a voice line for everything and a 🔊 to hear it again. Two tabs: 💎 trade (the welcome gift
+ * Orlo's screen: a full-screen overlay like the craft screen. Pictures, digits and dots
+ * alongside short reading games, with a voice line for everything and a 🔊 to hear it again. Two tabs: 💎 trade (the welcome gift
  * the first time) and 🧩 puzzles. Nothing on it can be failed or lost: an unaffordable card only
  * gives a soft wobble and a kind word, a wrong card a wobble and "try again", the counting basket is
  * a game on the screen (never his bag), and in the end the wizard helps him through.
@@ -37,6 +38,7 @@ export interface WizardSpeak {
   line(key: WizardKey): void;
   /** The counting sentence: a `countAsk` lead-in then the stitched numbers and things. */
   countSentence(p: Puzzle): void;
+  parts?(parts: string[]): void;
   again(): void;
 }
 
@@ -102,13 +104,14 @@ export class WizardScreen {
   private readonly tabs = el('div', 'wiz-tabs');
   private readonly tradeTab = button('wiz-tab', undefined, 'Trade');
   private readonly puzzleTab = button('wiz-tab', '🧩', 'Puzzle');
+  private readonly switchDoor = button('wiz-switch', '🚪', 'Change game');
   private readonly gems = el('span', 'wiz-gems');
   private readonly body = el('div', 'wiz-body');
   private open_ = false;
   private tab_: Tab = 'trade';
   private sessionNow: PuzzleSession | null = null;
-  private last: Puzzle | undefined;
-  private beforeLast: Puzzle | undefined;
+  private track: PuzzleTrack | null = null;
+  private readonly recent: Record<PuzzleTrack, Puzzle[]> = { everyday: [], star: [] };
   private shownHint: HintLevel = 0;
   private nudged = false;
   private nextIn = 0;
@@ -126,6 +129,10 @@ export class WizardScreen {
   constructor(host: HTMLElement, private readonly deps: WizardDeps) {
     this.stock = deps.stock ?? WIZARD_STOCK;
     this.root.hidden = true;
+    this.root.tabIndex = -1;
+    this.root.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); this.close(); }
+    });
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click'])
       this.root.addEventListener(type, e => e.stopPropagation());
     // The tap on Orlo that opens the screen is followed by the browser's own click at the same spot:
@@ -136,16 +143,17 @@ export class WizardScreen {
     const head = el('div', 'wiz-head');
     const orlo = button('wiz-orlo', '🧙', 'Orlo');
     orlo.appendChild(el('span', 'wiz-glim', '✨'));
-    orlo.addEventListener('click', () => this.deps.speak.again());
-    const speak = button('wiz-speak', '🔊', 'Again');
+    orlo.addEventListener('click', () => this.repeat());
+    const speak = button('wiz-speak', '🔊', 'Hear again');
     speak.addEventListener('click', () => this.repeat());
+    this.switchDoor.addEventListener('click', () => this.showDoors());
     this.tradeTab.append(svgPicture(itemIcons[ItemId.Gem], 'wiz-trade-icon'));
     this.tradeTab.addEventListener('click', () => this.tab('trade'));
     this.puzzleTab.addEventListener('click', () => this.tab('puzzle'));
     this.tradeTab.dataset.tab = 'trade';
     this.puzzleTab.dataset.tab = 'puzzle';
     this.tabs.append(this.tradeTab, this.puzzleTab);
-    head.append(orlo, speak, this.tabs, this.gems);
+    head.append(orlo, this.tabs, speak, this.switchDoor, this.gems);
     const close = button('wiz-close', '✖', 'Close');
     close.addEventListener('click', () => this.close());
     this.root.append(head, this.body, close);
@@ -170,6 +178,7 @@ export class WizardScreen {
     // The gift is the first thing he sees; with no gem (and the gift had) the puzzles are more use.
     const s = this.deps.state();
     this.tab(s.gift && this.gemCount() === 0 ? 'puzzle' : 'trade', true);
+    this.root.focus();
   }
 
   /** Closing mid-puzzle just drops it: nothing was at stake, so nothing changes. */
@@ -177,6 +186,7 @@ export class WizardScreen {
     if (!this.open_) return;
     this.open_ = false;
     this.root.hidden = true;
+    this.track = null;
     this.sessionNow = null;
     this.nextIn = 0;
     this.deps.speak.line('bye');
@@ -196,8 +206,10 @@ export class WizardScreen {
       this.nextIn = 0;
       this.deps.speak.line(this.deps.state().gift ? 'tradeAsk' : 'welcomeGift');
       this.render();
-    } else {
+    } else if (this.track) {
       this.newPuzzle();
+    } else {
+      this.showDoors();
     }
   }
 
@@ -290,9 +302,37 @@ export class WizardScreen {
 
   // ---- puzzles ----
 
+  private showDoors(): void {
+    this.sessionNow = null;
+    this.nextIn = 0;
+    this.track = null;
+    this.render();
+    this.deps.speak.parts?.([CHOOSE_GAME]);
+  }
+
+  private renderDoors(): void {
+    const doors = el('div', 'wiz-doors');
+    for (const [track, stars, label] of [['everyday', '★', 'Everyday games'], ['star', '★★★', 'Star games']] as const) {
+      const door = button('wiz-door', stars, label);
+      door.dataset.track = track;
+      door.addEventListener('click', () => {
+        const keyboard = document.activeElement === door && !this.padUsed;
+        this.track = track;
+        this.newPuzzle();
+        if (keyboard) this.body.querySelector<HTMLElement>('.wiz-ask')?.focus();
+      });
+      doors.appendChild(door);
+    }
+    this.body.replaceChildren(doors);
+  }
+
   private newPuzzle(): void {
-    const level = levelFor(this.deps.state().clean);
-    this.play(makePuzzle(level, this.deps.rng, this.last, this.beforeLast));
+    const track = this.track;
+    if (!track) return;
+    const w = this.deps.state();
+    const level = levelFor(track === 'star' ? w.star?.clean ?? 0 : w.clean);
+    const [last, beforeLast] = this.recent[track];
+    this.play(makeTrackPuzzle(track, level, this.deps.rng, last, beforeLast));
   }
 
   /** Shows this puzzle now (the generator's next one; debug and layout tests can hand one in). */
@@ -304,8 +344,10 @@ export class WizardScreen {
       this.puzzleTab.classList.add('on');
     }
     this.nextIn = 0;
-    this.beforeLast = this.last;
-    this.last = p;
+    const track = this.track ??= 'everyday';
+    const recent = this.recent[track];
+    recent.unshift(p);
+    recent.length = Math.min(2, recent.length);
     this.sessionNow = new PuzzleSession(p);
     this.shownHint = 0;
     this.nudged = false;
@@ -319,11 +361,13 @@ export class WizardScreen {
     const p = this.sessionNow?.puzzle;
     if (!p) return;
     if (p.kind === 'count') this.deps.speak.countSentence(p);
-    else this.deps.speak.line(p.kind === 'pattern' ? 'patternAsk' : 'matchAsk');
+    else if (p.kind === 'pattern' || p.kind === 'match') this.deps.speak.line(p.kind === 'pattern' ? 'patternAsk' : 'matchAsk');
+    else this.deps.speak.parts?.(questionParts(p));
   }
 
   private repeat(): void {
-    if (this.tab_ === 'puzzle' && this.sessionNow && !this.sessionNow.solved) this.sayPuzzle();
+    if (this.tab_ === 'puzzle' && this.sessionNow) this.sayPuzzle();
+    else if (this.tab_ === 'puzzle') this.deps.speak.parts?.([CHOOSE_GAME]);
     else this.deps.speak.again();
   }
 
@@ -378,8 +422,9 @@ export class WizardScreen {
   private solved(s: PuzzleSession): void {
     if (this.nextIn > 0) return;
     const w = this.deps.state();
-    recordSolve(w, s);
-    const reward = puzzleReward(this.deps.inventory, this.stock);
+    const track = this.track ?? 'everyday';
+    recordSolve(w, s, track);
+    const reward = puzzleReward(this.deps.inventory, this.stock, track, w);
     this.deps.save();
     this.deps.celebrate();
     this.deps.sfx?.solved();
@@ -394,7 +439,7 @@ export class WizardScreen {
 
   private renderPuzzle(): void {
     const s = this.sessionNow;
-    if (!s) { this.body.replaceChildren(); return; }
+    if (!s) { this.renderDoors(); return; }
     const p = s.puzzle;
     const card = el('div', `wiz-puzzle kind-${p.kind}${s.solved ? ' done' : ''}`);
     const h = s.hint();
@@ -437,7 +482,7 @@ export class WizardScreen {
         shelf.appendChild(b);
       }
       card.append(ask, basket, shelf);
-    } else {
+    } else if (p.kind === 'pattern' || p.kind === 'match') {
       const ask = button('wiz-ask');
       if (p.kind === 'pattern') {
         for (const sym of p.seq) ask.appendChild(symbolPicture(sym));
@@ -447,27 +492,123 @@ export class WizardScreen {
         ask.appendChild(symbolPicture(p.target, p.mode === 'outline', 'wiz-sym big'));
       }
       ask.addEventListener('click', () => this.sayPuzzle());
-      const opts = el('div', 'wiz-options');
-      p.options.forEach((sym, i) => {
-        const b = button('wiz-option');
-        b.dataset.option = String(i);
-        if (s.faded.has(i)) { b.classList.add('faded'); b.disabled = true; }
-        if (h >= 1 && i === p.answer) b.classList.add('glow');
-        if (s.solved && i === p.answer) b.classList.add('right');
-        b.appendChild(symbolPicture(sym));
-        b.addEventListener('click', () => this.pick(i));
-        opts.appendChild(b);
-      });
-      card.append(ask, opts);
+      card.append(ask, this.answerCards(s, p.options.map(sym => symbolPicture(sym)), p.answer));
+    } else {
+      this.renderNewGame(card, s);
     }
     this.body.replaceChildren(card);
   }
 
+  private answerCards(s: PuzzleSession, faces: HTMLElement[], answer: number): HTMLElement {
+    const options = el('div', 'wiz-options');
+    faces.forEach((face, i) => {
+      const b = button('wiz-option');
+      b.dataset.option = String(i);
+      if (s.faded.has(i) || s.letters.includes(i)) { b.classList.add('faded'); b.disabled = true; }
+      if (s.hint() >= 1 && i === answer) b.classList.add('glow');
+      if (s.solved && i === answer) b.classList.add('right');
+      b.appendChild(face);
+      b.addEventListener('click', () => this.pick(i));
+      options.appendChild(b);
+    });
+    return options;
+  }
+
+  private renderNewGame(card: HTMLElement, s: PuzzleSession): void {
+    const p = s.puzzle;
+    if (p.kind === 'count' || p.kind === 'match' || p.kind === 'pattern') return;
+    card.classList.add('wiz-learning-game');
+    const ask = button('wiz-ask', undefined, 'Hear the question');
+    if ('picture' in p && p.picture) ask.appendChild(this.wordPicture(p.picture));
+    if ('display' in p) ask.appendChild(el('span', 'wiz-question', p.display));
+    if (p.kind === 'spell') {
+      const tiles = el('span', 'wiz-letter-slots');
+      for (let i = 0; i < p.word.length; i++) {
+        tiles.appendChild(el('span', 'wiz-letter-slot', p.options[s.letters[i]] ?? ''));
+      }
+      ask.appendChild(tiles);
+    }
+    ask.addEventListener('click', () => this.sayPuzzle());
+    card.appendChild(ask);
+    if ('counters' in p && p.counters) card.appendChild(this.counterButtons(s, p.counters));
+    if ('groups' in p && p.groups) card.appendChild(this.objectGroups(p.groups));
+    const faces = p.options.map(option => {
+      const face = el('span', 'wiz-answer');
+      if (typeof option === 'object') {
+        if (option.picture) face.appendChild(this.wordPicture(option.picture));
+        if (option.text) face.appendChild(el('span', 'wiz-answer-text', option.text));
+      } else {
+        face.textContent = String(option);
+      }
+      return face;
+    });
+    card.appendChild(this.answerCards(s, faces, p.kind === 'spell' ? s.nextLetter() : p.answer));
+  }
+
+  private wordPicture(p: Picture): HTMLElement {
+    const image = el('span', 'wiz-word-picture', p.image);
+    image.setAttribute('role', 'img');
+    image.setAttribute('aria-label', p.label);
+    return image;
+  }
+
+  private counterButtons(s: PuzzleSession, counters: NonNullable<NumberPuzzle['counters']>): HTMLElement {
+    const tray = el('div', 'wiz-counter-tray');
+    tray.setAttribute('aria-label', counters.subtract ? 'Cross out apples' : 'Add the apples');
+    const apples = el('div', 'wiz-fixed-counters');
+    const moving = el('div', 'wiz-moving-counters');
+    if (!counters.subtract) {
+      for (let i = 0; i < counters.first; i++) apples.appendChild(el('span', 'wiz-apple', '🍎'));
+    }
+    const total = counters.subtract ? counters.first : counters.second;
+    for (let i = 0; i < total; i++) {
+      const moved = s.moved.has(i);
+      const b = button('wiz-counter', '🍎', `Apple ${i + 1}`);
+      b.dataset.counter = String(i);
+      b.setAttribute('aria-pressed', String(moved));
+      b.classList.toggle('moved', moved);
+      b.classList.toggle('crossed', counters.subtract && moved);
+      b.addEventListener('click', () => {
+        if (s !== this.sessionNow || s.solved) return;
+        this.deps.sfx?.tap();
+        s.toggleCounter(i);
+        this.render();
+      });
+      (counters.subtract || moved ? apples : moving).appendChild(b);
+    }
+    tray.appendChild(apples);
+    if (moving.childElementCount) tray.appendChild(moving);
+    return tray;
+  }
+
+  private objectGroups(groups: NonNullable<NumberPuzzle['groups']>): HTMLElement {
+    const tray = el('div', 'wiz-object-groups');
+    tray.setAttribute('role', 'img');
+    tray.setAttribute('aria-label', `${groups.count} groups of ${groups.size} apples`);
+    for (let k = 0; k < groups.count; k++) {
+      const group = el('span', 'wiz-object-group');
+      group.setAttribute('aria-hidden', 'true');
+      for (let n = 0; n < groups.size; n++) group.appendChild(el('span', 'wiz-group-apple', '🍎'));
+      tray.appendChild(group);
+    }
+    return tray;
+  }
+
   private render(): void {
+    const focused = document.activeElement;
+    const keyboardTarget = focused instanceof HTMLElement && this.body.contains(focused)
+      ? WizardScreen.keyOf(focused) : null;
+    this.switchDoor.hidden = this.tab_ !== 'puzzle' || !this.sessionNow;
     this.gems.replaceChildren(svgPicture(itemIcons[ItemId.Gem], 'wiz-gem'), el('span', 'wiz-digit', String(this.gemCount())));
     this.body.classList.remove('sparkle');
     if (this.tab_ === 'trade') this.renderTrade();
     else this.renderPuzzle();
+    if (keyboardTarget !== null) {
+      const candidates = [...this.body.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+      (candidates.find(e => WizardScreen.keyOf(e) === keyboardTarget) ?? candidates[0])?.focus({ preventScroll: true });
+    } else if (focused === this.switchDoor && this.switchDoor.hidden) {
+      this.body.querySelector<HTMLElement>('.wiz-door')?.focus();
+    }
     this.refreshFocus();
   }
 
@@ -501,12 +642,24 @@ export class WizardScreen {
   // ---- the controller ----
 
   private targets(): HTMLElement[] {
-    return [...this.root.querySelectorAll<HTMLElement>('.wiz-tab, .wiz-card, .wiz-shelf-item, .wiz-item:not(.ghost), .wiz-option:not(.faded), .wiz-close')];
+    const targets = [...this.root.querySelectorAll<HTMLElement>(
+      '.wiz-tab, .wiz-card, .wiz-shelf-item, .wiz-item:not(.ghost), .wiz-option:not(.faded), .wiz-door, .wiz-counter, .wiz-close',
+    )];
+    if (this.tab_ === 'puzzle') {
+      targets.push(this.root.querySelector<HTMLElement>('.wiz-speak')!);
+      if (!this.switchDoor.hidden) targets.push(this.switchDoor);
+    }
+    return targets;
   }
 
   /** A stable name for a target, so the focus survives a redraw (a new basket item or a faded card moves the order). */
   private static keyOf(e: HTMLElement): string {
     const d = e.dataset;
+    if (d.track) return `track:${d.track}`;
+    if (d.counter !== undefined) return `counter:${d.counter}`;
+    if (e.classList.contains('wiz-speak')) return 'speak';
+    if (e.classList.contains('wiz-switch')) return 'switch';
+    if (e.classList.contains('wiz-ask')) return 'ask';
     if (d.tab) return `tab:${d.tab}`;
     if (d.kind) return `kind:${d.kind}`;
     if (d.add) return `add:${d.add}`;

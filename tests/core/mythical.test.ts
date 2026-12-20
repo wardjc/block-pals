@@ -27,8 +27,8 @@ describe('mythical block ids', () => {
     expect(BlockId.Potato3).toBe(35);
   });
 
-  test('36..39 and 48..55 are unused (spare); the caves follow at 56..64 (see caveBlocks.test.ts)', () => {
-    for (const id of [36, 37, 38, 39, 48, 49, 50, 51, 52, 53, 54, 55]) expect(Object.hasOwn(BLOCKS, id)).toBe(false);
+  test('36..39 stay unused; Star prizes and caves follow (see caveBlocks.test.ts)', () => {
+    for (const id of [36, 37, 38, 39]) expect(Object.hasOwn(BLOCKS, id)).toBe(false);
     expect(Math.max(...Object.keys(BLOCKS).map(Number))).toBe(64);
   });
 

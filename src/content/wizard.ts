@@ -1,4 +1,5 @@
 import type { Puzzle, Thing } from '../core/puzzles';
+import { SPELL_WORDS, WORD_QUESTIONS } from './wizardWords.ts';
 
 /**
  * Orlo the wizard's lines (spec §7g), spoken in his own voice (speaker `wizard`, tools/voice/voices.json).
@@ -197,4 +198,38 @@ export function countSentence(p: Puzzle): string[] {
     out.push(NUMBER_WORDS[n - 1], n === 1 ? thing.one : thing.many);
   });
   return out;
+}
+
+const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+function numberQuestionPart(n: number): string {
+  if (n === 0) return 'zero';
+  if (n <= 20) return NUMBER_WORDS[n - 1];
+  if (n === 100) return 'one hundred';
+  const tens = TENS[Math.floor(n / 10) - 2];
+  const ones = n % 10;
+  return ones ? `${tens}-${NUMBER_WORDS[ones - 1]}` : tens;
+}
+
+export const CHOOSE_GAME = 'Pick a door. One star for Everyday, three for Star.';
+const SPELL_ASK = 'Make the word';
+const MATH_PARTS = [
+  'What is', 'plus', 'take away', 'Count on in twos.', 'Count on in fives.', 'Count on in tens.', 'What comes next?',
+  'How many altogether in', 'groups of', 'What is double', 'What is half of',
+  'What number is missing?', 'blank', 'equals',
+];
+
+/** The exact phrases the voice exporter needs for the new questions. */
+export function wizardQuestionTexts(): string[] {
+  return [...new Set([
+    CHOOSE_GAME, SPELL_ASK, ...SPELL_WORDS.map(p => p.label), ...MATH_PARTS,
+    ...Array.from({ length: 101 }, (_, n) => numberQuestionPart(n)),
+    ...Object.values(WORD_QUESTIONS).flatMap(rows => rows.flatMap(row => row.speech)),
+  ])];
+}
+
+/** Questions for the new games, stitched from the same clips as the counting basket. */
+export function questionParts(p: Puzzle): string[] {
+  if (p.kind === 'spell') return [SPELL_ASK, p.word];
+  return 'speech' in p ? p.speech.map(part => typeof part === 'number' ? numberQuestionPart(part) : part) : [];
 }

@@ -50,3 +50,18 @@ export function rewardKind(held: (id: BlockId) => number, cap = 99): MythicalId 
   }
   return best;
 }
+
+/** The Star games’ exclusive prizes, in reward order. */
+export const STAR_BLOCKS = [
+  BlockId.HoneyStar,
+  BlockId.MintStar,
+  BlockId.BerryStar,
+  BlockId.SkyStar,
+  BlockId.LilacStar,
+  BlockId.PeachStar,
+  BlockId.MeadowStar,
+  BlockId.PearlStar,
+] as const;
+
+const STAR_SET: ReadonlySet<number> = new Set(STAR_BLOCKS);
+export const isStarBlock = (id: number): boolean => STAR_SET.has(id);

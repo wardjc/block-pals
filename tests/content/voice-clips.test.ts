@@ -26,7 +26,7 @@ describe('voice clips', () => {
   it('tools/voice/lines.json is up to date with the lines in src', () => {
     for (const [speaker, lines] of Object.entries(bySpeaker)) expect([...new Set(lines)].sort(), speaker).toEqual([...(exported[speaker] ?? [])].sort());
   });
-  it('the wizard speaks with blend C and has a clip for every line and part', () => {
+  it('the wizard speaks with blend C and keeps complete coverage of his original lines and parts', () => {
     expect(voices.wizard).toEqual({ id: 'wizard', blend: 'bm_lewis*0.6+bf_emma*0.4', tempo: 0.93, lift: 1.02 });
     const wanted = [...Object.values(WIZARD_LINES).flat(), ...wizardPartTexts()];
     expect(wanted.filter((l) => !manifest[clipKey('wizard', l)])).toEqual([]);
