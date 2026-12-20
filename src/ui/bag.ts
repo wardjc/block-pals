@@ -14,6 +14,8 @@ export interface BagDeps {
   onOpenChange(open: boolean): void;
   /** The stack that is selected now, to ring it in the tray. */
   current?(): StackId | 'hand';
+  /** His own way to change character: his picture, which opens the choices. */
+  hero?: { portrait(): string; change(): void };
   /** Clock in ms; injectable for tests. */
   now?: () => number;
 }
@@ -28,6 +30,7 @@ export class BagTray {
   private readonly grid = document.createElement('div');
   private readonly closeButton = document.createElement('button');
   private returnFocus: HTMLElement | null = null;
+  private readonly heroButton = document.createElement('button');
   private open_ = false;
   private focus = 0;
   private padX = 0;
@@ -50,6 +53,18 @@ export class BagTray {
     const header = document.createElement('header');
     header.className = 'bag-header';
     header.append(svgPicture(controlIcons.backpack, 'backpack-picture'), close);
+    if (deps.hero) {
+      const me = this.heroButton;
+      me.type = 'button';
+      me.className = 'bag-hero';
+      me.setAttribute('aria-label', 'Change character');
+      const picture = document.createElement('img');
+      picture.alt = '';
+      picture.draggable = false;
+      me.append(picture);
+      me.addEventListener('click', () => this.changeHero());
+      header.prepend(me);
+    }
     const shell = document.createElement('div');
     shell.className = 'bag-shell';
     shell.append(header, this.grid);
@@ -76,6 +91,7 @@ export class BagTray {
     const cur = this.deps.current?.();
     this.focus = Math.max(0, stacks.findIndex(s => s.id === cur));
     this.el.hidden = false;
+    if (this.deps.hero) this.heroButton.querySelector('img')!.src = this.deps.hero.portrait();
     this.render();
     if (stacks.length === 0) this.closeButton.focus();
     this.deps.onOpenChange(true);
@@ -91,7 +107,8 @@ export class BagTray {
 
   /** Moves the pad highlight by dx (-1 or 1), wrapping round. */
   padMove(dx: number): void {
-    const n = this.deps.stacks().length;
+    // His picture is one more stop after the last stack.
+    const n = this.deps.stacks().length + (this.deps.hero ? 1 : 0);
     if (n === 0 || dx === 0) return;
     this.focus = (this.focus + Math.sign(dx) + n) % n;
     this.refreshFocus();
@@ -101,6 +118,12 @@ export class BagTray {
   padSelect(): void {
     const stack = this.deps.stacks()[this.focus];
     if (stack) this.choose(stack.id, 'bag:pad');
+    else if (this.deps.hero && this.focus === this.deps.stacks().length) this.changeHero();
+  }
+
+  private changeHero(): void {
+    this.close();
+    this.deps.hero?.change();
   }
 
   /** Pad routing while open: left/right move (edge-triggered), collect chooses, place closes. */
@@ -123,7 +146,9 @@ export class BagTray {
 
   private refreshFocus(): void {
     [...this.grid.children].forEach((c, i) => c.classList.toggle('focus', i === this.focus));
-    const stack = this.grid.children[this.focus] as HTMLElement | undefined;
+    const onHero = !!this.deps.hero && this.focus === this.grid.children.length;
+    this.heroButton.classList.toggle('focus', onHero);
+    const stack = (onHero ? this.heroButton : this.grid.children[this.focus]) as HTMLElement | undefined;
     stack?.focus({ preventScroll: true });
     stack?.scrollIntoView?.({ block: 'nearest' });
   }
