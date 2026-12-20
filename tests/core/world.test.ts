@@ -52,7 +52,7 @@ describe('farm blocks', () => {
     }
     // The mythical blocks (40..47) and the cave blocks (56..64) follow; see mythical.test.ts and caveBlocks.test.ts.
     expect(Math.max(...Object.keys(BLOCKS).map(Number))).toBe(64);
-    expect(Object.keys(BLOCKS).length).toBe(53);
+    expect(Object.keys(BLOCKS).length).toBe(61); // with the eight star prizes (48..55)
   });
 
   test('plants are non-solid, collectable, transparent crosses with stage info', () => {
