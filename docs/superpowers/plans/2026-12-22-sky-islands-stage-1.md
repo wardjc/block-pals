@@ -36,7 +36,7 @@ and shares only the bag, through v3.
 
 ### Task 2: Sky generator
 **Files:** Create `src/core/sky.ts`; Modify `src/core/blocks.ts` (Cloud, diggable; CloudFloor, unbreakable), atlas and tiles, `src/render/genWorker.ts`; Test `tests/core/sky.test.ts`
-**Interfaces:** Produces `SKY_WORLD = {x:128,y:68,z:128}`, `SKY_GEN = 1`, `generateSky(seed: number): GeneratedWorld & { sky: SkyLayout }`,
+**Interfaces:** Consumes `SKY_WORLD` and `SKY_GEN` from `src/core/bounds.ts`. Produces `generateSky(seed: number): GeneratedWorld & { sky: SkyLayout }`,
 `SkyLayout { arch: Cell3; islands: {id: string; centre: Cell3; radius: number}[]; dinoSpawns: Cell3[] }`; `generateAsync(seed, opts)` gains `opts.land?: 'home' | 'sky'`
 - [ ] Failing tests over seeds 1, 2, 2026, 237, 560: deterministic; at least 6 islands; the real pathfinder's step rules reach every island centre from spawn and reach spawn from the cloud floor; CloudFloor covers every column and cannot be dug; every dino spawn is standable; empty edits; `generateWorld(2026)` buffer hash unchanged from before this task.
 - [ ] Implement, tests pass, commit.
