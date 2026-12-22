@@ -159,6 +159,11 @@
   "text": "You got an egg!",
   "duration": 1.05
  },
+ "pip/09715cce32be": {
+  "file": "pip/09715cce32be.ogg",
+  "text": "Play Orlo's star games. Each new star block lights a star!",
+  "duration": 3.95
+ },
  "pip/09b732c13aa6": {
   "file": "pip/09b732c13aa6.ogg",
   "text": "Milk is good for you.",
@@ -309,6 +314,11 @@
   "text": "Hold your finger on a block to dig it!",
   "duration": 2.03
  },
+ "pip/208b785f7661": {
+  "file": "pip/208b785f7661.ogg",
+  "text": "Diamond. Most diamonds formed deep under the ground, long, long ago. Volcanoes carried them up near the top.",
+  "duration": 7.32
+ },
  "pip/22058c646fd9": {
   "file": "pip/22058c646fd9.ogg",
   "text": "Welcome back! Pip missed you!",
@@ -414,6 +424,11 @@
   "text": "You got some milk!",
   "duration": 1.19
  },
+ "pip/31219009abb4": {
+  "file": "pip/31219009abb4.ogg",
+  "text": "This arch needs more star blocks. Orlo has them!",
+  "duration": 3.51
+ },
  "pip/31265d7a7c14": {
   "file": "pip/31265d7a7c14.ogg",
   "text": "A very happy animal!",
@@ -428,6 +443,11 @@
   "file": "pip/3301f8a30062.ogg",
   "text": "Path. A path is a firm way to walk. Many paths are made from flat stones or packed earth.",
   "duration": 6.31
+ },
+ "pip/346d06de7a55": {
+  "file": "pip/346d06de7a55.ogg",
+  "text": "The arch is glowing! Let's find out where it goes!",
+  "duration": 3.25
  },
  "pip/35e0d1dac1e9": {
   "file": "pip/35e0d1dac1e9.ogg",
@@ -464,10 +484,20 @@
   "text": "Honey star. Orlo's magic makes this. It is make-believe, and it is the colour of golden honey.",
   "duration": 6.72
  },
+ "pip/38526000b256": {
+  "file": "pip/38526000b256.ogg",
+  "text": "What a lovely place! These islands float in the sky!",
+  "duration": 3.49
+ },
  "pip/393d2f06814e": {
   "file": "pip/393d2f06814e.ogg",
   "text": "What a crunchy apple!",
   "duration": 1.31
+ },
+ "pip/3993ce81531a": {
+  "file": "pip/3993ce81531a.ogg",
+  "text": "We're high above the clouds! Let's go exploring!",
+  "duration": 3.31
  },
  "pip/3a11330d0e72": {
   "file": "pip/3a11330d0e72.ogg",
@@ -513,6 +543,11 @@
   "file": "pip/402babc2e8f1.ogg",
   "text": "Shall we get some wood? Let's find a tree!",
   "duration": 3.09
+ },
+ "pip/40c991482c5a": {
+  "file": "pip/40c991482c5a.ogg",
+  "text": "Let's give the dinosaur a gentle pat!",
+  "duration": 2.23
  },
  "pip/41b819d836ec": {
   "file": "pip/41b819d836ec.ogg",
@@ -568,6 +603,11 @@
   "file": "pip/48fd69427d23.ogg",
   "text": "Yellow wool. Yellow wool has been dyed. Long ago, people made yellow dye from a plant called weld.",
   "duration": 6.86
+ },
+ "pip/49d4150558c1": {
+  "file": "pip/49d4150558c1.ogg",
+  "text": "You lit every star! The arch is ready for us!",
+  "duration": 3.19
  },
  "pip/4beca10df73e": {
   "file": "pip/4beca10df73e.ogg",
@@ -628,6 +668,11 @@
   "file": "pip/54324192a45b.ogg",
   "text": "Meadow star. Orlo's magic makes this. It is make-believe, and it is bright green like a summer meadow.",
   "duration": 7.04
+ },
+ "pip/5530144195ff": {
+  "file": "pip/5530144195ff.ogg",
+  "text": "Cloud. This cloud is make-believe, so you can walk on it. Many real clouds are made of tiny drops of water.",
+  "duration": 7.44
  },
  "pip/565de355df57": {
   "file": "pip/565de355df57.ogg",
@@ -864,6 +909,11 @@
   "text": "Try the crafting screen. A friendly helper is in there.",
   "duration": 3.81
  },
+ "pip/7b9cb9bae287": {
+  "file": "pip/7b9cb9bae287.ogg",
+  "text": "This little dinosaur is happy to meet you!",
+  "duration": 2.44
+ },
  "pip/7c58b97cf8f2": {
   "file": "pip/7c58b97cf8f2.ogg",
   "text": "Plants wait while someone is sulking nearby.",
@@ -984,6 +1034,16 @@
   "text": "Mossy bricks. Moss is a tiny soft plant. It likes to grow on old bricks in damp, shady places.",
   "duration": 7.06
  },
+ "pip/94fefa40b4cd": {
+  "file": "pip/94fefa40b4cd.ogg",
+  "text": "All the stars are shining! Let's go through the arch!",
+  "duration": 3.25
+ },
+ "pip/956e82a93c26": {
+  "file": "pip/956e82a93c26.ogg",
+  "text": "Win star blocks from Orlo to light up the stars!",
+  "duration": 2.62
+ },
  "pip/9685ff3c3ba5": {
   "file": "pip/9685ff3c3ba5.ogg",
   "text": "Follow me along the path!",
@@ -1033,6 +1093,11 @@
   "file": "pip/9c43a123a958.ogg",
   "text": "Look how tall it is. Shall we go in?",
   "duration": 2.99
+ },
+ "pip/9c6152eb757d": {
+  "file": "pip/9c6152eb757d.ogg",
+  "text": "Welcome to the sky islands! Shall we look around?",
+  "duration": 3.33
  },
  "pip/9c7cfd32cb86": {
   "file": "pip/9c7cfd32cb86.ogg",
@@ -1334,6 +1399,11 @@
   "text": "You found a gem! It is so shiny.",
   "duration": 2.77
  },
+ "pip/cd8a9981d8df": {
+  "file": "pip/cd8a9981d8df.ogg",
+  "text": "We're up in the sky! Let's explore the islands!",
+  "duration": 3.17
+ },
  "pip/d00bb211c262": {
   "file": "pip/d00bb211c262.ogg",
   "text": "I wonder what is under the ground. Let's dig!",
@@ -1499,6 +1569,11 @@
   "text": "The plants are waiting. They grow again when it's happy.",
   "duration": 3.63
  },
+ "pip/eed2ac195b1e": {
+  "file": "pip/eed2ac195b1e.ogg",
+  "text": "A friendly dinosaur! Shall we say hello?",
+  "duration": 3.17
+ },
  "pip/f032f51ec2bd": {
   "file": "pip/f032f51ec2bd.ogg",
   "text": "The little plants are resting until it cheers up.",
@@ -1549,10 +1624,20 @@
   "text": "A magic block! Where will you put it?",
   "duration": 2.95
  },
+ "pip/f835591fcd22": {
+  "file": "pip/f835591fcd22.ogg",
+  "text": "Let's win star blocks from Orlo. They make the stars shine!",
+  "duration": 3.85
+ },
  "pip/f8b5f7751934": {
   "file": "pip/f8b5f7751934.ogg",
   "text": "Look at all the glowing things!",
   "duration": 1.67
+ },
+ "pip/f9111c8f88fa": {
+  "file": "pip/f9111c8f88fa.ogg",
+  "text": "Dinosaurs live here! They love a gentle pat.",
+  "duration": 3.45
  },
  "pip/f9296dfd9799": {
   "file": "pip/f9296dfd9799.ogg",
@@ -1568,6 +1653,11 @@
   "file": "pip/fc89195f28d4.ogg",
   "text": "Plants start as seeds. Shall we grow some?",
   "duration": 3.17
+ },
+ "pip/fee1d43c73dc": {
+  "file": "pip/fee1d43c73dc.ogg",
+  "text": "The star arch is open! Shall we go exploring?",
+  "duration": 3.35
  },
  "wizard/004d1155aca1": {
   "file": "wizard/004d1155aca1.ogg",
