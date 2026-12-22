@@ -251,12 +251,14 @@ function facesOf(g: THREE.BufferGeometry): Float32Array {
   return out;
 }
 
+/** Merged but unpainted blobs, and how many points each blob ended up with. */
+interface Shape { geometry: THREE.BufferGeometry; counts: number[] }
+
 /**
  * Merges blobs into one geometry whose origin is `pivot`, leaving out triangles buried in another blob
  * or in `backing` (blobs of the part this one sits on).
  */
-function mergeBlobs(blobs: readonly Blob[], pivot: Vec, backing: readonly Blob[] = []): THREE.BufferGeometry {
-  const colour = new THREE.Color();
+function mergeBlobs(blobs: readonly Blob[], pivot: Vec, backing: readonly Blob[] = []): Shape {
   const v = new THREE.Vector3();
   const solids = [...blobs, ...backing];
   const softs = solids.map(softBox);
@@ -287,24 +289,42 @@ function mergeBlobs(blobs: readonly Blob[], pivot: Vec, backing: readonly Blob[]
       if (!buried.some(h => h[i] && h[j] && h[k])) kept.push(i, j, k);
     }
     soft.setIndex(kept);
-    colour.set(b.colour);
-    const colours = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) colour.toArray(colours, i * 3);
-    soft.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     const g = mergeVertices(soft);
     return g;
   });
   for (const g of softs) g.dispose();
   const merged = mergeGeometries(parts, false);
+  const counts = parts.map(g => g.attributes.position.count);
   for (const g of parts) g.dispose();
   merged.translate(-pivot[0], -pivot[1], -pivot[2]);
   merged.computeBoundingBox();
   merged.computeBoundingSphere();
-  return merged;
+  return { geometry: merged, counts };
 }
 
-interface Model { plan: Plan; geometry: Record<'body' | 'head' | 'eyes' | 'tail' | 'leg', THREE.BufferGeometry> }
+/** A shape in one coat's colours. Coats share everything but the colours. */
+function paint({ geometry, counts }: Shape, blobs: readonly Blob[]): THREE.BufferGeometry {
+  const colour = new THREE.Color();
+  const colours = new Float32Array(geometry.attributes.position.count * 3);
+  let at = 0;
+  blobs.forEach((b, i) => {
+    colour.set(b.colour);
+    for (let n = 0; n < counts[i]; n++, at += 3) colour.toArray(colours, at);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setIndex(geometry.index);
+  g.setAttribute('position', geometry.attributes.position);
+  g.setAttribute('normal', geometry.attributes.normal);
+  g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  g.boundingBox = geometry.boundingBox;
+  g.boundingSphere = geometry.boundingSphere;
+  return g;
+}
+
+type Mould = 'body' | 'head' | 'eyes' | 'tail' | 'leg';
+interface Model { plan: Plan; geometry: Record<Mould, THREE.BufferGeometry> }
 const models = new Map<string, Model>();
+const shapes = new Map<DinoKind, Record<Mould, Shape>>();
 
 function modelFor(kind: DinoKind, variant: number): Model {
   const v = Math.abs(Math.floor(variant)) % DINO_VARIANTS;
@@ -312,19 +332,31 @@ function modelFor(kind: DinoKind, variant: number): Model {
   let m = models.get(key);
   if (!m) {
     const plan = PLANS[kind](COATS[kind][v]);
+    const { body, head, eyes, tail, pivots } = plan;
     const [w, h, d] = plan.leg.size;
     const leg = [
       blob(w, h, d, plan.leg.colour, 0, h / 2 + 0.03, 0),
       blob(w + 0.03, 0.17, d + 0.05, plan.leg.foot, 0, 0.085, 0.02),
     ];
+    let shape = shapes.get(kind);
+    if (!shape) {
+      shape = {
+        body: mergeBlobs(body, pivots.body),
+        head: mergeBlobs(head, pivots.head),
+        eyes: mergeBlobs(eyes, pivots.eyes, head),
+        tail: mergeBlobs(tail, pivots.tail),
+        leg: mergeBlobs(leg, [0, h, 0]),
+      };
+      shapes.set(kind, shape);
+    }
     m = {
       plan,
       geometry: {
-        body: mergeBlobs(plan.body, plan.pivots.body),
-        head: mergeBlobs(plan.head, plan.pivots.head),
-        eyes: mergeBlobs(plan.eyes, plan.pivots.eyes, plan.head),
-        tail: mergeBlobs(plan.tail, plan.pivots.tail),
-        leg: mergeBlobs(leg, [0, h, 0]),
+        body: paint(shape.body, body),
+        head: paint(shape.head, head),
+        eyes: paint(shape.eyes, eyes),
+        tail: paint(shape.tail, tail),
+        leg: paint(shape.leg, leg),
       },
     };
     models.set(key, m);
@@ -441,4 +473,5 @@ export function animateDino(group: THREE.Group, seconds: number, state: DinoStat
 export function disposeDinoGeometry(): void {
   for (const m of models.values()) for (const g of Object.values(m.geometry)) g.dispose();
   models.clear();
+  shapes.clear();
 }
