@@ -4,6 +4,7 @@ import { ItemId } from '../../src/core/items';
 import { STAR_BLOCKS } from '../../src/core/mythical';
 import { mulberry32 } from '../../src/core/rng';
 import { LAND_KEY, SAVE_KEY, SKY_KEY, readSave, startAutosaver, storeSave, type SaveData } from '../../src/core/save';
+import { readLandMark, setLand } from '../../src/core/skySave';
 import { generateSky } from '../../src/core/sky';
 import { generateWorld } from '../../src/core/worldgen';
 import { DinoHerd } from '../../src/game/dinos';
@@ -41,10 +42,10 @@ beforeEach(() => {
 });
 
 /** The page's wiring, as main.ts does it. */
-function play(o: OpenedLand, follow = vi.fn(), now = () => 3_000_000) {
+function play(o: OpenedLand, follow = vi.fn(), now = () => 3_000_000, trips = readLandMark(as(store))!.trips) {
   const game = new Game({ ...(o.loaded ?? o.generated), sky: o.sky });
   const wizard = o.loaded?.wizard ?? newWizardState();
-  const tab = new LandTab(as(store), o.land, () => wizard, follow);
+  const tab = new LandTab(as(store), o.land, trips, follow);
   const save = makeLandSave({
     tab, storage: as(store), game, seed: o.seed, saved: readSave(as(store)), flags: o.loaded!.flags, wizard,
     animals: () => [], grumps: () => o.loaded!.grumps, now,
@@ -121,8 +122,8 @@ describe('what a save writes', () => {
   it('a sky world can never be given to the home save, nor home to the sky', async () => {
     const o = await open();
     const args = { storage: as(store), seed: 1, saved: homeSave(), flags: { ledToVillage: true }, wizard: newWizardState(), animals: () => [], grumps: () => o.loaded!.grumps };
-    expect(() => makeLandSave({ ...args, tab: new LandTab(as(store), 'home', () => ({}), () => {}), game: new Game(generateSky(1)) })).toThrow();
-    expect(() => makeLandSave({ ...args, tab: new LandTab(as(store), 'sky', () => ({}), () => {}), game: new Game(o.generated) })).toThrow();
+    expect(() => makeLandSave({ ...args, tab: new LandTab(as(store), 'home', 0, () => {}), game: new Game(generateSky(1)) })).toThrow();
+    expect(() => makeLandSave({ ...args, tab: new LandTab(as(store), 'sky', 0, () => {}), game: new Game(o.generated) })).toThrow();
   });
   it('the grown-ups\' copy pairs the live bag with the live sky, on the stored home', async () => {
     store.setItem(LAND_KEY, 'sky');
@@ -174,6 +175,42 @@ describe('two tabs', () => {
     storeSave(as(store), homeSave());
     store.setItem(LAND_KEY, 'sky');
     expect(p.tab.check()).toBe(false);
+  });
+  it('a sleeping home tab that missed home, sky, home does not wipe what he collected', async () => {
+    const asleep = play(await open());
+    const first = play(await open());
+    expect(first.save.save() && first.tab.leaveFor('sky')).toBe(true);
+    const up = play(await open());
+    expect(up.tab.land).toBe('sky');
+    up.game.inventory.add(BlockId.Grass, 7);
+    expect(up.save.save() && up.tab.leaveFor('home')).toBe(true);
+    expect(store.getItem(LAND_KEY)).toBe('home:2');
+    const before = new Map(store.map);
+    expect([asleep.save.save(), asleep.save.save()]).toEqual([false, false]);
+    expect(store.map).toEqual(before);
+    expect(asleep.follow).toHaveBeenCalledTimes(1);
+    const followed = play(await open()); // its reload
+    expect(followed.game.inventory.count(BlockId.Grass)).toBe(7);
+    expect(followed.save.save()).toBe(true);
+    expect(followed.follow).not.toHaveBeenCalled();
+  });
+  it('nor does a sleeping sky tab that missed sky, home, sky, or one that was still loading during the trip', async () => {
+    setLand(as(store), 'sky', true);
+    const asleep = play(await open());
+    setLand(as(store), 'home', true);
+    setLand(as(store), 'sky', true);
+    expect(asleep.save.save()).toBe(false);
+    const loading = play(await open(), vi.fn(), undefined, 1); // read trip 1, and the others happened before it was ready
+    expect(loading.save.save()).toBe(false);
+    expect(loading.follow).toHaveBeenCalledTimes(1);
+  });
+  it('a reset clears the count, and a tab from before it does not save the old game back', async () => {
+    setLand(as(store), 'sky', true); setLand(as(store), 'home', true);
+    const old = play(await open());
+    store.clear();
+    expect(old.save.save()).toBe(false);
+    expect(store.map.size).toBe(0);
+    expect(readLandMark(as(store))).toEqual({ land: 'home', trips: 0 });
   });
   it('the travelling tab does not trip over its own marker, and saves nothing more', async () => {
     const p = play(await open());

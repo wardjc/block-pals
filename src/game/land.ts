@@ -7,7 +7,7 @@ import type { SavedGrumps } from '../core/grumpSave';
 import type { Inventory } from '../core/inventory';
 import type { SkyLayout } from '../core/sky';
 import { skyOpen, type StarWins } from '../core/skyGate';
-import { LAND_KEY, readLand, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type Land, type SkySave } from '../core/skySave';
+import { readLand, readLandMark, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type Land, type SkySave } from '../core/skySave';
 import type { GeneratedWorld } from '../core/worldgen';
 import type { GenerateOptions } from '../render/genWorker';
 import type { Game } from './game';
@@ -64,8 +64,7 @@ export async function openLand(o: {
     }
   }
   // A marker that says sky when the sky is locked or cannot be saved is put right, so every tab agrees he is at home.
-  const marker = storage ? readKey(storage, LAND_KEY) : null;
-  if (marker?.ok && marker.raw === 'sky') setLand(storage, 'home');
+  if (readLandMark(storage)?.land === 'sky') setLand(storage, 'home');
   const seed = saved?.seed ?? 2026;
   const generated = await generate(seed, { onFallback });
   return { land: 'home', seed, generated, loaded: saved ? applySave(saved, now(), generated) : null, sky: null };
@@ -107,38 +106,32 @@ function readStoredSky(storage: Storage | null): SkySave | null {
 // ---- one land, several tabs ----
 
 /**
- * Every save asks this first. The marker is shared by all the tabs: when another tab has gone to the other land, this
- * one writes nothing more and reloads to follow it (its old copy of the bag must never overwrite the newer one).
+ * Every save asks this first. The marker is shared by all the tabs: when another tab has been through the arch, this one
+ * writes nothing more and reloads to follow it (its old copy of the bag must never overwrite the newer one). The trip
+ * count matters as much as the land: a sleeping home tab that missed home, sky, home would otherwise see "home" and
+ * save its old bag over everything he collected.
  */
 export class LandTab {
   private frozen = false;
-  private expected: Land;
+  /** Normally this land. The other one when home opened because the sky could not, and the marker refused to change. */
+  private readonly expected: Land;
 
   constructor(
     private readonly storage: Storage | null, readonly land: Land,
-    private readonly wizard: () => StarWins, private readonly follow: () => void,
+    /** The trip count read BEFORE the saves were (null: it could not be read, so the first one that can be counts). */
+    private trips: number | null, private readonly follow: () => void,
   ) {
-    // Normally this land. Home opened because the sky could not, with a marker that refused to change: carry on at home.
-    this.expected = this.marked() ?? land;
+    const mark = readLandMark(storage);
+    this.expected = mark && mark.trips === trips ? mark.land : land;
   }
 
-  /** The land the marker means now; null when it cannot be read (nothing is known to have changed). */
-  private marked(): Land | null {
-    if (!this.storage) return null;
-    const r = readKey(this.storage, LAND_KEY);
-    if (!r.ok) return null;
-    if (r.raw !== 'sky' || skyOpen(this.wizard())) return r.raw === 'sky' ? 'sky' : 'home';
-    // This tab has not won them all: perhaps the other one has.
-    const v3 = readKey(this.storage, SAVE_KEY);
-    return v3.ok ? readLand(this.storage, inspectSave(v3.raw, [3])?.data.wizard ?? {}) : null;
-  }
-
-  /** May this tab write? False while it is leaving; false, and it starts to follow, when the land has changed. */
+  /** May this tab write? False while it is leaving; false, and it starts to follow, when he has travelled in another tab. */
   check(): boolean {
     if (this.frozen) return false;
-    const now = this.marked();
-    if (now === null || now === this.land) { this.expected = this.land; return true; }
-    if (now === this.expected) return true;
+    const now = readLandMark(this.storage);
+    if (now === null) return true; // nothing is known to have changed
+    this.trips ??= now.trips;
+    if (now.trips === this.trips && (now.land === this.land || now.land === this.expected)) return true;
     this.frozen = true;
     this.follow();
     return false;
@@ -148,7 +141,7 @@ export class LandTab {
   leaveFor(land: Land): boolean {
     if (this.frozen) return false;
     this.frozen = true;
-    if (setLand(this.storage, land)) return true;
+    if (setLand(this.storage, land, true)) return true;
     this.frozen = false;
     return false;
   }

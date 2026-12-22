@@ -4,7 +4,7 @@ import type { Cell } from './core/pathfind';
 import { LAND_KEY, SKY_KEY, readSave, startAutosaver } from './core/save';
 import { STAR_BLOCKS } from './core/mythical';
 import { skyOpen, starsWon } from './core/skyGate';
-import { setLand } from './core/skySave';
+import { readLandMark, setLand } from './core/skySave';
 import { DinoHerd } from './game/dinos';
 import { LandTab, makeLandSave, mayTravel, openLand } from './game/land';
 import { ArchWalk, noteArrival, takeArrival, travel, travelAbandoned } from './game/travel';
@@ -87,6 +87,8 @@ const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
 
 let storage: Storage | null = null;
 try { storage = window.localStorage; } catch { /* Storage may be blocked. */ }
+/** Read before the saves, so a trip made in another tab while this one loads is noticed too. */
+const bootTrips = readLandMark(storage)?.trips ?? null;
 const saved = readSave(storage);
 export const hadSave: boolean = saved !== null; // for Pip's welcome-back line (Task 10)
 let session: Storage | null = null;
@@ -169,7 +171,7 @@ const flags = loaded?.flags ?? { ledToVillage: false };
 const hints = new FarmHints(flags.hints ?? []);
 /** Orlo's gift, visit, lead and puzzle counters: read live by every save. */
 const wizard = loaded?.wizard ?? newWizardState();
-const landTab = new LandTab(storage, land, () => wizard, () => window.location.reload());
+const landTab = new LandTab(storage, land, bootTrips, () => window.location.reload());
 /** The only way anything here is saved: it knows which land this is, and that no other tab has gone to the other one. */
 const landSave = makeLandSave({ tab: landTab, storage, game, seed, saved, flags, wizard, animals: () => herd.toJSON(), grumps: () => play.saved() });
 const saveGame = landSave.save;
