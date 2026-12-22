@@ -35,10 +35,17 @@ export const BACKUP_KEY = 'blockpals.save.v1.backup';
 export const BAD_V3_KEY = 'blockpals.save.v3.bad';
 /** The step 2 build kept damaged v2 payloads here. This build never writes them; the reset clears them. */
 export const BAD_V2_KEY = 'blockpals.save.v2.bad';
-const spares = (key: string): string[] => [key, `${key}.2`, `${key}.3`, `${key}.4`];
+/** The sky land's own save (its own version, its own key; see skySave.ts). v3 above is never changed by it, except the bag. */
+export const SKY_KEY = 'blockpals.sky.v1';
+/** Which land the next load opens in: `home` or `sky` (see skySave.ts). */
+export const LAND_KEY = 'blockpals.land.v1';
+/** Raw copy of a damaged sky payload, kept before anything replaces it; never overwritten (spares: .2 to .4). */
+export const BAD_SKY_KEY = 'blockpals.sky.v1.bad';
+export const spares = (key: string): string[] => [key, `${key}.2`, `${key}.3`, `${key}.4`];
 /** Every key a reset has to clear. */
 export const ALL_SAVE_KEYS: readonly string[] = [
   SAVE_KEY, V2_SAVE_KEY, LEGACY_SAVE_KEY, BACKUP_V2_KEY, BACKUP_KEY, ...spares(BAD_V3_KEY), ...spares(BAD_V2_KEY),
+  SKY_KEY, LAND_KEY, ...spares(BAD_SKY_KEY),
 ];
 
 /** Where meadow cell (0, 0, 0) sits in a v3 world. Written always; a v3 save is never shifted again. */
@@ -224,7 +231,7 @@ export function shiftV2(v2: SaveDataV2): SaveData {
   return data;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
@@ -233,13 +240,13 @@ function isBlockId(value: unknown): value is BlockId {
 }
 
 /** The top-level fields are the right kind of thing. Individual edits are checked (and skipped) separately. */
-function validShape(value: Record<string, unknown>): boolean {
+export function validShape(value: Record<string, unknown>): boolean {
   if (!Number.isSafeInteger(value.seed) || !Array.isArray(value.edits) || !isRecord(value.player)) return false;
   const { x, y, z } = value.player;
   return [x, y, z].every(n => typeof n === 'number' && Number.isFinite(n));
 }
 
-function validEdit(edit: unknown, size: { x: number; y: number; z: number }): edit is [number, number, number, number] {
+export function validEdit(edit: unknown, size: { x: number; y: number; z: number }): edit is [number, number, number, number] {
   return Array.isArray(edit) && edit.length === 4
     && [size.x, size.y, size.z].every((n, axis) => Number.isInteger(edit[axis]) && edit[axis] >= 0 && edit[axis] < n)
     && isBlockId(edit[3]);
@@ -278,9 +285,9 @@ const inBox = (v: unknown[], size: { x: number; y: number; z: number }): boolean
  * past the cap is dropped on its own. A list of the wrong type is dropped as a whole; nothing here
  * can ever reject the save or cost him his world.
  */
-type Box = { readonly x: number; readonly y: number; readonly z: number };
+export type Box = { readonly x: number; readonly y: number; readonly z: number };
 
-function cleanFarm(parsed: Record<string, unknown>, box: Box): Pick<SaveDataV2, 'crops' | 'trees' | 'animals' | 'savedAt'> {
+export function cleanFarm(parsed: Record<string, unknown>, box: Box): Pick<SaveDataV2, 'crops' | 'trees' | 'animals' | 'savedAt'> {
   const out: Pick<SaveDataV2, 'crops' | 'trees' | 'animals' | 'savedAt'> = {};
   if (isFinite_(parsed.savedAt) && parsed.savedAt > 0) out.savedAt = parsed.savedAt;
   const seen = new Set<string>();
@@ -608,7 +615,7 @@ export function applySave(data: SaveData, now: number = Date.now(), generated?: 
 type RawRead = { ok: true; raw: string | null } | { ok: false };
 
 /** A read that throws is NOT the same as "no save": never treat it as absent. */
-function readKey(storage: Storage, key: string): RawRead {
+export function readKey(storage: Storage, key: string): RawRead {
   try { return { ok: true, raw: storage.getItem(key) }; } catch { return { ok: false }; }
 }
 
@@ -646,8 +653,8 @@ const BAD_SLOTS = spares(BAD_V3_KEY);
  * Makes sure `raw` is kept under a bad-copy key before anything replaces it. True when a slot
  * already holds exactly this payload or a free slot took it. An occupied slot is never overwritten.
  */
-function preserveBad(storage: Storage, raw: string): boolean {
-  for (const key of BAD_SLOTS) {
+export function preserveBad(storage: Storage, raw: string, slots: readonly string[] = BAD_SLOTS): boolean {
+  for (const key of slots) {
     const cur = readKey(storage, key);
     if (!cur.ok) return false;
     if (cur.raw === raw) return true;
@@ -671,7 +678,9 @@ function starSnapshot(data: SaveData, placed = starEdits(data)): string {
 }
 
 /** A stale tab keeps the stored Star layout and preserves the larger total of each prize. */
-function keepStarBlocks(next: SaveData, prev: SaveData, kept: SaveData['edits']): Pick<SaveData, 'inventory' | 'edits' | 'order'> {
+function keepStarBlocks(
+  next: SaveData, prev: SaveData, kept: SaveData['edits'], skyPlaced: Partial<Record<number, number>> = {},
+): Pick<SaveData, 'inventory' | 'edits' | 'order'> {
   const at = ([x, y, z]: SaveData['edits'][number]) => `${x},${y},${z}`;
   const cells = new Set(kept.map(at));
   const local = starEdits(next);
@@ -679,7 +688,8 @@ function keepStarBlocks(next: SaveData, prev: SaveData, kept: SaveData['edits'])
   const inventory = { ...next.inventory };
   const order = [...new Set([...(next.order ?? Object.keys(next.inventory).map(Number)), ...(prev.order ?? []).filter(isStarBlock)])];
   for (const id of STAR_BLOCKS) {
-    const stored = prev.inventory[id] ?? 0;
+    // A Star block he has put down in the sky since the stored bag was written left that bag: it is not "stored" any more.
+    const stored = Math.max(0, (prev.inventory[id] ?? 0) - (skyPlaced[id] ?? 0));
     const localTotal = (next.inventory[id] ?? 0) + local.filter(e => e[3] === id).length;
     const storedPlaced = kept.filter(e => e[3] === id).length;
     const n = Math.min(MAX_STACK, Math.max(stored, localTotal - storedPlaced));
@@ -703,7 +713,12 @@ function keepStarBlocks(next: SaveData, prev: SaveData, kept: SaveData['edits'])
  * counter, a hint). Friends and grump progress are also merged with the stored v3 save.
  */
 // Keep the read, merge and write synchronous so forced saves can use the current stored progress.
-export function storeSave(storage: Storage | null, data: SaveData): boolean {
+/**
+ * `opts.skyPlaced` is for the sky save only (skySave.ts): per Star block, how many he has put down in the sky since the
+ * stored bag was written. They left the bag for good, so a stale-tab merge must not count them as still stored. In that
+ * mode the merge also leaves `edits` alone (the sky never changes the home edits, so they must stay exactly as stored).
+ */
+export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyPlaced: Partial<Record<number, number>> }): boolean {
   if (!storage) return false;
   try {
     const session = sessionOf(storage);
@@ -743,7 +758,8 @@ export function storeSave(storage: Storage | null, data: SaveData): boolean {
         const countersBehind = STAR_BLOCKS.some(id => (data.wizard?.starBlocks?.[id] ?? 0) < (storedPrizes?.[id] ?? 0));
         const stale = (session.starSnapshot !== storedSnapshot && localStarSnapshot !== storedSnapshot) || countersBehind;
         if (stale && (placed.length > 0 || STAR_BLOCKS.some(id => checked.data.inventory[id] > 0))) {
-          starFields = keepStarBlocks(data, checked.data, placed);
+          starFields = keepStarBlocks(data, checked.data, placed, opts?.skyPlaced);
+          if (opts) delete starFields.edits;
         }
       }
       if (checked?.data.wizard) {
