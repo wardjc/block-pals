@@ -484,6 +484,11 @@
   "text": "The path goes this way!",
   "duration": 1.41
  },
+ "pip/4d738484c3c9": {
+  "file": "pip/4d738484c3c9.ogg",
+  "text": "Happy Christmas! What a lovely tree.",
+  "duration": 2.85
+ },
  "pip/5065b983fd04": {
   "file": "pip/5065b983fd04.ogg",
   "text": "Up you come! There we go!",
@@ -508,6 +513,11 @@
   "file": "pip/565de355df57.ogg",
   "text": "They loved that!",
   "duration": 1.07
+ },
+ "pip/56b4d9272931": {
+  "file": "pip/56b4d9272931.ogg",
+  "text": "A Christmas tree! See the lights twinkle.",
+  "duration": 2.89
  },
  "pip/575655d980df": {
   "file": "pip/575655d980df.ogg",
@@ -628,6 +638,11 @@
   "file": "pip/6db4b82086a9.ogg",
   "text": "You've made a friend. It lives here now.",
   "duration": 3.03
+ },
+ "pip/6dcdd8148e25": {
+  "file": "pip/6dcdd8148e25.ogg",
+  "text": "What a tall, sparkly tree. Merry Christmas!",
+  "duration": 3.23
  },
  "pip/6e0e67567e7c": {
   "file": "pip/6e0e67567e7c.ogg",
@@ -1028,6 +1043,11 @@
   "file": "pip/c1c90b3d437c.ogg",
   "text": "A lovely orange carrot!",
   "duration": 1.49
+ },
+ "pip/c282cb976e1f": {
+  "file": "pip/c282cb976e1f.ogg",
+  "text": "The village has a Christmas tree. Happy Christmas!",
+  "duration": 3.45
  },
  "pip/c2afbbdf6e6b": {
   "file": "pip/c2afbbdf6e6b.ogg",

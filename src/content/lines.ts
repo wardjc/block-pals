@@ -67,7 +67,9 @@ export type LineKey =
   | 'cheeredUp'
   | 'grumpGift'
   | 'friendMade'
-  | 'friendHelps';
+  | 'friendHelps'
+  // Once a visit, near the village Christmas tree (1 December to 6 January).
+  | 'christmasTree';
 
 /** Lines spoken by Pip. British English, short and warm. */
 export const LINES: Record<LineKey, string[]> = {
@@ -332,6 +334,12 @@ export const LINES: Record<LineKey, string[]> = {
     'Look at all the glowing things!',
     'This cave is full of shiny things.',
   ],
+  christmasTree: [
+    'Happy Christmas! What a lovely tree.',
+    'A Christmas tree! See the lights twinkle.',
+    'The village has a Christmas tree. Happy Christmas!',
+    'What a tall, sparkly tree. Merry Christmas!',
+  ],
   gemFound: [
     'You found a gem! It is so shiny.',
     'A shiny gem for your bag.',
@@ -472,6 +480,7 @@ export const LINE_ICONS: Record<LineKey, string> = {
   gotMagicBlock: '✨',
   digDown: '🕳️',
   cavesLit: '💎',
+  christmasTree: '🎄',
   gemFound: '💎',
   goUp: '🏠',
   backUp: '🌞',
