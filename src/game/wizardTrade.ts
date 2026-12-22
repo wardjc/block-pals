@@ -116,7 +116,10 @@ export function puzzleReward(
   inv: Bag, stock: WizardStock = WIZARD_STOCK, track: PuzzleTrack = 'everyday', wizard?: WizardState,
 ): { kind: number; n: 1 } | null {
   const prizes = track === 'star' ? { ...stock, order: STAR_BLOCKS } : stock;
-  const kind = rewardKind(id => inv.count(id), prizes);
+  // A Star game gives the kind he has won least (never a full stack), so eight wins light the whole arch.
+  const kind = track === 'star' && wizard
+    ? rewardKind(id => (inv.count(id) >= MAX_STACK ? Infinity : safeCount(wizard.starBlocks?.[id] ?? 0)), prizes, Infinity)
+    : rewardKind(id => inv.count(id), prizes);
   if (kind === null || inv.add(kind, 1) !== 1) return null;
   if (track === 'star' && wizard) {
     const counts = wizard.starBlocks ??= {};
