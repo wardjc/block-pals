@@ -332,7 +332,7 @@ describe('damaged v2 payloads', () => {
   test('a v2 payload with a bad inventory keeps the builds; one bad edit never costs the rest', () => {
     const raw = JSON.stringify({ ...v2(), inventory: { 999: 3 }, edits: [[1, 2, 3, 999], ...v2().edits, 'x'] });
     const checked = inspectSave(raw)!;
-    expect(checked.skipped).toBe(2);
+    expect(checked.skipped).toBe(3); // two edits and the bag entry
     expect(checked.data.edits).toHaveLength(v2().edits.length);
     expect(checked.data.inventory).toEqual({});
     expect(checked.data.items).toEqual(v2().items);
