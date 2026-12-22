@@ -300,6 +300,27 @@ describe('save extras', () => {
     expect(readSave(localStorage)!.inventory).toEqual({ 1: 50 });
     expect(inspectSave(localStorage.getItem(SAVE_KEY))!.skipped).toBe(0);
   });
+  test('bag damage never stops him saving, even when every spare slot is taken', () => {
+    localStorage.clear();
+    for (let i = 1; i <= 8; i++) {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ ...validSave(), inventory: { 1: i, [FIRST_INVALID_ID]: i } }));
+      expect(storeSave(localStorage, { ...validSave(), inventory: { 1: i } } as SaveData)).toBe(true);
+      expect(readSave(localStorage)!.inventory).toEqual({ 1: i });
+    }
+  });
+  test('damaged builds still stop the save when they cannot be copied first', () => {
+    localStorage.clear();
+    const results = Array.from({ length: 8 }, (_, i) => {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ ...validSave(), edits: [[i, 1, 1, 9999]], inventory: { [FIRST_INVALID_ID]: 1 } }));
+      return storeSave(localStorage, validSave() as SaveData);
+    });
+    expect(results[0]).toBe(true);
+    expect(results[7]).toBe(false);
+  });
+  test('an unknown block in the bar order leaves the rest in place', () => {
+    const d = parseSave(JSON.stringify({ ...validSave(), inventory: { 1: 5, 3: 5, 4: 5 }, order: [4, FIRST_INVALID_ID, 1, 4, 3] }))!;
+    expect(d.order).toEqual([4, 1, 3]);
+  });
   test('a good bag counts nothing as damaged', () => {
     expect(inspectSave(JSON.stringify({ ...validSave(), inventory: { 1: 0, 2: 99 }, items: { 100: 1 } }))!.skipped).toBe(0);
   });
