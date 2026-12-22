@@ -44,6 +44,11 @@ export function allowLine(breakOpen: boolean, key: LineKey, locked = false): boo
   return key === 'breakTime' || (!breakOpen && !(locked && HELD_KEYS.has(key)));
 }
 
+/** A fact card may be read aloud: under the same rules as the backpack line (never over the break reminder, never by the tablet voice while locked). */
+export function allowFactSpeech(breakOpen: boolean, locked: boolean): boolean {
+  return allowLine(breakOpen, 'openBackpack', locked);
+}
+
 /** The lead (offers, "come on", arrival) waits while an overlay is open or the break bubble is up. */
 export function leadPaused(gameOrOverlayPaused: boolean, breakOpen: boolean): boolean {
   return gameOrOverlayPaused || breakOpen;
