@@ -494,7 +494,7 @@ const BOX_OF: Record<1 | 2 | 3, Box> = { 1: LEGACY_WORLD, 2: V2_WORLD, 3: WORLD 
  */
 export function inspectSave(
   raw: string | null, only: ReadonlyArray<1 | 2 | 3> = [1, 2, 3],
-): { data: SaveData; skipped: number; from: 1 | 2 | 3 } | null {
+): { data: SaveData; skipped: number; bagSkipped: number; from: 1 | 2 | 3 } | null {
   if (raw === null) return null;
   try {
     const parsed = JSON.parse(raw) as unknown;
@@ -510,7 +510,8 @@ export function inspectSave(
       .map(e => [e[0], e[1], e[2], e[3]] as [number, number, number, number]);
     const bag = cleanInventory(parsed.inventory);
     const bagItems = cleanItems(parsed.items, parsed.itemOrder);
-    const skipped = edits.length - kept.length + bag.dropped + droppedItems(parsed.items, bagItems.items);
+    const bagSkipped = bag.dropped + droppedItems(parsed.items, bagItems.items);
+    const skipped = edits.length - kept.length + bagSkipped;
     const player = parsed.player as { x: number; y: number; z: number };
 
     // Everything below is checked in the save's own box, field by field.
@@ -523,7 +524,11 @@ export function inspectSave(
       player: { x: player.x, y: player.y, z: player.z },
       flags: version === 1 ? { ledToVillage: false } : cleanFlags(isRecord(parsed.flags) ? parsed.flags : {}),
     };
-    if ('order' in parsed && Inventory.validOrder(parsed.order)) own.order = [...(parsed.order as number[])];
+    if (Array.isArray(parsed.order)) {
+      // Entry by entry, so one unknown block does not shuffle his whole bar.
+      const order = parsed.order.filter((id, i, all): id is number => all.indexOf(id) === i && Inventory.validOrder([id]));
+      if (order.length > 0 || parsed.order.length === 0) own.order = order;
+    }
     Object.assign(own, bagItems);
     if (version !== 1) Object.assign(own, cleanFarm(parsed, box));
     // The wizard's fields hold no coordinates. Star games only appear in v3.
@@ -535,7 +540,7 @@ export function inspectSave(
     if (version !== 3) {
       const data = shiftV2(own);
       data.migratedFrom = version;
-      return { data, skipped, from: version };
+      return { data, skipped, bagSkipped, from: version };
     }
     const origin = parsed.origin;
     if (!(Array.isArray(origin) && origin.length === 3 && origin.every((n, i) => n === SAVE_ORIGIN[i]))) {
@@ -547,7 +552,7 @@ export function inspectSave(
     if (parsed.migratedFrom === 1 || parsed.migratedFrom === 2) data.migratedFrom = parsed.migratedFrom;
     // The grumps step only ever wrote v3 saves, so only a v3 save may carry its fields.
     Object.assign(data, cleanGrumpFields(parsed));
-    return { data, skipped, from: 3 };
+    return { data, skipped, bagSkipped, from: 3 };
   } catch {
     return null;
   }
@@ -750,7 +755,10 @@ export function storeSave(storage: Storage | null, data: SaveData): boolean {
       const stored = parseExisting(existing.raw);
       if (stored && typeof stored.version === 'number' && stored.version > 3) return false;
       const checked = inspectSave(existing.raw, [3]);
-      if ((!checked || checked.skipped > 0) && !preserveBad(storage, existing.raw)) return false;
+      // Lost builds must be copied first. A few dropped bag entries are copied too when there is room, but
+      // never stop him saving: refusing then would cost him all his new play.
+      if ((!checked || checked.skipped > 0) && !preserveBad(storage, existing.raw)
+        && (!checked || checked.skipped > checked.bagSkipped)) return false;
       if (stored && stored.version === 3 && Number.isSafeInteger(stored.gen)) gen = Math.max(gen, stored.gen as number);
       if (checked) {
         flags = mergeFlags(cleanFlags(data.flags as unknown as Record<string, unknown>), checked.data.flags);
