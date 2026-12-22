@@ -5,7 +5,7 @@ import { SKY_WORLD } from '../../src/core/bounds';
 import { Inventory } from '../../src/core/inventory';
 import { ItemId } from '../../src/core/items';
 import { STAR_BLOCKS } from '../../src/core/mythical';
-import { ALL_SAVE_KEYS, BAD_SKY_KEY, LEGACY_SAVE_KEY, SAVE_KEY, V2_SAVE_KEY, inspectSave, readSave, storeSave, type SaveData } from '../../src/core/save';
+import { ALL_SAVE_KEYS, BAD_SKY_KEY, BAD_V3_KEY, LEGACY_SAVE_KEY, SAVE_KEY, V2_SAVE_KEY, inspectSave, readSave, storeSave, type SaveData } from '../../src/core/save';
 import { transferResetKeys } from '../../src/core/saveTransfer';
 import { LAND_KEY, SKY_KEY, inspectSky, readLand, readLandMark, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type SkySave } from '../../src/core/skySave';
 
@@ -506,5 +506,29 @@ describe('review fixes: write order and rollback failure', () => {
     expect(storeSky(s, sky({ savedAt: 3 }), home(), bagOf({}))).toBe(true);
     expect(skyNeedsRetry(s)).toBe(false);
     expect(skyData(s)?.savedAt).toBe(3);
+  });
+});
+
+describe('a damaged bag in the home save', () => {
+  const fillBad = (s: MemStorage): void => { for (const k of [BAD_V3_KEY, `${BAD_V3_KEY}.2`, `${BAD_V3_KEY}.3`, `${BAD_V3_KEY}.4`]) s.data.set(k, 'other ' + k); };
+  test('bag-only damage never stops the sky saving, even with every .bad slot full', () => {
+    const s = seeded();
+    const raw = JSON.parse(s.getItem(SAVE_KEY)!) as SaveData;
+    raw.inventory[9999] = 3;
+    s.data.set(SAVE_KEY, JSON.stringify(raw));
+    expect(inspectSave(s.getItem(SAVE_KEY), [3])!.bagSkipped).toBeGreaterThan(0);
+    fillBad(s);
+    expect(storeSky(s, sky(), home(), bagOf({ [BlockId.Stone]: 7 }))).toBe(true);
+    expect(stored(s).inventory[BlockId.Stone]).toBe(7);
+    expect(s.getItem(SKY_KEY)).not.toBeNull();
+  });
+  test('lost builds that cannot be copied still do', () => {
+    const s = seeded();
+    const raw = JSON.parse(s.getItem(SAVE_KEY)!) as SaveData;
+    raw.edits.push([1, 1, 1, 9999]);
+    s.data.set(SAVE_KEY, JSON.stringify(raw));
+    fillBad(s);
+    expect(storeSky(s, sky(), home(), bagOf({ [BlockId.Stone]: 7 }))).toBe(false);
+    expect(s.getItem(SKY_KEY)).toBeNull();
   });
 });

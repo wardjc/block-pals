@@ -217,7 +217,9 @@ export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, 
       } catch { /* damaged: handled below */ }
     }
     const checked = inspectSave(v3.raw, [3]);
-    if (v3.raw !== null && (!checked || checked.skipped > 0) && !preserveBad(storage, v3.raw)) return false;
+    // The same rule as storeSave: a few dropped bag entries are copied when there is room, but never stop him saving.
+    if (v3.raw !== null && (!checked || checked.skipped > 0) && !preserveBad(storage, v3.raw)
+      && (!checked || checked.skipped > checked.bagSkipped)) return false;
     const base = checked?.data ?? home;
     const items = bag.itemsToJSON();
     const itemOrder = bag.itemOrder();
