@@ -26,9 +26,11 @@ describe('save v3: keys and format', () => {
     expect(BACKUP_KEY).toBe('blockpals.save.v1.backup');
     expect(BAD_V3_KEY).toBe('blockpals.save.v3.bad');
     expect([...ALL_SAVE_KEYS].sort()).toEqual([
-      'blockpals.save.v1', 'blockpals.save.v1.backup', 'blockpals.save.v2', 'blockpals.save.v2.backup',
+      'blockpals.land.v1', 'blockpals.save.v1', 'blockpals.save.v1.backup', 'blockpals.save.v2', 'blockpals.save.v2.backup',
       'blockpals.save.v2.bad', 'blockpals.save.v2.bad.2', 'blockpals.save.v2.bad.3', 'blockpals.save.v2.bad.4',
       'blockpals.save.v3', 'blockpals.save.v3.bad', 'blockpals.save.v3.bad.2', 'blockpals.save.v3.bad.3', 'blockpals.save.v3.bad.4',
+      // the sky save, the land marker and the sky's damaged copies (listed in sorted order)
+      'blockpals.sky.v1', 'blockpals.sky.v1.bad', 'blockpals.sky.v1.bad.2', 'blockpals.sky.v1.bad.3', 'blockpals.sky.v1.bad.4',
     ]);
   });
 

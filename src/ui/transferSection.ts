@@ -142,14 +142,14 @@ export function createTransferSection(d: TransferSectionDeps, initialNote = ''):
     if (!alive()) return;
     if (!r.ok) { say(r.message); return; }
     say('');
-    d.host.present(confirmCard(d, r.raw, r.preview, () => { finished = true; }));
+    d.host.present(confirmCard(d, r.raw, r.sky, r.preview, () => { finished = true; }));
   });
 
   box.append(last, saveBtn, shareBtn, loadBtn, input, hint, status);
   return box;
 }
 
-function confirmCard(d: TransferSectionDeps, raw: string, p: Preview, onDone: () => void): HTMLElement {
+function confirmCard(d: TransferSectionDeps, raw: string, sky: string | undefined, p: Preview, onDone: () => void): HTMLElement {
   const card = el('div', 'gu-card gu-panel gu-import');
   card.appendChild(el('h2', 'gu-title', 'Load this saved game?'));
   const lines = el('ul', 'gu-summary');
@@ -174,7 +174,7 @@ function confirmCard(d: TransferSectionDeps, raw: string, p: Preview, onDone: ()
   yes.addEventListener('click', () => {
     if (busy || !(d.isCurrent?.() ?? true)) return;
     busy = true;
-    const r = commitImport(raw, { storage: d.storage, stopAutosave: d.stopAutosave, resumeAutosave: d.resumeAutosave });
+    const r = commitImport(raw, { storage: d.storage, ...(sky !== undefined ? { sky } : {}), stopAutosave: d.stopAutosave, resumeAutosave: d.resumeAutosave });
     if (!r.ok) { busy = false; d.host.back(r.message); return; }
     onDone();
     status.textContent = 'Done. Starting his new game…';

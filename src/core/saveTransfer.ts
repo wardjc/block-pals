@@ -1,4 +1,5 @@
-import { applySave, inspectSave, LEGACY_SAVE_KEY, SAVE_KEY, V2_SAVE_KEY } from './save';
+import { applySave, inspectSave, LAND_KEY, LEGACY_SAVE_KEY, SAVE_KEY, SKY_KEY, V2_SAVE_KEY } from './save';
+import { inspectSky } from './skySave';
 
 /**
  * "Save a copy / load a copy": moves his saved game between devices as a plain file.
@@ -29,7 +30,7 @@ export const preimportKeys = (mainKey: string = SAVE_KEY): string[] =>
  * build before made for the v2 key) and the transfer note.
  */
 export const transferResetKeys = (mainKey: string = SAVE_KEY): string[] =>
-  [...new Set([...preimportKeys(mainKey), ...preimportKeys(V2_SAVE_KEY), TRANSFER_KEY])];
+  [...new Set([...preimportKeys(mainKey), ...preimportKeys(V2_SAVE_KEY), ...preimportKeys(SKY_KEY), TRANSFER_KEY])];
 
 type Versions = ReadonlyArray<1 | 2 | 3>;
 
@@ -147,8 +148,17 @@ export async function buildBundle(deps: TransferDeps): Promise<ExportResult> {
     }
   }
   if (text === null) return fail('nosave', 'There is no saved game on this device yet. Play for a little while first, then try again.');
+  const keys: Record<string, string> = { [mainKey]: text };
+  if (mainKey === SAVE_KEY) {
+    // The sky save travels with the home save. One that cannot be read at all (or is from a newer build) is left out:
+    // it stays where it is on this device. A storage that throws means no copy, never a copy missing the sky.
+    let sky: string | null;
+    try { sky = storage.getItem(SKY_KEY); } catch {
+      return fail('storage', 'The saved game could not be read just now, so no copy was made. Nothing has been changed.');
+    }
+    if (sky !== null && inspectSky(sky)) keys[SKY_KEY] = sky;
+  }
   try {
-    const keys = { [mainKey]: text };
     const checksum = await (deps.sha256 ?? webCryptoSha256)(canonicalKeys(keys));
     const createdAt = new Date(deps.now()).toISOString();
     const bundle: Bundle = { format: BUNDLE_FORMAT, formatVersion: BUNDLE_VERSION, createdAt, ...(deps.app ? { app: deps.app } : {}), keys, checksum };
@@ -184,7 +194,8 @@ export interface Preview {
   currentEdits: number | null;
 }
 
-export type ParseResult = { ok: true; raw: string; preview: Preview } | Failure;
+/** `sky` is the sky save inside the copy, when it has one (an older copy has none). */
+export type ParseResult = { ok: true; raw: string; sky?: string; preview: Preview } | Failure;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const sumCounts = (r: unknown): number =>
@@ -226,10 +237,16 @@ export async function parseBundle(text: string, deps: TransferDeps): Promise<Par
     const cur = found ? inspectSave(found.raw, found.only) : null;
     currentEdits = cur ? cur.data.edits.length : null;
   } catch { currentEdits = null; }
+  let sky: string | undefined;
+  if (mainKey === SAVE_KEY && keys[SKY_KEY] !== undefined) {
+    if (!inspectSky(keys[SKY_KEY] as string)) return fail('invalid', 'The sky inside that file could not be read, so it was not used. Nothing has been changed.');
+    sky = keys[SKY_KEY] as string;
+  }
   const d = checked.data as unknown as { edits: unknown[]; inventory?: unknown; items?: unknown };
   return {
     ok: true,
     raw,
+    ...(sky !== undefined ? { sky } : {}),
     preview: {
       createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : '',
       edits: d.edits.length,
@@ -243,6 +260,8 @@ export async function parseBundle(text: string, deps: TransferDeps): Promise<Par
 export interface CommitDeps {
   storage: Storage | null;
   mainKey?: string;
+  /** The sky save from the copy (ParseResult.sky). Without one, an existing sky save is left alone. */
+  sky?: string;
   /** Stops autosave and any pending write so the running game cannot overwrite the import. */
   stopAutosave: () => void;
   /** Called when the import is abandoned, so the game keeps saving. */
@@ -267,12 +286,25 @@ export function commitImport(raw: string, deps: CommitDeps): CommitResult {
   if (!storage) return abandon('This browser is not letting the game keep anything. Nothing has been changed.');
   deps.stopAutosave();
   const slots = preimportKeys(mainKey);
+  const skySlots = preimportKeys(SKY_KEY);
+  const real = mainKey === SAVE_KEY;
   const originals = new Map<string, string | null>();
   let current: string | null;
+  let currentSky: string | null = null;
+  let land: string | null = null;
   try {
     current = storage.getItem(mainKey);
     originals.set(mainKey, current);
     for (const k of slots) originals.set(k, storage.getItem(k));
+    if (real) {
+      land = storage.getItem(LAND_KEY);
+      originals.set(LAND_KEY, land);
+      if (deps.sky !== undefined) {
+        currentSky = storage.getItem(SKY_KEY);
+        originals.set(SKY_KEY, currentSky);
+        for (const k of skySlots) originals.set(k, storage.getItem(k));
+      }
+    }
   } catch {
     return abandon('The current game could not be read. Nothing has been changed.');
   }
@@ -285,6 +317,19 @@ export function commitImport(raw: string, deps: CommitDeps): CommitResult {
     }
     steps.push([slots[0], current]);
   }
+  // The sky save (when the copy has one) replaces the current one the same way, the old one rotating into its own slots.
+  if (real && deps.sky !== undefined) {
+    if (currentSky !== null && currentSky !== deps.sky && currentSky !== originals.get(skySlots[0])) {
+      for (let i = skySlots.length - 1; i >= 1; i--) {
+        const older = originals.get(skySlots[i - 1]);
+        if (older !== null && older !== undefined) steps.push([skySlots[i], older]);
+      }
+      steps.push([skySlots[0], currentSky]);
+    }
+    steps.push([SKY_KEY, deps.sky]);
+  }
+  // After a load he is at home, whatever land the marker said before.
+  if (real && land !== null && land !== 'home') steps.push([LAND_KEY, 'home']);
   steps.push([mainKey, raw]);
   const touched: string[] = [];
   try {
