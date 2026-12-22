@@ -110,8 +110,9 @@ export class Pal {
     return h;
   }
 
-  greet(hadSave: boolean): void {
-    this.speak(hadSave ? 'welcomeBack' : 'hello', true);
+  /** `arrived`: said instead when he has just come through the star arch into the sky. */
+  greet(hadSave: boolean, arrived?: LineKey): void {
+    this.speak(arrived ?? (hadSave ? 'welcomeBack' : 'hello'), true);
   }
 
   /** A plain-word reaction to something he did (ate, picked, fed). Rate-limited by the chatter gap; never over the break line. */

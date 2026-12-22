@@ -77,6 +77,17 @@ export function readSky(storage: Storage | null): SkySave | null {
   return r.ok ? inspectSky(r.raw)?.data ?? null : null;
 }
 
+/** Whether this device can read and write a sky save: false for one from a newer build, or damaged with no room for a copy. */
+export function skyUsable(storage: Storage | null): boolean {
+  if (!storage) return false;
+  const r = readKey(storage, SKY_KEY);
+  if (!r.ok) return false;
+  if (r.raw === null) return true;
+  if (isNewer(r.raw)) return false;
+  const s = inspectSky(r.raw);
+  return (s !== null && s.skipped === 0) || preserveBad(storage, r.raw, spares(BAD_SKY_KEY));
+}
+
 /** Home for anything missing, damaged or not unlocked. Never throws. */
 export function readLand(storage: Storage | null, wizard: StarWins | WizardState): Land {
   if (!storage) return 'home';

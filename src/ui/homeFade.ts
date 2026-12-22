@@ -10,6 +10,7 @@ export class HomeFade {
   private readonly el = document.createElement('div');
   private t = -1;
   private onMiddle: (() => void) | null = null;
+  private holdFor = 0;
 
   constructor(root: HTMLElement) {
     this.el.className = 'home-fade';
@@ -34,8 +35,14 @@ export class HomeFade {
     return true;
   }
 
+  /** Stays fully white-gold for up to `seconds` more (the page is being replaced); call it from `onMiddle` or later. */
+  hold(seconds: number): void {
+    this.holdFor = seconds;
+  }
+
   update(dt: number): void {
     if (!this.running || !(dt > 0)) return;
+    if (this.holdFor > 0) { this.holdFor -= Math.min(dt, 0.1); return; }
     this.t += Math.min(dt, 0.1); // a stalled frame never skips the fully-white moment
     if (this.onMiddle && this.t >= HOME_FADE_SECONDS) {
       this.el.style.opacity = '1';

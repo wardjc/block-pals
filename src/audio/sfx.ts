@@ -202,6 +202,8 @@ export const farmSfx = {
   chime: once('chime', () => { blip(1047, 0, 0.18, 'sine', 0.16); blip(1319, 0.1, 0.24, 'sine', 0.16); }),
   /** A pat. */
   pet: once('pet', () => { blip(520, 0, 0.1, 'sine', 0.2, 700); blip(700, 0.1, 0.12, 'sine', 0.2, 880); }),
+  /** A dinosaur is happy: a low, round, rising hum. */
+  dino: once('dino', () => { blip(196, 0, 0.32, 'sine', 0.26, 262); blip(262, 0.26, 0.36, 'sine', 0.22, 330); }),
   cluck: once('cluck', () => { blip(700, 0, 0.06, 'triangle', 0.2, 920); blip(820, 0.1, 0.07, 'triangle', 0.2, 640); }),
   moo: once('moo', () => { blip(230, 0, 0.7, 'sine', 0.3, 180); blip(460, 0.02, 0.6, 'triangle', 0.08, 360); }),
   baa: once('baa', () => { blip(420, 0, 0.4, 'triangle', 0.2, 360); blip(430, 0.05, 0.35, 'sine', 0.14, 380); }),

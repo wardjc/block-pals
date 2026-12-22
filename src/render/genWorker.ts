@@ -76,17 +76,19 @@ export function generateAsync(seed: number, opts: GenerateOptions = {}): Promise
   try {
     worker = (opts.makeWorker ?? defaultWorker)();
   } catch (e) {
-    return Promise.resolve(fallback(`no worker: ${e instanceof Error ? e.message : String(e)}`));
+    const reason = `no worker: ${e instanceof Error ? e.message : String(e)}`;
+    return Promise.resolve().then(() => fallback(reason));
   }
-  if (!worker) return Promise.resolve(fallback('Worker is not available'));
+  if (!worker) return Promise.resolve().then(() => fallback('Worker is not available'));
   const w = worker;
-  return new Promise<GeneratedWorld & { sky?: SkyLayout }>(resolve => {
+  return new Promise<GeneratedWorld & { sky?: SkyLayout }>((resolve, reject) => {
     let done = false;
     const finish = (value: () => GeneratedWorld & { sky?: SkyLayout }): void => {
       if (done) return;
       done = true;
       try { w.terminate(); } catch { /* already gone */ }
-      resolve(value());
+      // A land that cannot be made here either is a rejection the caller can handle, never a promise left hanging.
+      try { resolve(value()); } catch (e) { reject(e instanceof Error ? e : new Error(String(e))); }
     };
     w.onmessage = e => {
       finish(() => {

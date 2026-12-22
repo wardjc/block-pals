@@ -856,7 +856,7 @@ export function readSave(storage: Storage | null): SaveData | null {
 /** How far (blocks) he must walk from the last written spot before position alone counts as a change. */
 export const SAVE_MOVE_THRESHOLD = 1;
 
-/** Returns a disposer for the timer and visibility listener. */
+/** Returns a disposer for the timer and visibility listener. The home land's autosave: see startAutosaver for the rules. */
 export function startAutosave(
   game: Game, seed: number, storage: Storage | null, flags: SaveFlags = { ledToVillage: false },
   /** The herd's positions ride along on every save; a gift (game.herdRevision) marks the save dirty. */
@@ -867,8 +867,27 @@ export function startAutosave(
   grumps?: () => SavedGrumps,
   onHiddenSave?: () => void,
 ): () => void {
-  // `flags` is read live, so flipping ledToVillage later also triggers a save.
-  const snapshot = (): string => JSON.stringify([game.inventory.toJSON(), game.inventory.order(), game.inventory.itemsToJSON(), game.inventory.itemOrder(), flags, game.farm.revision, game.herdRevision, game.grumpRevision, wizard ?? null]);
+  return startAutosaver({
+    game, storage, onHiddenSave,
+    // `flags` is read live, so flipping ledToVillage later also triggers a save.
+    state: () => [flags, wizard ?? null],
+    write: () => storeSave(storage, serialise(game, seed, flags, Date.now(), animals?.(), wizard, grumps?.())),
+  });
+}
+
+export interface AutosaverOptions {
+  game: Game;
+  storage: Storage | null;
+  /** Writes the land being played and says whether it worked: which keys that means is the caller's one decision. */
+  write: () => boolean;
+  /** Anything outside the game itself whose change should be saved (compared as JSON). */
+  state?: () => unknown;
+  onHiddenSave?: () => void;
+}
+
+/** Saves every 10 s when something changed, and always when the page is hidden or left. Returns a disposer. */
+export function startAutosaver({ game, storage, write, state, onHiddenSave }: AutosaverOptions): () => void {
+  const snapshot = (): string => JSON.stringify([game.inventory.toJSON(), game.inventory.order(), game.inventory.itemsToJSON(), game.inventory.itemOrder(), game.farm.revision, game.herdRevision, game.grumpRevision, state?.() ?? null]);
   let savedInventory = snapshot();
   let savedPos = { ...game.player.pos };
   // Stays true until a write succeeds: a failed or refused write is retried, never forgotten.
@@ -881,7 +900,7 @@ export function startAutosave(
     const inventory = snapshot();
     if (!force && !pending && !game.world.isDirty() && inventory === savedInventory && !moved()) return false;
     pending = true;
-    if (storeSave(storage, serialise(game, seed, flags, Date.now(), animals?.(), wizard, grumps?.()))) {
+    if (write()) {
       pending = false;
       game.world.markClean();
       savedInventory = inventory;

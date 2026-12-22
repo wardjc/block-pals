@@ -23,6 +23,8 @@ export type TapIntent =
   | { kind: 'petFriend'; friend: number }
   /** Opens the wizard's screen (spec §7g). Costs nothing, places nothing. */
   | { kind: 'talk' }
+  /** The star arch: he goes to it and through, or Pip says how to light it. Costs nothing, places nothing. */
+  | { kind: 'arch' }
   /** A closed treasure chest in reach: it opens (whatever is selected). Never builds against it. */
   | { kind: 'open'; cell: Cell }
   /** A closed chest out of reach: he walks beside it (never on top); a second tap opens it. */
@@ -58,6 +60,8 @@ export interface TapExtras {
   friendHit?: BodyHit | null;
   animalHit?: AnimalHit | null;
   wizardHit?: WizardHit | null;
+  /** The finger is on the star arch itself. */
+  archHit?: boolean;
   /** Whether a cell is a plant or part of an apple tree. Defaults to "the block is a plant". */
   plantAt?: (cell: Cell) => boolean;
 }
@@ -138,6 +142,7 @@ export function resolveTap(
   if (wizard) {
     return wizard.dist <= WIZARD_REACH ? { kind: 'talk' } : { kind: 'walk', to: besideWizard(world, wizard.cell, playerFeet) };
   }
+  if (extras.archHit) return { kind: 'arch' };
   const friend = extras.friendHit;
   if (friend) return { kind: 'petFriend', friend: friend.id };
   const grump = extras.grumpHit;
