@@ -7,7 +7,7 @@ import { ItemId } from '../../src/core/items';
 import { STAR_BLOCKS } from '../../src/core/mythical';
 import { ALL_SAVE_KEYS, BAD_SKY_KEY, LEGACY_SAVE_KEY, SAVE_KEY, V2_SAVE_KEY, inspectSave, readSave, storeSave, type SaveData } from '../../src/core/save';
 import { transferResetKeys } from '../../src/core/saveTransfer';
-import { LAND_KEY, SKY_KEY, inspectSky, readLand, readSky, setLand, storeSky, type SkySave } from '../../src/core/skySave';
+import { LAND_KEY, SKY_KEY, inspectSky, readLand, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type SkySave } from '../../src/core/skySave';
 
 class MemStorage implements Storage {
   data: Map<string, string>;
@@ -42,6 +42,8 @@ function home(over: Partial<SaveData> = {}): SaveData {
     ...over,
   };
 }
+
+const skyData = (s: Storage | null): SkySave | null => { const r = readSky(s); return r.status === 'ok' ? r.sky : null; };
 
 const sky = (over: Partial<SkySave> = {}): SkySave => ({
   version: 1, gen: 1, seed: 99, edits: [[10, 30, 10, BlockId.Stone]], player: { x: 10.5, y: 31, z: 10.5 }, savedAt: 5_000, ...over,
@@ -92,7 +94,7 @@ describe('storeSky: the home fields stay as stored, only the bag changes', () =>
     expect(after.savedAt).toBe(1_700_000_000_000);
     expect(after.wizard).toEqual(before.wizard);
     expect(after.inventory[BlockId.Stone]).toBe(14);
-    expect(readSky(s)?.savedAt).toBe(5_009);
+    expect(skyData(s)?.savedAt).toBe(5_009);
   });
 
   test('items and both orders are replaced; an empty item bag drops them', () => {
@@ -132,14 +134,14 @@ describe('storeSky: the home fields stay as stored, only the bag changes', () =>
     expect(s.getItem(SKY_KEY)).toBeNull();
     const odd = sky({ edits: [[1, 1, 1, BlockId.Stone], [1, 1, 2, 9999], [SKY_WORLD.x, 1, 1, BlockId.Stone], [1, SKY_WORLD.y, 1, BlockId.Stone]] });
     expect(storeSky(s, odd, home(), bagOf({}))).toBe(true);
-    expect(readSky(s)?.edits).toEqual([[1, 1, 1, BlockId.Stone]]);
+    expect(skyData(s)?.edits).toEqual([[1, 1, 1, BlockId.Stone]]);
   });
 
   test('a higher stored sky gen is never lowered', () => {
     const s = seeded();
     expect(storeSky(s, sky({ gen: 3 }), home(), bagOf({}))).toBe(true);
     expect(storeSky(s, sky({ gen: 1 }), home(), bagOf({}))).toBe(true);
-    expect(readSky(s)?.gen).toBe(3);
+    expect(skyData(s)?.gen).toBe(3);
   });
 });
 
@@ -194,8 +196,8 @@ describe('storeSky: the two keys never end up apart', () => {
     s.failGet = () => true;
     expect(storeSky(s, sky(), home(), bagOf({}))).toBe(false);
     expect(storeSky(null, sky(), home(), bagOf({}))).toBe(false);
-    expect(readSky(s)).toBeNull();
-    expect(readSky(null)).toBeNull();
+    expect(skyData(s)).toBeNull();
+    expect(skyData(null)).toBeNull();
   });
 });
 
@@ -205,17 +207,17 @@ describe('storeSky: damaged and newer sky saves', () => {
     s.data.set(SKY_KEY, '{ not json');
     expect(storeSky(s, sky(), home(), bagOf({}))).toBe(true);
     expect(s.getItem(BAD_SKY_KEY)).toBe('{ not json');
-    expect(readSky(s)?.seed).toBe(99);
+    expect(skyData(s)?.seed).toBe(99);
   });
 
   test('a sky save with some bad edits keeps its good edits and is copied to .bad', () => {
     const s = seeded();
     const raw = JSON.stringify({ ...sky(), edits: [[1, 1, 1, BlockId.Stone], [1, 1, 1, 9999], 'x'] });
     s.data.set(SKY_KEY, raw);
-    expect(readSky(s)?.edits).toEqual([[1, 1, 1, BlockId.Stone]]);
-    expect(storeSky(s, readSky(s)!, home(), bagOf({}))).toBe(true);
+    expect(skyData(s)?.edits).toEqual([[1, 1, 1, BlockId.Stone]]);
+    expect(storeSky(s, skyData(s)!, home(), bagOf({}))).toBe(true);
     expect(s.getItem(BAD_SKY_KEY)).toBe(raw);
-    expect(readSky(s)?.edits).toEqual([[1, 1, 1, BlockId.Stone]]);
+    expect(skyData(s)?.edits).toEqual([[1, 1, 1, BlockId.Stone]]);
   });
 
   test('a damaged sky that cannot be kept first is not replaced', () => {
@@ -235,7 +237,7 @@ describe('storeSky: damaged and newer sky saves', () => {
     expect(s.getItem(SKY_KEY)).toBe(newer);
     expect(s.getItem(SAVE_KEY)).toBe(v3Before);
     expect(s.data.has(BAD_SKY_KEY)).toBe(false);
-    expect(readSky(s)).toBeNull();
+    expect(skyData(s)).toBeNull();
   });
 
   test('inspectSky rejects structural damage and clamps farm records', () => {
@@ -320,5 +322,169 @@ describe('land marker', () => {
     expect(setLand(s, 'sky')).toBe(false);
     expect(readLand(null, open)).toBe('home');
     expect(setLand(null, 'sky')).toBe(false);
+  });
+});
+
+
+describe('review fixes: read status and the boot session', () => {
+  test('readSky says why: none, ok, unreadable, newer, damaged', () => {
+    const s = seeded();
+    expect(readSky(s).status).toBe('none');
+    expect(storeSky(s, sky(), home(), bagOf({}))).toBe(true);
+    expect(readSky(s).status).toBe('ok');
+    s.data.set(SKY_KEY, 'junk');
+    expect(readSky(s).status).toBe('damaged');
+    s.data.set(SKY_KEY, JSON.stringify({ version: 2 }));
+    expect(readSky(s).status).toBe('newer');
+    s.failGet = k => k === SKY_KEY;
+    expect(readSky(s).status).toBe('unreadable');
+    expect(readSky(null).status).toBe('unreadable');
+  });
+
+  test('a failed boot read never lets a later write replace a good sky', () => {
+    const s = seeded();
+    expect(storeSky(s, sky({ savedAt: 77 }), home(), bagOf({}))).toBe(true);
+    const good = s.getItem(SKY_KEY);
+    const tab = s.other();
+    tab.failGet = k => k === SKY_KEY;
+    expect(readSky(tab).status).toBe('unreadable');
+    tab.failGet = () => false; // readable again, but the sky holds a save this page never loaded
+    expect(storeSky(tab, sky({ edits: [], savedAt: 1 }), home(), bagOf({}))).toBe(false);
+    expect(s.getItem(SKY_KEY)).toBe(good);
+    expect(storeSky(tab, sky({ edits: [], savedAt: 2 }), home(), bagOf({}))).toBe(false); // stays refused
+  });
+
+  test('after a failed boot read, a later empty key is fine to write', () => {
+    const s = seeded();
+    const tab = s.other();
+    tab.failGet = k => k === SKY_KEY;
+    readSky(tab);
+    expect(storeSky(tab, sky(), home(), bagOf({}))).toBe(false); // still unreadable
+    tab.failGet = () => false;
+    expect(storeSky(tab, sky(), home(), bagOf({}))).toBe(true);
+  });
+});
+
+describe('review fixes: Star blocks that leave the sky', () => {
+  const star = BlockId.HoneyStar;
+  const withStar = sky({ edits: [[10, 30, 10, star]] });
+  const noStar = sky({ edits: [] });
+  const total = (s: Storage): number => (stored(s).inventory[star] ?? 0) + (skyData(s)?.edits.filter(e => e[3] === star).length ?? 0);
+
+  test('(a) a Star dug out of the sky while a home tab won another: two stay two', () => {
+    const h = home({ inventory: { [BlockId.Stone]: 5 } });
+    const s = seeded(h);
+    expect(storeSky(s, withStar, h, bagOf({ [BlockId.Stone]: 5 }))).toBe(true); // placed: bag 0, sky 1
+    const homeTab = s.other();
+    readSave(homeTab);
+    const won = home({ inventory: { [BlockId.Stone]: 5, [star]: 1 }, wizard: { ...home().wizard, starBlocks: { ...allStars(1), [star]: 2 } } });
+    expect(storeSave(homeTab, won)).toBe(true);
+    // the sky tab (stale) digs its Star: live bag has 1
+    expect(storeSky(s, noStar, h, bagOf({ [BlockId.Stone]: 5, [star]: 1 }))).toBe(true);
+    expect(stored(s).inventory[star]).toBe(2);
+    expect(stored(s).wizard?.starBlocks?.[star]).toBe(2);
+  });
+
+  test('(b) a stale sky tab without the Star saves after another sky tab placed it: not gone from both', () => {
+    const h = home({ inventory: { [BlockId.Stone]: 5 } });
+    const s = seeded(h);
+    const tabA = s.other();
+    const tabB = s.other();
+    readSave(tabA); readSave(tabB);
+    expect(storeSky(tabA, withStar, h, bagOf({ [BlockId.Stone]: 5 }))).toBe(true);
+    expect(total(s)).toBe(1);
+    expect(storeSky(tabB, noStar, h, bagOf({ [BlockId.Stone]: 5 }))).toBe(true); // B never saw the Star
+    expect(total(s)).toBeGreaterThanOrEqual(1);
+  });
+
+  test('mirror: a stale tab that still has the Star in its sky after another tab dug it: never fewer than one', () => {
+    const h = home({ inventory: { [BlockId.Stone]: 5 } });
+    const s = seeded(h);
+    const tabA = s.other();
+    const tabB = s.other();
+    readSky(tabA); readSave(tabA); readSave(tabB);
+    expect(storeSky(tabB, withStar, h, bagOf({ [BlockId.Stone]: 5 }))).toBe(true);
+    expect(storeSky(tabA, noStar, h, bagOf({ [BlockId.Stone]: 5, [star]: 1 }))).toBe(true); // A dug it
+    expect(total(s)).toBe(1);
+    expect(storeSky(tabB, withStar, h, bagOf({ [BlockId.Stone]: 5 }))).toBe(true); // B stale, still shows it in the sky
+    expect(total(s)).toBeGreaterThanOrEqual(1);
+  });
+
+  test('plain digging out a Star in a single tab returns it to the bag', () => {
+    const h = home({ inventory: { [BlockId.Stone]: 5 } });
+    const s = seeded(h);
+    expect(storeSky(s, withStar, h, bagOf({ [BlockId.Stone]: 5 }))).toBe(true);
+    expect(storeSky(s, noStar, h, bagOf({ [BlockId.Stone]: 5, [star]: 1 }))).toBe(true);
+    expect(stored(s).inventory[star]).toBe(1);
+  });
+});
+
+describe('review fixes: he is never stuck in a land that cannot save', () => {
+  const open = { starBlocks: allStars(1) };
+  test('readLand and skyUsable say home for a newer, unreadable or unpreservable damaged sky', () => {
+    const s = seeded();
+    setLand(s, 'sky');
+    expect(skyUsable(s)).toBe(true);
+    expect(readLand(s, open)).toBe('sky');
+    s.data.set(SKY_KEY, JSON.stringify({ version: 2 }));
+    expect(skyUsable(s)).toBe(false);
+    expect(readLand(s, open)).toBe('home');
+    s.data.set(SKY_KEY, 'junk');
+    s.failSet = k => k.startsWith(BAD_SKY_KEY);
+    expect(skyUsable(s)).toBe(false);
+    expect(readLand(s, open)).toBe('home');
+    s.failSet = () => false;
+    for (const k of [BAD_SKY_KEY, `${BAD_SKY_KEY}.2`, `${BAD_SKY_KEY}.3`, `${BAD_SKY_KEY}.4`]) s.data.set(k, 'other ' + k);
+    expect(readLand(s, open)).toBe('home'); // all slots full
+    for (const k of [BAD_SKY_KEY, `${BAD_SKY_KEY}.2`, `${BAD_SKY_KEY}.3`, `${BAD_SKY_KEY}.4`]) s.data.delete(k);
+    expect(skyUsable(s)).toBe(true); // damaged but kept: usable
+    expect(s.getItem(BAD_SKY_KEY)).toBe('junk');
+    s.failGet = k => k === SKY_KEY;
+    expect(skyUsable(s)).toBe(false);
+    expect(readLand(s, open)).toBe('home');
+    expect(skyUsable(null)).toBe(false);
+  });
+  test('a missing sky save is usable (a fresh sky)', () => {
+    expect(skyUsable(seeded())).toBe(true);
+  });
+});
+
+describe('review fixes: write order and rollback failure', () => {
+  test('a damaged v3 is kept BEFORE the sky key is written; if it cannot be kept, nothing is written', () => {
+    const s = seeded();
+    s.data.set(SAVE_KEY, 'damaged');
+    s.log = [];
+    expect(storeSky(s, sky(), home(), bagOf({}))).toBe(true);
+    const keys = s.log.map(([, k]) => k);
+    expect(keys.indexOf('blockpals.save.v3.bad')).toBeGreaterThanOrEqual(0);
+    expect(keys.indexOf('blockpals.save.v3.bad')).toBeLessThan(keys.indexOf(SKY_KEY));
+
+    const t = seeded();
+    t.data.set(SAVE_KEY, 'damaged');
+    t.failSet = k => k.startsWith('blockpals.save.v3.bad');
+    expect(storeSky(t, sky(), home(), bagOf({}))).toBe(false);
+    expect(t.data.has(SKY_KEY)).toBe(false);
+  });
+
+  test('a newer v3 stops the sky write before it starts', () => {
+    const s = seeded();
+    s.data.set(SAVE_KEY, JSON.stringify({ version: 4 }));
+    s.log = [];
+    expect(storeSky(s, sky(), home(), bagOf({}))).toBe(false);
+    expect(s.log).toEqual([]);
+  });
+
+  test('if the rollback itself fails, the caller can see it and a retry puts both right', () => {
+    const s = seeded();
+    expect(storeSky(s, sky({ savedAt: 1 }), home(), bagOf({}))).toBe(true);
+    expect(skyNeedsRetry(s)).toBe(false);
+    let sets = 0;
+    s.failSet = k => { if (k === SAVE_KEY) return true; if (k === SKY_KEY) return ++sets > 1; return false; }; // sky write ok, v3 fails, rollback fails
+    expect(storeSky(s, sky({ savedAt: 2 }), home(), bagOf({}))).toBe(false);
+    expect(skyNeedsRetry(s)).toBe(true);
+    s.failSet = () => false;
+    expect(storeSky(s, sky({ savedAt: 3 }), home(), bagOf({}))).toBe(true);
+    expect(skyNeedsRetry(s)).toBe(false);
+    expect(skyData(s)?.savedAt).toBe(3);
   });
 });

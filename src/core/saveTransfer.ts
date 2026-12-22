@@ -87,6 +87,11 @@ export interface TransferDeps {
   flush?: () => boolean;
   /** The running game, serialised as a v3 save (used when the stored save could not be brought up to date). */
   snapshot?: () => string;
+  /**
+   * The running sky as a sky save (text), or null when the game is not in the sky. Used with `snapshot` so the live bag
+   * and the live sky are copied together; a copy never pairs a live bag with an older stored sky.
+   */
+  skySnapshot?: () => string | null;
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -99,7 +104,8 @@ export const bundleFileName = (ms: number): string => `block-pals-saved-game-${l
 export type Failure = { ok: false; reason: string; message: string };
 const fail = (reason: string, message: string): Failure => ({ ok: false, reason, message });
 
-export type ExportResult = { ok: true; bundle: Bundle; text: string; fileName: string } | Failure;
+/** `skyLeftOut`: a sky save exists on this device but could not go in the copy (damaged, newer, or unreadable), so say so. */
+export type ExportResult = { ok: true; bundle: Bundle; text: string; fileName: string; skyLeftOut?: boolean } | Failure;
 
 const STALE = 'The latest play has not been saved on this device yet, so no copy was made. Close this, play for a moment and try again. Nothing has been changed.';
 
@@ -123,6 +129,7 @@ export async function buildBundle(deps: TransferDeps): Promise<ExportResult> {
   const invalid = fail('invalid', 'The saved game on this device could not be read, so it was not copied. Nothing has been changed.');
   if (raw !== null && !inspectSave(raw, only)) return invalid;
   let text: string | null = raw;
+  let live = false;
   if (mainKey === SAVE_KEY) {
     // The stored save is trusted as current ONLY when the running game was just written to it.
     let flushed = false;
@@ -139,6 +146,7 @@ export async function buildBundle(deps: TransferDeps): Promise<ExportResult> {
       // Not written (or no way to write): the live game is the copy, never the possibly older stored one.
       try { text = deps.snapshot(); } catch { text = null; }
       if (text === null || !inspectSave(text, [3])) return invalid;
+      live = true;
     } else {
       // No way to know the stored save is current: say so gently rather than assume it.
       let anything = raw !== null;
@@ -149,20 +157,31 @@ export async function buildBundle(deps: TransferDeps): Promise<ExportResult> {
   }
   if (text === null) return fail('nosave', 'There is no saved game on this device yet. Play for a little while first, then try again.');
   const keys: Record<string, string> = { [mainKey]: text };
+  let skyLeftOut = false;
   if (mainKey === SAVE_KEY) {
     // The sky save travels with the home save. One that cannot be read at all (or is from a newer build) is left out:
     // it stays where it is on this device. A storage that throws means no copy, never a copy missing the sky.
     let sky: string | null;
-    try { sky = storage.getItem(SKY_KEY); } catch {
-      return fail('storage', 'The saved game could not be read just now, so no copy was made. Nothing has been changed.');
+    if (live && deps.skySnapshot) {
+      // The bag is the live one, so the sky must be the live one too (null: he is at home, the stored sky is current).
+      let liveSky: string | null;
+      try { liveSky = deps.skySnapshot(); } catch { return fail('stale', STALE); }
+      if (liveSky !== null && !inspectSky(liveSky)) return fail('stale', STALE);
+      try { sky = liveSky ?? storage.getItem(SKY_KEY); } catch {
+        return fail('storage', 'The saved game could not be read just now, so no copy was made. Nothing has been changed.');
+      }
+    } else {
+      try { sky = storage.getItem(SKY_KEY); } catch {
+        return fail('storage', 'The saved game could not be read just now, so no copy was made. Nothing has been changed.');
+      }
     }
-    if (sky !== null && inspectSky(sky)) keys[SKY_KEY] = sky;
+    if (sky !== null && inspectSky(sky)) keys[SKY_KEY] = sky; else if (sky !== null) skyLeftOut = true;
   }
   try {
     const checksum = await (deps.sha256 ?? webCryptoSha256)(canonicalKeys(keys));
     const createdAt = new Date(deps.now()).toISOString();
     const bundle: Bundle = { format: BUNDLE_FORMAT, formatVersion: BUNDLE_VERSION, createdAt, ...(deps.app ? { app: deps.app } : {}), keys, checksum };
-    return { ok: true, bundle, text: JSON.stringify(bundle), fileName: bundleFileName(deps.now()) };
+    return { ok: true, bundle, text: JSON.stringify(bundle), fileName: bundleFileName(deps.now()), ...(skyLeftOut ? { skyLeftOut: true } : {}) };
   } catch {
     return fail('crypto', 'This browser cannot make the safety check for the file (it needs a secure https address). No copy was made.');
   }
