@@ -21,6 +21,18 @@ const shine = (x: number, y: number) =>
   `<path transform="translate(${x} ${y})" fill="white" stroke="none" d="M0 -6Q1 -1 5 0Q1 1 0 6Q-1 1 -5 0Q-1 -1 0 -6"/>`;
 
 export const controlIcons = {
+  // Chunky pictures for the "find out" card: a magnifying glass, a speaker and two arrows.
+  magnifier: svg(
+    line('M42 42L58 58', '#8a5a34', 9) + line('M42 42L58 58', '#c58b56', 4) +
+    path('#dff6ff', 'M27 6C41 6 51 16 51 28C51 40 41 50 27 50C13 50 3 40 3 28C3 16 13 6 27 6Z') +
+    line('M13 22Q16 14 25 13', 'white', 5) + shine(37, 36),
+  ),
+  speaker: svg(
+    path(gold, 'M6 24H18L32 12V52L18 40H6Z') +
+    line('M42 22Q49 32 42 42', ink, 4) + line('M49 14Q62 32 49 50', ink, 4),
+  ),
+  arrowLeft: svg(path(mint, 'M6 32L28 8V22H58V42H28V56Z') + line('M30 28H50', 'white', 3)),
+  arrowRight: svg(path(mint, 'M58 32L36 8V22H6V42H36V56Z') + line('M14 28H34', 'white', 3)),
   hand: svg(
     path('#ffc58a', 'M20 54C15 48 10 41 6 34C2 26 10 23 15 28L19 32L15 15C13 8 22 6 24 13L27 24L26 9C26 2 36 2 36 9L37 23L39 13C40 6 49 8 48 15L46 27L49 21C52 15 60 19 57 26L53 43Q52 51 45 55Z') +
     line('M20 33Q29 30 32 40', '#d88958') +

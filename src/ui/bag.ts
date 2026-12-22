@@ -3,6 +3,7 @@ import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
 import { stackPicture, svgPicture } from './picture';
 import { controlIcons } from './icons';
+import { factFor, factSpeech } from '../content/facts';
 
 /** Counts up to this many are also drawn as dots (a picture of the number for a child who cannot read yet). */
 export const MAX_DOTS = 20;
@@ -16,6 +17,8 @@ export interface BagDeps {
   current?(): StackId | 'hand';
   /** His own way to change character: his picture, which opens the choices. */
   hero?: { portrait(): string; change(): void };
+  /** Pip reading a fact card aloud. `stop` is given the same text, so it only cuts that line (never the break reminder). */
+  speech?: { say(text: string): void; stop(text: string): void };
   /** Clock in ms; injectable for tests. */
   now?: () => number;
 }
@@ -31,6 +34,18 @@ export class BagTray {
   private readonly closeButton = document.createElement('button');
   private returnFocus: HTMLElement | null = null;
   private readonly heroButton = document.createElement('button');
+  private readonly findButton = document.createElement('button');
+  private readonly shell = document.createElement('div');
+  private readonly card = document.createElement('section');
+  private readonly cardPic = document.createElement('div');
+  private readonly cardName = document.createElement('h2');
+  private readonly cardText = document.createElement('p');
+  private readonly cardBack = document.createElement('button');
+  private readonly cardNext = document.createElement('button');
+  private readonly cardSpeak = document.createElement('button');
+  private readonly cardClose = document.createElement('button');
+  private cardIndex = -1; // -1: the card is not showing
+  private spoken = '';
   private open_ = false;
   private focus = 0;
   private padX = 0;
@@ -65,12 +80,24 @@ export class BagTray {
       me.addEventListener('click', () => this.changeHero());
       header.prepend(me);
     }
-    const shell = document.createElement('div');
+    const find = this.findButton;
+    find.type = 'button';
+    find.className = 'bag-find';
+    find.setAttribute('aria-label', 'Find out');
+    find.append(svgPicture(controlIcons.magnifier, 'find-picture'));
+    find.addEventListener('click', () => this.openCard());
+    header.append(find);
+    const shell = this.shell;
     shell.className = 'bag-shell';
     shell.append(header, this.grid);
-    this.el.append(shell);
+    this.buildCard();
+    this.el.append(shell, this.card);
     this.el.addEventListener('keydown', e => {
-      if (e.key === 'Escape') this.close();
+      if (this.cardIndex >= 0) {
+        if (e.key === 'Escape') this.closeCard();
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.cardMove(e.key === 'ArrowLeft' ? -1 : 1);
+        else return;
+      } else if (e.key === 'Escape') this.close();
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.padMove(e.key === 'ArrowLeft' ? -1 : 1);
       else return;
       e.preventDefault();
@@ -99,6 +126,7 @@ export class BagTray {
 
   close(): void {
     if (!this.open_) return;
+    this.closeCard(false);
     this.open_ = false;
     this.el.hidden = true;
     this.deps.onOpenChange(false);
@@ -126,15 +154,105 @@ export class BagTray {
     this.deps.hero?.change();
   }
 
-  /** Pad routing while open: left/right move (edge-triggered), collect chooses, place closes. */
+  /**
+   * Pad routing while open: left/right move (edge-triggered), collect chooses, place closes.
+   * On a fact card the stick goes through the cards, collect says it again and place goes back.
+   */
   padInput(stick: [number, number], pressed: Action[]): void {
     const dir = stick[0] > 0.5 ? 1 : stick[0] < -0.5 ? -1 : 0;
-    if (dir !== 0 && dir !== this.padX) this.padMove(dir);
+    const onCard = this.cardIndex >= 0;
+    if (dir !== 0 && dir !== this.padX) { if (onCard) this.cardMove(dir); else this.padMove(dir); }
     this.padX = dir;
     for (const a of pressed) {
-      if (a === 'collect') this.padSelect();
+      if (this.cardIndex < 0 && onCard) break; // the card closed under us: this press already did its job
+      if (this.cardIndex >= 0) {
+        if (a === 'collect') this.cardSay();
+        else if (a === 'place') this.closeCard();
+      } else if (a === 'collect') this.padSelect();
       else if (a === 'place') this.close();
     }
+  }
+
+  get cardOpen(): boolean {
+    return this.cardIndex >= 0;
+  }
+
+  private buildCard(): void {
+    const card = this.card;
+    card.className = 'fact-card';
+    card.hidden = true;
+    card.setAttribute('aria-label', 'Find out');
+    this.cardPic.className = 'fact-pic-wrap';
+    this.cardName.className = 'fact-name';
+    this.cardText.className = 'fact-text';
+    const make = (b: HTMLButtonElement, cls: string, label: string, icon: string | null, on: () => void): void => {
+      b.type = 'button';
+      b.className = `fact-btn ${cls}`;
+      b.setAttribute('aria-label', label);
+      if (icon) b.append(svgPicture(icon, 'fact-icon')); else b.textContent = '✖';
+      b.addEventListener('click', on);
+    };
+    make(this.cardBack, 'fact-back', 'Back', controlIcons.arrowLeft, () => this.cardMove(-1));
+    make(this.cardNext, 'fact-next', 'Next', controlIcons.arrowRight, () => this.cardMove(1));
+    make(this.cardSpeak, 'fact-speak', 'Hear again', controlIcons.speaker, () => this.cardSay());
+    make(this.cardClose, 'fact-close', 'Close', null, () => this.closeCard());
+    const words = document.createElement('div');
+    words.className = 'fact-words';
+    words.append(this.cardName, this.cardText);
+    const bar = document.createElement('div');
+    bar.className = 'fact-bar';
+    bar.append(this.cardBack, this.cardSpeak, this.cardNext);
+    card.append(this.cardPic, words, bar, this.cardClose);
+  }
+
+  /** Shows the card for what he holds now (his first stack if his hand is selected). */
+  openCard(): void {
+    const stacks = this.deps.stacks();
+    if (!this.open_ || stacks.length === 0) return;
+    const cur = this.deps.current?.();
+    this.cardIndex = Math.max(0, stacks.findIndex(s => s.id === cur));
+    this.shell.hidden = true;
+    this.card.hidden = false;
+    this.showCard();
+    this.cardSpeak.focus({ preventScroll: true });
+  }
+
+  private closeCard(refocus = true): void {
+    if (this.cardIndex < 0) return;
+    this.stopSpeech();
+    this.cardIndex = -1;
+    this.card.hidden = true;
+    this.shell.hidden = false;
+    if (refocus) this.findButton.focus({ preventScroll: true });
+  }
+
+  private cardMove(dx: number): void {
+    const n = this.deps.stacks().length;
+    if (n < 2 || this.cardIndex < 0) return;
+    this.stopSpeech();
+    this.cardIndex = (this.cardIndex + Math.sign(dx) + n) % n;
+    this.showCard();
+  }
+
+  private showCard(): void {
+    const stacks = this.deps.stacks();
+    const stack = stacks[this.cardIndex];
+    if (!stack) return this.closeCard();
+    const fact = factFor(stackName(stack.id)) ?? { name: isItemId(stack.id) ? ITEMS[stack.id].name : stackName(stack.id), fact: '' };
+    this.cardPic.replaceChildren(stackPicture(stack.id, this.deps.iconFor, 'fact-pic'));
+    this.cardName.textContent = fact.name;
+    this.cardText.textContent = fact.fact;
+    this.cardBack.disabled = this.cardNext.disabled = stacks.length < 2;
+    this.spoken = fact.fact ? factSpeech(fact) : '';
+    this.cardSay();
+  }
+
+  private cardSay(): void {
+    if (this.spoken) this.deps.speech?.say(this.spoken);
+  }
+
+  private stopSpeech(): void {
+    if (this.spoken) this.deps.speech?.stop(this.spoken);
   }
 
   private choose(id: StackId, source: string): void {
@@ -180,6 +298,7 @@ export class BagTray {
       });
       this.grid.appendChild(b);
     });
+    this.findButton.hidden = this.deps.stacks().length === 0;
     this.refreshFocus();
   }
 }

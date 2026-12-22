@@ -50,7 +50,7 @@ import { LINES, LINE_ICONS, pickLine, type LineKey } from './content/lines';
 import { Pal } from './game/pal';
 import { LeadToVillage } from './game/lead';
 import { GreetTracker } from './game/villagers';
-import { DeferredOnce, HELD_KEYS, LockedHold, allowLine, craftSpeech, helperDt, leadPaused, mayGreet, mayPipSpeakQueued, type SpeechContext } from './game/speechPolicy';
+import { DeferredOnce, HELD_KEYS, LockedHold, allowFactSpeech, allowLine, craftSpeech, helperDt, leadPaused, mayGreet, mayPipSpeakQueued, type SpeechContext } from './game/speechPolicy';
 import { DOOR_EMBLEMS, FERN_LINES, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type VillagerId } from './content/villagers';
 import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
@@ -469,6 +469,11 @@ const bagTray = new BagTray(document.getElementById('ui')!, {
   iconFor: stackIcon,
   current: () => game.effectiveSelected(),
   select: id => { game.selected = id; sfx.tap(); renderHud(); },
+  speech: {
+    // Under the backpack line's rules; Orlo is never talked over; stop only cuts the fact itself, never the break reminder.
+    say: text => { if (allowFactSpeech(hud.breakOpen, isAudioLocked()) && !(orloLast && voice.speaking())) { orloLast = false; voice.say(text, 'pip', { holdForAudio: true }); } },
+    stop: text => { voice.stopIfCurrent(text); },
+  },
   onOpenChange: open => menuOpenChanged(open, 'openBackpack'),
 });
 
