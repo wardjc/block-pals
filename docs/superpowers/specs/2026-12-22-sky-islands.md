@@ -17,6 +17,9 @@ floating islands where friendly dinosaurs live. Later stages add a town, a new w
 - **The sky land:** 128 x 68 x 128. A main island with the return arch, and at least five others joined by wide
   cloud bridges. Beneath is an unbreakable, solid cloud floor across the whole land, with cloud steps up to the
   main island, so he can never fall out of the world or be stuck. Bright, never dark. No caves or grumps.
+- **Home button in the sky:** he can dig bridges and cloud steps away, so the Home button shows here too. It sets
+  him down in front of the return arch, on safe ground, and stays in the sky. It hides only when he is within
+  about 6 blocks of the arch and can walk to it.
 - **Dinosaurs:** small, round, smiling, slow: long-neck, three-horn and plate-back. They wander on their islands,
   never step off, never chase, and can be petted (heart, happy noise). They cannot be hurt or lost.
 - **Bag:** one bag for both lands. Blocks can be dug, placed and planted in the sky.
@@ -26,7 +29,8 @@ floating islands where friendly dinosaurs live. Later stages add a town, a new w
   (edits, player, crops, trees, animals, friends, grumps, flags, gen, origin, `savedAt`) and only the bag
   (inventory, items, both orders) replaced. The unchanged `savedAt` lets home plants catch up on return.
 - `blockpals.sky.v1` (new): version, gen, seed, edits, player, crops, trees, savedAt.
-- `blockpals.land.v1` (new): `home` or `sky`. Missing, damaged, or `sky` without the unlock means home.
+- `blockpals.land.v1` (new): `home` or `sky`, and it may carry a trip count (`sky:3`) that goes up each time he
+  goes through the arch, so a tab that slept through a trip notices and reloads. A plain value is trip 0. Missing, damaged, or `sky` without the unlock means home.
 - `blockpals.save.v1` and `.v2` are never written.
 - Both keys are written together: sky first, then v3; if v3 is refused the previous sky value is put back.
 - A damaged sky save is copied to `blockpals.sky.v1.bad` before it is replaced. A newer version is never overwritten.

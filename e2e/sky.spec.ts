@@ -268,3 +268,55 @@ test.describe('when something goes wrong', () => {
     expect((await json(page, SKY)).edits).toEqual([[...hole, 0]]);
   });
 });
+
+test.describe('the Home button in the sky', () => {
+  /** Digs away every bridge and the middle of the cloud steps, as he could block by block. */
+  const cut = (page: Page): Promise<void> => ev(page, d => {
+    const w = d.game.world, s = d.sky(), { bottom: b, top: t, width } = s.stairs;
+    for (const r of s.bridges) for (const [x, , z] of r.cells) for (let y = 2; y < 60; y++) w.set(x, y, z, 0);
+    const mx = Math.round((b[0] + t[0]) / 2), mz = Math.round((b[2] + t[2]) / 2), n = width + 2;
+    for (let x = mx - n; x <= mx + n; x++) for (let z = mz - n; z <= mz + n; z++) for (let y = 2; y < t[1]; y++) if (w.get(x, y, z) === w.get(0, 1, 0)) w.set(x, y, z, 0);
+  });
+  const toArch = (page: Page): Promise<number> => ev(page, d => { const p = d.playerPos(), c = d.arch().cell; return Math.hypot(p.x - c[0] - 0.5, p.z - c[2] - 0.5) + Math.abs(p.y - c[1]); });
+
+  test('with the bridges and steps cut away it brings him back to the arch, from an island and from the cloud floor', async ({ page }) => {
+    test.setTimeout(240_000);
+    await start(page, { [V3]: homeSave(8), [LAND]: 'sky' }, 'sky');
+    await cut(page);
+    const button = page.locator('.home-btn');
+    for (const from of ['island', 'floor', 'dug'] as const) {
+      if (from === 'dug') await ev(page, d => { // the ground in front of the arch dug away on both sides
+        const [x, y, z] = d.arch().cell;
+        for (let dx = -3; dx <= 3; dx++) for (const dz of [-3, -2, -1, 1, 2, 3]) for (let k = 1; k <= 3; k++) d.game.world.set(x + dx, y - k, z + dz, 0);
+      });
+      expect(await ev(page, (d, f) => { const c = f === 'floor' ? [5, 2, 5] : d.sky().islands[2].centre; return d.teleport(c[0] + 0.5, c[1], c[2] + 0.5); }, from), from).toBe(true);
+      await expect(button).toBeVisible();
+      await button.tap();
+      await expect.poll(() => toArch(page), { timeout: 20_000 }).toBeLessThan(2);
+      await expect.poll(() => ev(page, d => d.home().fading), { timeout: 20_000 }).toBe(false);
+      await expect(button).toBeHidden(); // he is by the arch and can walk to it
+      expect(await ev(page, d => d.land())).toBe('sky');
+    }
+    expect(await key(page, LAND)).toBe('sky');
+    await tapArch(page); // and from there he can really go home
+    await inLand(page, 'home');
+  });
+
+  for (const [w, h] of [[1280, 800], [1024, 600], [800, 450], [667, 375], [568, 320], [600, 900], [375, 667]] as const) {
+    test(`it covers no other control at ${w}x${h}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: w, height: h });
+      await start(page, { [V3]: homeSave(8), [LAND]: 'sky' }, 'sky');
+      await ev(page, d => { for (let id = 100; id <= 110; id++) d.giveItem(id, 3); d.selectStack(108); }); // a full bar and something to eat
+      await expect(page.locator('.home-btn')).toBeVisible();
+      await expect(page.locator('.munch-btn')).toBeVisible();
+      const boxes = await page.evaluate(() => ['.home-btn', '.bag-btn', '.craft-btn', '.munch-btn', '.hotbar', '.grownups-hotspot'].map(sel => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        return { sel, l: r.left, t: r.top, r: r.right, b: r.bottom };
+      }));
+      const [home, ...others] = boxes;
+      expect(home.l >= 0 && home.t >= 0 && home.r <= w && home.b <= h).toBe(true);
+      for (const o of others) expect(home.l < o.r && home.r > o.l && home.t < o.b && home.b > o.t, `covers ${o.sel}`).toBe(false);
+    });
+  }
+});

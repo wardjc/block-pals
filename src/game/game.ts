@@ -40,7 +40,7 @@ export type GameEvent =
   | { type: 'walking'; to: Cell }
   | { type: 'lifted' }
   /** The Home lift put him on the surface (Pip follows). */
-  | { type: 'homeLift' }
+  | { type: 'homeLift'; sky?: true }
   /** A food went to an animal and its gift is in the bag. */
   | { type: 'fed'; animal: number; kind: AnimalKind; gift: ItemId; food: ItemId }
   /** The animal is resting after a gift: it was only happy, nothing was used. */
@@ -105,6 +105,8 @@ export class Game {
   onCraftRequest: () => void = () => {};
   /** The pad asked for the Home lift (main plays the fade, then calls goHome). */
   onHomeRequest: () => void = () => {};
+  /** The sky only (set by main): Home goes to the return arch instead of the nearest open ground. */
+  skyHome: { offered(): boolean; spot(from: { x: number; z: number }): Cell } | null = null;
   /** True when the wizard is right in front of him (set by main): the pad's place button talks instead. */
   wizardInFront: () => boolean = () => false;
   /** True when the star arch is right in front of him (set by main): the pad's place button uses it. */
@@ -428,19 +430,24 @@ export class Game {
     return this.deep;
   }
 
+  /** Whether Home can be used now (the button shows): deep underground at home, nearly always in the sky. */
+  homeOffered(): boolean {
+    return this.skyHome ? this.skyHome.offered() : this.deep;
+  }
+
   /**
-   * The Home lift: puts him on the nearest open surface (homeSpot) and nothing else changes: his bag,
+   * The Home lift: puts him on the nearest open surface (homeSpot), or by the return arch in the sky, and nothing else changes: his bag,
    * the world and the farm are untouched. Pip joins him (homeLift). Refused while the game is paused.
    */
   goHome(): boolean {
     if (this.paused) return false;
-    const spot = homeSpot(this.world, this.player.feetCell(), this.caves, this.village, this.spawnCell, this.homeAvoid);
+    const spot = this.skyHome ? this.skyHome.spot(this.player.pos) : homeSpot(this.world, this.player.feetCell(), this.caves, this.village, this.spawnCell, this.homeAvoid);
     this.player.pos = { x: spot[0] + 0.5, y: spot[1], z: spot[2] + 0.5 };
     this.player.setPath(null);
     this.player.snapVisual();
     this.deep = this.deepAt(spot, false);
     this.active();
-    this.emit({ type: 'homeLift' });
+    this.emit(this.skyHome ? { type: 'homeLift', sky: true } : { type: 'homeLift' });
     return true;
   }
 
@@ -615,8 +622,8 @@ export class Game {
         this.onCraftRequest();
         return;
       case 'home':
-        // The Home button's pad twin: only while he is deep (when the button shows), never while paused.
-        if (this.paused || !this.deep) return;
+        // The Home button's pad twin: only while the button shows, never while paused.
+        if (this.paused || !this.homeOffered()) return;
         this.active();
         this.onHomeRequest();
         return;

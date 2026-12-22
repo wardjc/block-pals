@@ -154,9 +154,9 @@ export class Pal {
         return;
       case 'homeLift':
         // He was lifted to the surface: Pip joins him there on the next update (never left behind),
-        // and says they are back in the daylight.
+        // and says they are back in the daylight (in the sky they never left it, so he says nothing).
         this.liftPending = true;
-        this.speak('backUp', true);
+        if (!e.sky) this.speak('backUp', true);
         return;
       case 'idle': {
         const instead = this.idleLine(e.n ?? 0);

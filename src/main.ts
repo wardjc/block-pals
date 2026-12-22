@@ -6,7 +6,8 @@ import { STAR_BLOCKS } from './core/mythical';
 import { skyOpen, starsWon } from './core/skyGate';
 import { readLandMark, setLand } from './core/skySave';
 import { DinoHerd } from './game/dinos';
-import { LandTab, makeLandSave, mayTravel, openLand } from './game/land';
+import { LandTab, makeLandSave, mayTravel, LandMoved, openLand } from './game/land';
+import { SkyHome } from './game/skyHome';
 import { ArchWalk, noteArrival, takeArrival, travel, travelAbandoned } from './game/travel';
 import { DinoView } from './render/dinoView';
 import { SkyArch, archFits, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
@@ -102,7 +103,13 @@ const genStart = performance.now();
 const skyFail = location.search.includes('debug') ? new URLSearchParams(location.search).get('skyfail') : null;
 const generate: typeof generateAsync = ((s: number, opts?: Parameters<typeof generateAsync>[1]) => (
   skyFail === 'make' && opts?.land === 'sky' ? Promise.reject(new Error('skyfail')) : generateAsync(s, opts))) as typeof generateAsync;
-const opened = await openLand({ storage, saved, generate, onFallback: reason => console.warn(`Block Pals: generating on the main thread (${reason})`) });
+const opened = await openLand({
+  storage, saved, trips: bootTrips, generate, onFallback: reason => console.warn(`Block Pals: generating on the main thread (${reason})`),
+}).catch((e: unknown) => {
+  if (!(e instanceof LandMoved)) throw e;
+  window.location.reload(); // he travelled in another tab while this one was loading: start again from what that one saved
+  return new Promise<never>(() => {});
+});
 const genMs = performance.now() - genStart;
 const { land, seed, loaded, generated, sky } = opened;
 /** Home has the village, the tower, the herd, the grumps and the caves; the sky islands have none of them. */
@@ -450,10 +457,10 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
 const homeFade = new HomeFade(document.getElementById('ui')!);
 game.grumpActionsPaused = () => game.paused || hud.blockingOverlayOpen || hud.breakOpen || homeFade.running;
 function startHomeLift(): void {
-  if (!game.isDeep() || homeFade.running || game.paused || hud.blockingOverlayOpen) return;
+  if (!game.homeOffered() || homeFade.running || game.paused || hud.blockingOverlayOpen) return;
   cancelPress(); // A captured canvas pointer can still release through the fade.
   if (pendingPip === 'goUp') pendingPip = null;
-  caveLines.length = 0;
+  if (atHome) caveLines.length = 0; // the sky's own lines are still true afterwards
   if (leadHome.state === 'leading') pal.setLead(null);
   leadHome.reset();
   homeRoute = null;
@@ -462,6 +469,12 @@ function startHomeLift(): void {
   game.player.setStick(0, 0);
   homeFade.start(() => {
     if (!game.goHome()) return;
+    if (!atHome && archCell) {
+      // He and the camera face the arch, so he sees at once where he is.
+      const p = game.player.pos;
+      game.player.heading = p.z > archCell[2] + 0.5 ? Math.PI : 0;
+      scene.rig.yaw = game.player.heading;
+    }
     // Pip joins him (the homeLift event) and the camera jumps with him behind the fade.
     scene.snapFollow();
     viewDistance.pause(2); // the frames round the lift are not the tablet's real speed
@@ -1307,6 +1320,12 @@ function goThroughArch(): void {
     pal.react('noPath');
   });
 }
+/** In the sky the Home button brings him back to the return arch: he may have dug the bridge or the steps away. */
+const skyHome = atHome ? null : new SkyHome(world, () => {
+  if (!archCell || !archFits(world, archCell)) arch.place(archCell = findArch());
+  return archCell!; // in the sky findArch always answers
+});
+game.skyHome = skyHome;
 function updateArch(dt: number, seconds: number): void {
   arch.update(seconds, scene.camera.position, game.player.pos);
   archClock += dt;
@@ -1667,7 +1686,8 @@ function frame(now: number): void {
   sparkles.update(dt);
   chestReveal.update(dt);
   homeFade.update(rawMs / 1000);
-  hud.setHomeVisible(game.isDeep() && !homeFade.running);
+  if (archCell) skyHome?.update(dt, game.player.feetCell(), archCell);
+  hud.setHomeVisible(game.homeOffered() && !homeFade.running);
   updateShimmer(dt);
   // Usage is counted once a second, not every frame (it caps each tick at 5 s anyway).
   usageMs += rawMs;
