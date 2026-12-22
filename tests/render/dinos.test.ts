@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  animateDino, DINO_KINDS, DINO_LEGS, DINO_MAX_HEIGHT, DINO_PARTS, DINO_VARIANTS, disposeDinoGeometry, makeDino,
+  animateDino, DINO_KINDS, DINO_LEGS, DINO_MAX_HEIGHT, DINO_MAX_TRIANGLES, DINO_PARTS, DINO_VARIANTS, disposeDinoGeometry, makeDino,
   type DinoState,
 } from '../../src/render/dinos';
 
@@ -36,15 +36,16 @@ describe('dinosaur models', () => {
     });
   });
 
-  it('are one mesh per named part, with one material between them all and a modest triangle count', () => {
+  it('are one mesh per named part, with one material between them all and at most 2,000 triangles', () => {
     const materials = new Set<unknown>();
     each((kind, v) => {
       const all = meshes(makeDino(kind, v));
       expect(all.map(m => m.name).sort()).toEqual([...DINO_PARTS].sort());
       expect(all).toHaveLength(8);
       for (const m of all) materials.add(m.material);
-      expect(all.reduce((n, m) => n + m.geometry.index!.count / 3, 0), kind).toBeLessThan(9000);
+      expect(all.reduce((n, m) => n + m.geometry.index!.count / 3, 0), kind).toBeLessThanOrEqual(2000);
     });
+    expect(DINO_MAX_TRIANGLES).toBe(2000);
     expect(materials.size).toBe(1);
   });
 

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Baby dinosaurs for the sky islands. Like the people and the farm animals they are made of blocks,
@@ -17,6 +16,8 @@ export type DinoState = 'idle' | 'walk' | 'happy';
 export const DINO_KINDS: readonly DinoKind[] = ['longneck', 'threehorn', 'plateback'];
 export const DINO_VARIANTS = 3;
 export const DINO_MAX_HEIGHT = 1.8;
+/** Triangles a single dinosaur may cost: several are in view at once on a slow tablet. */
+export const DINO_MAX_TRIANGLES = 2000;
 export const DINO_LEGS = ['legFL', 'legFR', 'legBL', 'legBR'] as const;
 /** The parts that are meshes: one draw call each. */
 export const DINO_PARTS = ['body', 'head', 'eyes', 'tail', ...DINO_LEGS] as const;
@@ -26,8 +27,9 @@ type Vec = [number, number, number];
 /**
  * A soft-edged block: size, colour, centre (whole-model coordinates), roundness (0 a box, 0.5 an egg),
  * turn about x and z.
+ * `detail` is how many strips each face has (12 x detail² triangles at most, before the hidden ones are dropped).
  */
-interface Blob { size: Vec; colour: number; at: Vec; round: number; rx: number; rz: number }
+interface Blob { size: Vec; colour: number; at: Vec; round: number; rx: number; rz: number; detail: number }
 
 interface Coat { skin: number; belly: number; spots: number; feet: number; trim: number; blush: number }
 interface Plan {
@@ -44,28 +46,28 @@ const CREAM = 0xfff3d6;
 const SMILE = 0x7d3344;
 
 const blob = (w: number, h: number, d: number, colour: number, x: number, y: number, z: number,
-  round = 0.36, rx = 0, rz = 0): Blob =>
-  ({ size: [w, h, d], colour, at: [x, y, z], round, rx, rz });
+  round = 0.36, rx = 0, rz = 0, detail = Math.max(w, h, d) > 0.7 ? 4 : Math.max(w, h, d) > 0.42 ? 3 : 2): Blob =>
+  ({ size: [w, h, d], colour, at: [x, y, z], round, rx, rz, detail });
 
 const SIDES = [-1, 1] as const;
 
 /** Big eyes that wrap round the front corners of the head, so they show from the front AND the side. */
 function eyesFor(x: number, y: number, z: number): Blob[] {
   return SIDES.flatMap(s => [
-    blob(0.16, 0.21, 0.12, COCOA, s * x, y, z, 0.4),
+    blob(0.16, 0.21, 0.12, COCOA, s * x, y, z, 0.4, 0, 0, 4),
     blob(0.066, 0.075, 0.03, WHITE, s * x - 0.022, y + 0.042, z + 0.055, 0.42),
-    blob(0.032, 0.034, 0.03, WHITE, s * x + 0.016, y - 0.036, z + 0.051, 0.42),
-    blob(0.03, 0.065, 0.05, WHITE, s * (x + 0.072), y + 0.042, z + 0.005, 0.42),
+    blob(0.032, 0.034, 0.03, WHITE, s * x + 0.016, y - 0.036, z + 0.051, 0.2, 0, 0, 1),
+    blob(0.03, 0.065, 0.05, WHITE, s * (x + 0.072), y + 0.042, z + 0.005, 0.2, 0, 0, 1),
   ]);
 }
 
 /** Two dots of a nose, a smile that turns up at the ends, and rosy cheeks. `z` is the front of the muzzle. */
 function muzzle(y: number, z: number, blush: number, cheekX: number, cheekZ: number): Blob[] {
   return [
-    blob(0.15, 0.04, 0.03, SMILE, 0, y - 0.06, z, 0.4),
+    blob(0.15, 0.04, 0.03, SMILE, 0, y - 0.06, z, 0.2, 0, 0, 1),
     ...SIDES.flatMap(s => [
-      blob(0.09, 0.04, 0.03, SMILE, s * 0.096, y - 0.037, z - 0.004, 0.4, 0, s * 0.75),
-      blob(0.028, 0.034, 0.02, SMILE, s * 0.05, y + 0.06, z - 0.004, 0.45),
+      blob(0.09, 0.04, 0.03, SMILE, s * 0.096, y - 0.037, z - 0.004, 0.2, 0, s * 0.75, 1),
+      blob(0.028, 0.034, 0.02, SMILE, s * 0.05, y + 0.06, z - 0.004, 0.2, 0, 0, 1),
       blob(0.13, 0.1, 0.13, blush, s * cheekX, y + 0.02, cheekZ, 0.42),
     ]),
   ];
@@ -93,7 +95,7 @@ function longneck(c: Coat): Plan {
   return {
     body: [
       blob(0.7, 0.56, 0.9, c.skin, 0, 0.58, -0.08),
-      blob(0.54, 0.4, 0.74, c.belly, 0, 0.46, -0.02),
+      blob(0.54, 0.36, 0.72, c.belly, 0, 0.45, -0.06, 0.36, 0, 0, 2),
       blob(0.13, 0.11, 0.2, c.trim, 0, 0.865, 0.06),
       blob(0.14, 0.12, 0.2, c.trim, 0, 0.865, -0.18),
       blob(0.12, 0.1, 0.17, c.trim, 0, 0.82, -0.4),
@@ -104,10 +106,10 @@ function longneck(c: Coat): Plan {
       ]),
     ],
     head: [
-      blob(0.4, 0.44, 0.4, c.skin, 0, 0.86, 0.3, 0.4, 0.3),
-      blob(0.33, 0.5, 0.32, c.skin, 0, 1.1, 0.39, 0.4, 0.14),
+      blob(0.4, 0.44, 0.4, c.skin, 0, 0.86, 0.3, 0.4, 0.3, 0, 3),
+      blob(0.33, 0.5, 0.32, c.skin, 0, 1.1, 0.39, 0.4, 0.14, 0, 2),
       blob(0.23, 0.62, 0.08, c.belly, 0, 0.98, 0.53, 0.4, 0.1),
-      blob(0.62, 0.48, 0.54, c.skin, 0, 1.44, 0.47),
+      blob(0.62, 0.48, 0.54, c.skin, 0, 1.44, 0.47, 0.36, 0, 0, 4),
       blob(0.46, 0.25, 0.22, c.belly, 0, 1.34, 0.71),
       blob(0.13, 0.1, 0.18, c.trim, 0, 1.685, 0.46),
       blob(0.12, 0.17, 0.1, c.trim, 0, 1.52, 0.2),
@@ -130,12 +132,12 @@ function threehorn(c: Coat): Plan {
   // Scallops round the edge of the frill.
   const scallops = [-100, -67, -33, 0, 33, 67, 100].map(deg => {
     const a = (deg * Math.PI) / 180;
-    return blob(0.2, 0.2, 0.13, c.trim, Math.sin(a) * 0.46, 0.83 + Math.cos(a) * 0.4, 0.2, 0.45);
+    return blob(0.2, 0.2, 0.09, c.trim, Math.sin(a) * 0.47, 0.83 + Math.cos(a) * 0.41, 0.205, 0.45);
   });
   return {
     body: [
       blob(0.74, 0.56, 0.88, c.skin, 0, 0.53, -0.18),
-      blob(0.58, 0.4, 0.74, c.belly, 0, 0.42, -0.13),
+      blob(0.58, 0.36, 0.72, c.belly, 0, 0.41, -0.17, 0.36, 0, 0, 2),
       ...SIDES.flatMap(s => [
         blob(0.06, 0.18, 0.19, c.spots, s * 0.355, 0.6, -0.24),
         blob(0.06, 0.12, 0.12, c.spots, s * 0.35, 0.55, -0.44),
@@ -147,7 +149,7 @@ function threehorn(c: Coat): Plan {
       ...scallops,
       blob(0.98, 0.86, 0.16, c.spots, 0, 0.83, 0.21, 0.44),
       blob(0.8, 0.7, 0.1, c.belly, 0, 0.84, 0.27, 0.44),
-      blob(0.7, 0.54, 0.5, c.skin, 0, 0.72, 0.46),
+      blob(0.7, 0.54, 0.5, c.skin, 0, 0.72, 0.46, 0.36, 0, 0, 4),
       blob(0.5, 0.27, 0.24, c.belly, 0, 0.59, 0.7),
       blob(0.13, 0.2, 0.13, CREAM, 0, 0.765, 0.765, 0.46, 0.35), // button horn on the nose
       ...SIDES.flatMap(s => [
@@ -174,7 +176,7 @@ function plateback(c: Coat): Plan {
   return {
     body: [
       blob(0.76, 0.66, 0.98, c.skin, 0, 0.59, -0.13, 0.4),
-      blob(0.6, 0.4, 0.8, c.belly, 0, 0.44, -0.07),
+      blob(0.6, 0.38, 0.78, c.belly, 0, 0.43, -0.11, 0.36, 0, 0, 2),
       plate(0.28, 0.92, 0.14),
       plate(0.38, 1.02, -0.14),
       plate(0.3, 0.91, -0.43),
@@ -185,7 +187,7 @@ function plateback(c: Coat): Plan {
     ],
     head: [
       blob(0.42, 0.36, 0.34, c.skin, 0, 0.62, 0.32),
-      blob(0.62, 0.5, 0.52, c.skin, 0, 0.78, 0.58),
+      blob(0.62, 0.5, 0.52, c.skin, 0, 0.78, 0.58, 0.36, 0, 0, 5),
       blob(0.46, 0.25, 0.22, c.belly, 0, 0.67, 0.83),
       plate(0.2, 1.04, 0.53),
       ...muzzle(0.675, 0.937, c.blush, 0.25, 0.785),
@@ -208,28 +210,94 @@ const PLANS: Record<DinoKind, (coat: Coat) => Plan> = { longneck, threehorn, pla
 
 const material = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-/** Merges blobs into one geometry whose origin is `pivot`. */
-function mergeBlobs(blobs: readonly Blob[], pivot: Vec): THREE.BufferGeometry {
+/** A unit box with soft edges and smooth normals. */
+function softBox({ size, round, detail }: Blob): THREE.BufferGeometry {
+  // A thin block (a spot, a plate, the frill) needs no strips across its thickness.
+  const middle = [...size].sort((a, b) => a - b)[1];
+  const thin = size.map(s => s < middle * 0.66);
+  const strips = thin.map(t => (t ? 1 : detail));
+  const g = new THREE.BoxGeometry(1, 1, 1, strips[0], strips[1], strips[2]);
+  g.deleteAttribute('uv');
+  const p = g.attributes.position, n = g.attributes.normal;
+  const v = new THREE.Vector3();
+  const core = 0.5 - round;
+  // Each point is pushed out from the corner of a smaller box, so all the strips go into the curves,
+  // and the normals follow the true curve: that is what hides how few triangles there are.
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const side = v.toArray().map(q => (Math.abs(q) < 1e-6 ? 0 : Math.sign(q)));
+    const out = v.clone().normalize();
+    n.setXYZ(i, out.x, out.y, out.z);
+    // The rim of a thin block keeps its full outline instead of being rounded away.
+    out.fromArray(v.toArray().map((q, axis) => (thin[axis] ? q * 0.4 : q))).normalize();
+    const at = out.toArray().map((q, axis) =>
+      side[axis] * core + (thin[axis] ? side[axis] * Math.max(0.55, Math.abs(q)) : q) * round);
+    p.setXYZ(i, at[0], at[1], at[2]);
+  }
+  return g;
+}
+
+/** The flat faces of a soft box as (nx, ny, nz, distance): a point behind all of them is inside it. */
+function facesOf(g: THREE.BufferGeometry): Float32Array {
+  const p = g.attributes.position, index = g.index!.array;
+  const out = new Float32Array((index.length / 3) * 4);
+  const plane = new THREE.Plane();
+  const corner = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+  for (let t = 0; t < index.length; t += 3) {
+    corner.forEach((c, i) => c.fromBufferAttribute(p, index[t + i]));
+    plane.setFromCoplanarPoints(...corner);
+    out.set([plane.normal.x, plane.normal.y, plane.normal.z, plane.constant], (t / 3) * 4);
+  }
+  return out;
+}
+
+/**
+ * Merges blobs into one geometry whose origin is `pivot`, leaving out triangles buried in another blob
+ * or in `backing` (blobs of the part this one sits on).
+ */
+function mergeBlobs(blobs: readonly Blob[], pivot: Vec, backing: readonly Blob[] = []): THREE.BufferGeometry {
   const colour = new THREE.Color();
-  const parts = blobs.map(b => {
-    // Small blocks need fewer corners.
-    const rounded = new RoundedBoxGeometry(1, 1, 1, Math.max(...b.size) > 0.3 ? 2 : 1, b.round);
-    rounded.deleteAttribute('uv');
-    const g = mergeVertices(rounded);
-    rounded.dispose();
-    // Rounding before stretching keeps thin blocks (frill, plates, spots) round as well.
-    g.scale(...b.size);
-    g.rotateX(b.rx).rotateZ(b.rz);
-    g.translate(b.at[0] - pivot[0], b.at[1] - pivot[1], b.at[2] - pivot[2]);
+  const v = new THREE.Vector3();
+  const solids = [...blobs, ...backing];
+  const softs = solids.map(softBox);
+  const faces = softs.map(facesOf);
+  const places = solids.map(b => new THREE.Matrix4().makeTranslation(...b.at)
+    .multiply(new THREE.Matrix4().makeRotationZ(b.rz)).multiply(new THREE.Matrix4().makeRotationX(b.rx))
+    .scale(new THREE.Vector3(...b.size)));
+  const inverses = places.map(m => m.clone().invert());
+  const inside = (i: number, x: number, y: number, z: number): boolean => {
+    v.set(x, y, z).applyMatrix4(inverses[i]);
+    if (Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) > 0.5) return false;
+    const f = faces[i];
+    for (let k = 0; k < f.length; k += 4) if (f[k] * v.x + f[k + 1] * v.y + f[k + 2] * v.z + f[k + 3] > 0) return false;
+    return true;
+  };
+
+  const parts = blobs.map((b, self) => {
+    const soft = softs[self];
+    soft.applyMatrix4(places[self]);
+    const p = soft.attributes.position;
+    // Blobs are convex, so a triangle with all its corners inside one is wholly hidden by it.
+    const buried = solids.map((_, i) => Array.from({ length: p.count },
+      (_unused, k) => i !== self && inside(i, p.getX(k), p.getY(k), p.getZ(k))));
+    const index = soft.index!.array;
+    const kept: number[] = [];
+    for (let t = 0; t < index.length; t += 3) {
+      const [i, j, k] = [index[t], index[t + 1], index[t + 2]];
+      if (!buried.some(h => h[i] && h[j] && h[k])) kept.push(i, j, k);
+    }
+    soft.setIndex(kept);
     colour.set(b.colour);
-    const n = g.attributes.position.count;
-    const colours = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) colour.toArray(colours, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    const colours = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) colour.toArray(colours, i * 3);
+    soft.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    const g = mergeVertices(soft);
     return g;
   });
+  for (const g of softs) g.dispose();
   const merged = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
+  merged.translate(-pivot[0], -pivot[1], -pivot[2]);
   merged.computeBoundingBox();
   merged.computeBoundingSphere();
   return merged;
@@ -254,7 +322,7 @@ function modelFor(kind: DinoKind, variant: number): Model {
       geometry: {
         body: mergeBlobs(plan.body, plan.pivots.body),
         head: mergeBlobs(plan.head, plan.pivots.head),
-        eyes: mergeBlobs(plan.eyes, plan.pivots.eyes),
+        eyes: mergeBlobs(plan.eyes, plan.pivots.eyes, plan.head),
         tail: mergeBlobs(plan.tail, plan.pivots.tail),
         leg: mergeBlobs(leg, [0, h, 0]),
       },
