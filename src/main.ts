@@ -217,12 +217,17 @@ for (const house of village.houses) {
 const wizardView = new WizardView(
   scene.scene, { x: tower.wizardSpot[0], y: tower.wizardSpot[1], z: tower.wizardSpot[2] },
   { x: tower.doorInside[0] + 0.5, z: tower.doorInside[2] + 0.5 },
-  tower.floors[0].ceilingY - tower.floors[0].y, // his hop never lifts the hat into the slab
+  tower.floors[0] ? tower.floors[0].ceilingY - tower.floors[0].y : 3, // his hop never lifts the hat into the slab (no tower in the sky)
 );
 const beacon = new Beacon(scene.scene, tower.beacon);
 if (!atHome) { wizardView.group.visible = false; beacon.sprite.visible = false; }
 const dinoView = game.dinos && new DinoView(scene.scene, game.dinos.dinos);
 const arch = new SkyArch(scene.scene);
+if (arrived) {
+  // Just through the arch: he faces out into the land with the arch out of the camera's way (home: the tower; sky: the islands).
+  scene.rig.yaw = atHome ? Math.atan2(-5, 8) : Math.PI + 0.6;
+  game.player.heading = scene.rig.yaw;
+}
 const edgeMarker = new EdgeMarker(document.getElementById('ui')!);
 let pipHop = 0; // seconds into the happy hop; 0 = not hopping
 const BUBBLE_WORDS: Partial<Record<LineKey, string>> = { hello: 'Hi!', welcomeBack: 'Hi!', crafted: 'Yay!', collectedFirst: 'Yay!', upYouCome: 'Up!' };
