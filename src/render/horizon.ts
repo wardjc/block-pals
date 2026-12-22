@@ -43,6 +43,9 @@ const COLOUR: Partial<Record<BlockId, Rgb>> = {
   [BlockId.WoolBlue]: [65, 114, 220],
   [BlockId.WoolYellow]: [243, 198, 50],
   [BlockId.MossyBricks]: [110, 130, 90],
+  [BlockId.Cloud]: [246, 249, 255],
+  [BlockId.CloudFloor]: [232, 240, 252],
+  [BlockId.Diamond]: [140, 215, 245],
 };
 
 export function horizonColour(id: BlockId): Rgb {

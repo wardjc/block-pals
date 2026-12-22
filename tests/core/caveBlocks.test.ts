@@ -18,7 +18,7 @@ describe('cave block ids', () => {
       BlockId.MossyBricks, BlockId.Chest, BlockId.ChestOpen, BlockId.RuinCrystal,
     ]).toEqual([56, 57, 58, 59, 60, 61, 62, 63, 64]);
     for (let id = 65; id <= 71; id++) expect(ids, `id ${id}`).not.toContain(id);
-    expect(Math.max(...ids)).toBe(64);
+    expect(Math.max(...ids.filter(id => id <= 71))).toBe(64); // the sky blocks (72 up) come after
   });
 
   test('every cave block is a solid full cube (no new mesher shapes)', () => {

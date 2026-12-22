@@ -21,7 +21,7 @@ export type TileName =
   | 'carrot0' | 'carrot1' | 'carrot2' | 'carrot3'
   | 'potato0' | 'potato1' | 'potato2' | 'potato3'
   | MythicalTile
-  | CaveTile | StarTile;
+  | CaveTile | StarTile | 'skyCloud' | 'skyFloor' | 'diamond';
 
 export const TILE_NAMES: TileName[] = [
   'grassTop', 'grassSide', 'dirt', 'stone', 'woodSide', 'woodTop', 'leaves',
@@ -34,6 +34,8 @@ export const TILE_NAMES: TileName[] = [
   ...MYTHICAL_TILES,
   ...CAVE_TILES,
   ...STAR_TILES,
+  // The sky land (appended: existing tile positions never move).
+  'skyCloud', 'skyFloor', 'diamond',
 ];
 const ROWS = Math.ceil(TILE_NAMES.length / COLS);
 export const ATLAS_COLS = COLS;
@@ -171,6 +173,34 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
     return;
   }
   switch (name) {
+    case 'skyCloud':
+      // Soft white puffs with pale blue shading underneath: bright, never grey.
+      px(ctx, '#f7faff', 0, 0, TILE, TILE);
+      for (const [x, y, w, h] of [[1, 2, 6, 4], [9, 1, 6, 3], [4, 8, 8, 4], [0, 11, 5, 4], [11, 9, 5, 5]]) {
+        px(ctx, '#ffffff', x, y, w, h);
+        px(ctx, '#e6eefb', x, y + h - 1, w, 1);
+      }
+      for (const [x, y] of [[3, 6], [12, 5], [7, 13], [14, 14]]) px(ctx, '#dfe9fa', x, y, 2, 1);
+      break;
+    case 'diamond':
+      // Bands of ever paler blue round a bright middle, cut by facet lines: bright everywhere, never dark.
+      for (let y = 0; y < TILE; y++) {
+        for (let x = 0; x < TILE; x++) {
+          const d = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+          px(ctx, d <= 3 ? '#ffffff' : d <= 6 ? '#d9f7ff' : d <= 9 ? '#a6e8fb' : d <= 12 ? '#79d6f3' : '#62c4ea', x, y);
+          if (x === y || x + y === 15) px(ctx, d <= 9 ? '#f2fcff' : '#8fdcf5', x, y);
+        }
+      }
+      for (const [x, y] of [[3, 2], [12, 4], [6, 11], [13, 13], [1, 9]]) px(ctx, '#ffffff', x, y);
+      break;
+    case 'skyFloor':
+      // A little bluer than cloud, with soft ripples, so it reads as the sea of cloud below the islands.
+      px(ctx, '#e4eefb', 0, 0, TILE, TILE);
+      for (let y = 0; y < TILE; y += 4) {
+        px(ctx, '#f3f8ff', (y * 3) % 8, y, 8, 2);
+        px(ctx, '#d3e2f6', (y * 5 + 6) % 16, y + 2, 5, 1);
+      }
+      break;
     case 'farmTop':
       noisy(ctx, '#5b3a20', 21, 0.18);
       for (let y = 0; y < TILE; y++) {
@@ -470,6 +500,9 @@ export function tileFor(id: BlockId, face: Face): TileName {
     case BlockId.CrystalPink: return 'crystalPink';
     case BlockId.CrystalGreen: return 'crystalGreen';
     case BlockId.RuinCrystal: return 'ruinCrystal';
+    case BlockId.Cloud: return 'skyCloud';
+    case BlockId.CloudFloor: return 'skyFloor';
+    case BlockId.Diamond: return 'diamond';
     case BlockId.GemOre: return 'gemOre';
     case BlockId.MossyBricks: return 'mossyBricks';
     case BlockId.Chest: return face === 'top' || face === 'bottom' ? 'chestTop' : 'chestSide';

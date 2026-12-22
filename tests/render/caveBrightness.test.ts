@@ -78,8 +78,8 @@ describe('cave tiles', () => {
     expect(TILE_NAMES.slice(46, 56)).toEqual(CAVE_TILES);
     expect(TILE_NAMES.indexOf('lamp')).toBe(16);
     expect(TILE_NAMES.indexOf('mirror')).toBe(45);
-    expect(ATLAS_ROWS).toBe(16);
-    expect(TILE_NAMES.length).toBe(64);
+    expect(ATLAS_ROWS).toBe(17);
+    expect(TILE_NAMES.length).toBe(67); // the caves' ten, the Star prizes, then the sky tiles
     expect(TILE_NAMES.length).toBeLessThanOrEqual(ATLAS_COLS * ATLAS_ROWS);
   });
 

@@ -29,7 +29,7 @@ describe('mythical block ids', () => {
 
   test('36..39 stay unused; Star prizes and caves follow (see caveBlocks.test.ts)', () => {
     for (const id of [36, 37, 38, 39]) expect(Object.hasOwn(BLOCKS, id)).toBe(false);
-    expect(Math.max(...Object.keys(BLOCKS).map(Number))).toBe(64);
+    expect(Math.max(...Object.keys(BLOCKS).map(Number).filter(id => id <= 71))).toBe(64); // the sky blocks (72 up) come after
   });
 
   test('MYTHICAL holds the eight in the fixed order', () => {

@@ -16,12 +16,13 @@ describe('block id ranges and the atlas, with the caves blocks added', () => {
     expect([...MYTHICAL]).toEqual([40, 41, 42, 43, 44, 45, 46, 47]);
     for (let id = 56; id <= 64; id++) expect(ids, `id ${id}`).toContain(id);
     for (let id = 65; id <= 71; id++) expect(ids, `id ${id}`).not.toContain(id);
-    expect(Math.max(...ids)).toBe(BlockId.RuinCrystal);
+    expect(ids.filter(id => id < 65)).toHaveLength(ids.length - 3); // only the sky blocks (72 to 74) come after the caves
+    expect(Math.max(...ids)).toBe(BlockId.Diamond);
     expect(BlockId.MagicMirror).toBe(47);
   });
 
-  test('the atlas has 16 rows including the two Star prize rows', () => {
-    expect(ATLAS_ROWS).toBe(16);
+  test('the atlas has 17 rows: the two Star prize rows and the sky row', () => {
+    expect(ATLAS_ROWS).toBe(17);
   });
 
   test('BlockDef.light is set on the wizard\'s three lights and the five cave glow blocks (the Lamp is not one of them)', () => {

@@ -1,3 +1,4 @@
+import { generateSky, type SkyLayout } from '../core/sky';
 import { World } from '../core/world';
 import { generateWorld, type GeneratedWorld } from '../core/worldgen';
 
@@ -7,16 +8,18 @@ import { generateWorld, type GeneratedWorld } from '../core/worldgen';
  * layouts. Vite builds this file into its own chunk, which the PWA precaches, so it works offline.
  * Without Worker support, or if the worker fails, the same function runs on the main thread.
  */
-export interface GenRequest { seed: number }
+export type GenLand = 'home' | 'sky';
+/** `land` is the home meadow when missing (the first version of this message had only a seed). */
+export interface GenRequest { seed: number; land?: GenLand }
 export type GenReply =
-  | { ok: true; buffer: ArrayBuffer; size: [number, number, number]; layout: Omit<GeneratedWorld, 'world'>; ms: number }
+  | { ok: true; buffer: ArrayBuffer; size: [number, number, number]; layout: Omit<GeneratedWorld, 'world'> & { sky?: SkyLayout }; ms: number }
   | { ok: false; error: string };
 
 /** The worker's whole job, exposed so a test can run it in-process with a fake postMessage. */
 export function handleGenRequest(req: GenRequest, post: (reply: GenReply, transfer: Transferable[]) => void, now: () => number = () => performance.now()): void {
   try {
     const t0 = now();
-    const { world, ...layout } = generateWorld(req.seed);
+    const { world, ...layout } = req.land === 'sky' ? generateSky(req.seed) : generateWorld(req.seed);
     const cells = world.buffer;
     // The buffer is exactly the world (World allocates its own), so the whole ArrayBuffer can move.
     const buffer = cells.byteOffset === 0 && cells.byteLength === cells.buffer.byteLength
@@ -28,7 +31,7 @@ export function handleGenRequest(req: GenRequest, post: (reply: GenReply, transf
 }
 
 /** Turns a worker reply back into the generated world (the buffer becomes the world's cells, no copy). */
-export function worldFromReply(reply: GenReply): GeneratedWorld {
+export function worldFromReply(reply: GenReply): GeneratedWorld & { sky?: SkyLayout } {
   if (!reply.ok) throw new Error(`world generation failed in the worker: ${reply.error}`);
   const [sx, sy, sz] = reply.size;
   const world = World.fromBuffer(sx, sy, sz, new Uint8Array(reply.buffer));
@@ -48,6 +51,8 @@ export interface GenerateOptions {
   makeWorker?: () => WorkerLike | null;
   /** Called when the worker could not be used, with the reason (the main thread then generates). */
   onFallback?: (reason: string) => void;
+  /** Which land to make; the home meadow when missing. */
+  land?: GenLand;
 }
 
 const defaultWorker = (): WorkerLike | null => {
@@ -59,10 +64,13 @@ const defaultWorker = (): WorkerLike | null => {
  * The generated world, made in a worker when one can run, else on the main thread. A worker error
  * (or a failed reply) falls back to the main thread too, so the world always loads.
  */
-export function generateAsync(seed: number, opts: GenerateOptions = {}): Promise<GeneratedWorld> {
-  const fallback = (reason: string): GeneratedWorld => {
+export function generateAsync(seed: number, opts: GenerateOptions & { land: 'sky' }): Promise<GeneratedWorld & { sky: SkyLayout }>;
+export function generateAsync(seed: number, opts?: GenerateOptions): Promise<GeneratedWorld>;
+export function generateAsync(seed: number, opts: GenerateOptions = {}): Promise<GeneratedWorld & { sky?: SkyLayout }> {
+  const land: GenLand = opts.land ?? 'home';
+  const fallback = (reason: string): GeneratedWorld & { sky?: SkyLayout } => {
     opts.onFallback?.(reason);
-    return generateWorld(seed);
+    return land === 'sky' ? generateSky(seed) : generateWorld(seed);
   };
   let worker: WorkerLike | null;
   try {
@@ -72,9 +80,9 @@ export function generateAsync(seed: number, opts: GenerateOptions = {}): Promise
   }
   if (!worker) return Promise.resolve(fallback('Worker is not available'));
   const w = worker;
-  return new Promise<GeneratedWorld>(resolve => {
+  return new Promise<GeneratedWorld & { sky?: SkyLayout }>(resolve => {
     let done = false;
-    const finish = (value: () => GeneratedWorld): void => {
+    const finish = (value: () => GeneratedWorld & { sky?: SkyLayout }): void => {
       if (done) return;
       done = true;
       try { w.terminate(); } catch { /* already gone */ }
@@ -86,7 +94,7 @@ export function generateAsync(seed: number, opts: GenerateOptions = {}): Promise
       });
     };
     w.onerror = err => finish(() => fallback(`worker error: ${String((err as { message?: string })?.message ?? err)}`));
-    w.postMessage({ seed });
+    w.postMessage(land === 'sky' ? { seed, land } : { seed });
   });
 }
 
