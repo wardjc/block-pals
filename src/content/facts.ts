@@ -49,7 +49,7 @@ export const FACTS: Readonly<Record<string, Fact>> = {
   'meadow star': { name: 'Meadow star', fact: `${MAGIC} It is make-believe, and it is bright green like a summer meadow.` },
   'pearl star': { name: 'Pearl star', fact: `${MAGIC} Real pearls grow slowly inside oysters in the sea.` },
   'glowing mushroom': { name: 'Glowing mushroom', fact: 'A few real mushrooms glow in the dark. This one is make-believe, and it lights up the cave.' },
-  'blue crystal': { name: 'Blue crystal', fact: 'Real crystals grow slowly as minerals in water join together. This glowing blue one is make-believe.' },
+  'blue crystal': { name: 'Blue crystal', fact: 'Some real crystals grow slowly as minerals in water join together. This glowing blue one is make-believe.' },
   'pink crystal': { name: 'Pink crystal', fact: 'Many real crystals grow slowly inside rocks. This glowing pink one is make-believe.' },
   'green crystal': { name: 'Green crystal', fact: 'Some real crystals are green, like the gem called emerald. This glowing green one is make-believe.' },
   'mossy bricks': { name: 'Mossy bricks', fact: 'Moss is a tiny soft plant. It likes to grow on old bricks in damp, shady places.' },
