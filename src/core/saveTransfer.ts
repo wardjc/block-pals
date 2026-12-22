@@ -1,4 +1,5 @@
 import { applySave, inspectSave, LAND_KEY, LEGACY_SAVE_KEY, SAVE_KEY, SKY_KEY, V2_SAVE_KEY } from './save';
+import { landMarkText, parseLandMark } from './skySave';
 import { inspectSky } from './skySave';
 
 /**
@@ -347,8 +348,9 @@ export function commitImport(raw: string, deps: CommitDeps): CommitResult {
     }
     steps.push([SKY_KEY, deps.sky]);
   }
-  // After a load he is at home, whatever land the marker said before.
-  if (real && land !== null && land !== 'home') steps.push([LAND_KEY, 'home']);
+  // After a load he is at home, whatever land the marker said before. The trip count stays, so an old tab is still noticed.
+  const atHome = landMarkText({ ...parseLandMark(land), land: 'home' });
+  if (real && land !== null && land !== atHome) steps.push([LAND_KEY, atHome]);
   steps.push([mainKey, raw]);
   const touched: string[] = [];
   try {

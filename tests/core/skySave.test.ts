@@ -7,7 +7,7 @@ import { ItemId } from '../../src/core/items';
 import { STAR_BLOCKS } from '../../src/core/mythical';
 import { ALL_SAVE_KEYS, BAD_SKY_KEY, LEGACY_SAVE_KEY, SAVE_KEY, V2_SAVE_KEY, inspectSave, readSave, storeSave, type SaveData } from '../../src/core/save';
 import { transferResetKeys } from '../../src/core/saveTransfer';
-import { LAND_KEY, SKY_KEY, inspectSky, readLand, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type SkySave } from '../../src/core/skySave';
+import { LAND_KEY, SKY_KEY, inspectSky, readLand, readLandMark, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type SkySave } from '../../src/core/skySave';
 
 class MemStorage implements Storage {
   data: Map<string, string>;
@@ -312,6 +312,26 @@ describe('land marker', () => {
     for (const bad of ['Sky', '"sky"', '', '{}', 'sky ']) { s.data.set(LAND_KEY, bad); expect(readLand(s, open)).toBe('home'); }
     expect(setLand(s, 'home')).toBe(true);
     expect(s.getItem(LAND_KEY)).toBe('home');
+  });
+
+  test('counts the trips in the same value; an old plain marker is trip 0', () => {
+    const s = new MemStorage();
+    expect(readLandMark(s)).toEqual({ land: 'home', trips: 0 });
+    s.data.set(LAND_KEY, 'sky');
+    expect(readLandMark(s)).toEqual({ land: 'sky', trips: 0 });
+    expect(setLand(s, 'home', true)).toBe(true);
+    expect(setLand(s, 'sky', true)).toBe(true);
+    expect(s.getItem(LAND_KEY)).toBe('sky:2');
+    expect(readLand(s, open)).toBe('sky');
+    expect(setLand(s, 'home')).toBe(true); // put right, not a trip: the count stays
+    expect(s.getItem(LAND_KEY)).toBe('home:2');
+    for (const bad of ['sky:', 'sky:-1', 'sky:1.5', 'sky:x', 'sky:1:2', 'sky:9999999999999999', ':3']) {
+      s.data.set(LAND_KEY, bad);
+      expect(readLandMark(s), bad).toEqual({ land: 'home', trips: 0 });
+    }
+    s.failGet = () => true;
+    expect(readLandMark(s)).toBeNull();
+    expect(readLandMark(null)).toBeNull();
   });
 
   test('blocked storage never throws', () => {

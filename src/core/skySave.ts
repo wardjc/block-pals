@@ -141,18 +141,38 @@ export function skyUsable(storage: Storage | null): boolean {
   try { return gate(storage).ok; } catch { return false; }
 }
 
-/** Home for anything missing, damaged or not unlocked. Never throws. */
-export function readLand(storage: Storage | null, wizard: StarWins | WizardState): Land {
-  if (!storage) return 'home';
-  const r = readKey(storage, LAND_KEY);
-  return r.ok && r.raw === 'sky' && skyOpen(wizard) && skyUsable(storage) ? 'sky' : 'home';
+/** What the marker key says: the land, and how many trips through the arch there have been. */
+export interface LandMark { land: Land; trips: number }
+
+/** `sky:3` is the sky on the third trip. A plain `home` or `sky` is trip 0; anything else, or nothing, is home, trip 0. */
+export function parseLandMark(raw: string | null): LandMark {
+  const m = /^(home|sky)(?::(\d{1,15}))?$/.exec(raw ?? '');
+  return m ? { land: m[1] as Land, trips: Number(m[2] ?? 0) } : { land: 'home', trips: 0 };
 }
 
-/** Marks the land the next load opens in. False when the storage refuses. Never throws. */
-export function setLand(storage: Storage | null, land: Land): boolean {
+export const landMarkText = (m: LandMark): string => (m.trips > 0 ? `${m.land}:${m.trips}` : m.land);
+
+/** The marker as stored, whether or not that land is unlocked. Null when the storage cannot be read. Never throws. */
+export function readLandMark(storage: Storage | null): LandMark | null {
+  if (!storage) return null;
+  const r = readKey(storage, LAND_KEY);
+  return r.ok ? parseLandMark(r.raw) : null;
+}
+
+/** Home for anything missing, damaged or not unlocked. Never throws. */
+export function readLand(storage: Storage | null, wizard: StarWins | WizardState): Land {
+  return readLandMark(storage)?.land === 'sky' && skyOpen(wizard) && skyUsable(storage) ? 'sky' : 'home';
+}
+
+/**
+ * Marks the land the next load opens in. False when the storage refuses. Never throws. The trip count is kept, and goes
+ * up by one with `trip` (he went through the arch): land and count are one value, so they can never disagree.
+ */
+export function setLand(storage: Storage | null, land: Land, trip = false): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(LAND_KEY, land);
+    const { trips } = parseLandMark(storage.getItem(LAND_KEY));
+    storage.setItem(LAND_KEY, landMarkText({ land, trips: trips + (trip ? 1 : 0) }));
     return true;
   } catch {
     return false;

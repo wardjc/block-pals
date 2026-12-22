@@ -184,6 +184,17 @@ describe('restore', () => {
     }
   });
 
+  test('a load keeps the trip count, so a tab asleep since before it is still noticed', async () => {
+    const made = await buildBundle({ storage: device(51), now: () => 0, sha256, flush: () => true });
+    if (!made.ok) throw new Error('no bundle');
+    const dest = device(52);
+    dest.data.set(LAND_KEY, 'sky:3');
+    const r = await parse(made.text, dest);
+    if (!r.ok) throw new Error('parse');
+    expect(commitImport(r.raw, { storage: dest, sky: r.sky, stopAutosave: () => {} }).ok).toBe(true);
+    expect(dest.data.get(LAND_KEY)).toBe('home:3');
+  });
+
   test('never writes the v1 or v2 keys', async () => {
     const src = device(61);
     const made = await buildBundle({ storage: src, now: () => 0, sha256, flush: () => true });
