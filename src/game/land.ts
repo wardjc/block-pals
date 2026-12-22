@@ -45,6 +45,9 @@ const within = <T>(p: Promise<T>, ms: number): Promise<T> => new Promise<T>((res
   p.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e as Error); });
 });
 
+/** Thrown by openLand when he travelled in another tab while this one was loading: nothing was written; load again. */
+export class LandMoved extends Error {}
+
 /**
  * Opens the land the marker names. `saved` is the home save, read first: it holds the wizard's wins (which unlock the
  * sky) and the shared bag. If the sky cannot be opened, or could not be saved, the marker goes back to home and home
@@ -53,13 +56,20 @@ const within = <T>(p: Promise<T>, ms: number): Promise<T> => new Promise<T>((res
 export async function openLand(o: {
   storage: Storage | null; saved: SaveData | null; generate: Generate; onFallback?: (reason: string) => void;
   now?: () => number; limitMs?: number;
+  /** The trip count read BEFORE `saved` was (null: it could not be read). */
+  trips: number | null;
 }): Promise<OpenedLand> {
   const { storage, saved, generate, onFallback } = o;
   const now = o.now ?? Date.now;
+  const trips = o.trips ?? readLandMark(storage)?.trips ?? null;
+  /** He has been through the arch in another tab since `saved` was read, so its bag may be old. */
+  const moved = (): boolean => { const m = readLandMark(storage); return m !== null && trips !== null && m.trips !== trips; };
   if (saved && readLand(storage, saved.wizard ?? {}) === 'sky') {
     try {
-      return await openSky(storage, saved, seed => within(generate(seed, { land: 'sky', onFallback }), o.limitMs ?? SKY_OPEN_LIMIT_MS), now);
+      return await openSky(storage, saved, seed => within(generate(seed, { land: 'sky', onFallback }), o.limitMs ?? SKY_OPEN_LIMIT_MS), now,
+        () => moved() || readLandMark(storage)?.land === 'home');
     } catch (e) {
+      if (e instanceof LandMoved || moved()) throw new LandMoved();
       console.warn('Block Pals: the sky could not be opened, so home opens instead', e);
     }
   }
@@ -72,6 +82,7 @@ export async function openLand(o: {
 
 async function openSky(
   storage: Storage | null, home: SaveData, generate: (seed: number) => Promise<GeneratedWorld & { sky: SkyLayout }>, now: () => number,
+  moved: () => boolean,
 ): Promise<OpenedLand> {
   if (!skyUsable(storage)) throw new Error('the sky could not be saved');
   const stored = readStoredSky(storage);
@@ -84,6 +95,8 @@ async function openSky(
   // The home save's bag, flags and wizard with the sky's own edits, plants and place. The home animals and grumps stay at home.
   const { animals: _a, grumps: _g, friends: _f, grumpStats: _s, crops: _c, trees: _t, savedAt: _at, ...shared } = home;
   const loaded = applySave({ ...shared, edits: sky.edits, player: sky.player, crops: sky.crops, trees: sky.trees, savedAt: sky.savedAt }, now(), generated);
+  // Making the islands takes seconds. If he travelled in another tab meanwhile, this bag is old and must not be written.
+  if (moved()) throw new LandMoved();
   // Written once before he is let in, so he is never in a land that cannot save.
   if (!storeSky(storage, sky, home, loaded.inventory)) throw new Error('the sky could not be saved');
   return { land: 'sky', seed, generated, loaded, sky: generated.sky };

@@ -9,7 +9,7 @@ import { generateSky } from '../../src/core/sky';
 import { generateWorld } from '../../src/core/worldgen';
 import { DinoHerd } from '../../src/game/dinos';
 import { Game } from '../../src/game/game';
-import { LandTab, makeLandSave, mayTravel, openLand, type Land, type OpenedLand } from '../../src/game/land';
+import { LandMoved, LandTab, makeLandSave, mayTravel, openLand, type Land, type OpenedLand } from '../../src/game/land';
 import { newWizardState } from '../../src/game/wizardTrade';
 
 class Store {
@@ -33,7 +33,7 @@ let store: Store;
 const as = (s: Store): Storage => s as unknown as Storage;
 const generate = vi.fn(async (seed: number, opts?: { land?: Land }) => (opts?.land === 'sky' ? generateSky(seed) : generateWorld(seed)));
 const open = (over: object = {}): Promise<OpenedLand> =>
-  openLand({ storage: as(store), saved: readSave(as(store)), generate: generate as never, now: () => 2_000_000, ...over });
+  openLand({ storage: as(store), trips: readLandMark(as(store))?.trips ?? null, saved: readSave(as(store)), generate: generate as never, now: () => 2_000_000, ...over });
 
 beforeEach(() => {
   store = new Store();
@@ -96,6 +96,34 @@ describe('openLand', () => {
     store.setItem(LAND_KEY, 'sky');
     store.refuse = k => k === SKY_KEY;
     expect((await open()).land).toBe('home');
+  });
+});
+
+describe('he travels in another tab while this one is still loading', () => {
+  const during = (act: () => void) => ({
+    generate: async (s: number, p?: { land?: Land }) => { if (p?.land === 'sky') { act(); return generateSky(s); } return generateWorld(s); },
+  });
+  it.each([
+    ['sky, home', ['home']], ['sky, home, sky', ['home', 'sky']],
+  ] as const)('%s: the old bag is not written, and it loads again', async (_n, trips) => {
+    store.setItem(LAND_KEY, 'sky:1');
+    let after = new Map<string, string>();
+    await expect(open(during(() => {
+      storeSave(as(store), homeSave({ inventory: { [BlockId.Planks]: 5, [BlockId.Grass]: 9 }, order: [BlockId.Planks, BlockId.Grass] }));
+      for (const t of trips) setLand(as(store), t, true);
+      after = new Map(store.map);
+    }))).rejects.toBeInstanceOf(LandMoved);
+    expect(store.map).toEqual(after);
+    expect((await open()).loaded!.inventory.count(BlockId.Grass)).toBe(9);
+  });
+  it('nor does a failed sky mark home over the other tab\'s trip', async () => {
+    store.setItem(LAND_KEY, 'sky:1');
+    await expect(open(during(() => { setLand(as(store), 'home', true); setLand(as(store), 'sky', true); throw new Error('no'); }))).rejects.toBeInstanceOf(LandMoved);
+    expect(store.getItem(LAND_KEY)).toBe('sky:3');
+  });
+  it('a trip made between reading the save and opening counts too', async () => {
+    store.setItem(LAND_KEY, 'sky:3');
+    await expect(open({ trips: 1 })).rejects.toBeInstanceOf(LandMoved);
   });
 });
 
