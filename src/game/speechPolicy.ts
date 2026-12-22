@@ -8,7 +8,7 @@ export const HELD_KEYS: ReadonlySet<LineKey> = new Set<LineKey>([
   'digDown', 'cavesLit', 'gemFound', 'goUp', 'backUp', 'treasureFound', 'oldBase',
   'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade',
   'cheerHalf', 'cheeredUp', 'grumpGift', 'friendHelps',
-  'openBackpack', 'openWorkbench',
+  'openBackpack', 'openWorkbench', 'christmasTree',
 ]);
 
 /**

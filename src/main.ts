@@ -64,6 +64,7 @@ import { makeTowerLead } from './game/leadTower';
 import { HeldPipLine, mayWizardGreet, wizardSpeech } from './game/speechPolicy';
 import { WIZARD_ICONS, WIZARD_LINES, CHOOSE_GAME, countSentence, pickWizardLine, wizardPartTexts, type WizardKey } from './content/wizard';
 import { WizardView } from './render/wizard';
+import { ChristmasTree, isChristmasTime, treeFits, treeSpot } from './render/christmas';
 import { Beacon, beaconScreen, markerShown } from './render/beacon';
 import { EdgeMarker } from './ui/marker';
 import { WizardScreen } from './ui/wizard';
@@ -1157,6 +1158,25 @@ function updateShimmer(dt: number): void {
   if (ripe) sparkles.burst({ x: ripe[0] + 0.5, y: ripe[1] + 1.1, z: ripe[2] + 0.5 }, 'sun', 2);
 }
 
+/** The village Christmas tree: decoration only. It steps aside if he builds where it stands. */
+const christmasTree = new ChristmasTree(scene.scene);
+let treeCell: Cell | null = null;
+let treeClock = 1; // looks straight away
+let treeSaid = false;
+function updateChristmas(dt: number, seconds: number): void {
+  christmasTree.update(seconds, scene.camera.position, game.player.pos);
+  treeClock += dt;
+  if (treeClock < 1) return;
+  treeClock = 0;
+  if (!isChristmasTime(new Date())) treeCell = null;
+  else if (!treeCell || !treeFits(world, treeCell)) treeCell = treeSpot(world, village.square, ZONE_Y);
+  christmasTree.place(treeCell);
+  const p = game.player.pos;
+  if (treeCell && !treeSaid && Math.abs(p.y - treeCell[1]) < 6 && Math.hypot(p.x - treeCell[0], p.z - treeCell[2]) < 10) {
+    queueCaveLine('christmasTree', 8, () => { treeSaid = true; });
+  }
+}
+
 /** The tower's far light and the star marker; Pip notices the light once (saved in the wizard's hints). */
 let markerClock = 0;
 let pipLookFor = 0;
@@ -1376,6 +1396,7 @@ if (debugOn) {
     giveGem: (n: number) => { game.inventory.add(ItemId.Gem, n); renderHud(); return game.inventory.count(ItemId.Gem); },
     horizon: () => ({ ...scene.horizonStats(), tower: tower.beacon }),
     setHorizon: (on: boolean) => scene.setHorizonEnabled(on),
+    christmas: () => treeCell,
     beacon: () => ({ ...lastBeacon, markerVisible: edgeMarker.visible, spriteVisible: beacon.sprite.visible }),
     leadTowerState: () => leadTower.state,
     depthBits: () => {
@@ -1523,6 +1544,7 @@ function frame(now: number): void {
   pip.visible = !pipGone;
   scene.updateMarker(dt);
   updateTowerLight(dt, now / 1000);
+  updateChristmas(dt, now / 1000);
   scene.render();
   // The view distance watches the real frame time and the budgets (the frustum count every 10 frames).
   if (++viewFrames % 10 === 0) viewSections = scene.frustumSections();
