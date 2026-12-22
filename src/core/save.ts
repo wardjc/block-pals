@@ -679,7 +679,7 @@ function starSnapshot(data: SaveData, placed = starEdits(data)): string {
 
 /** A stale tab keeps the stored Star layout and preserves the larger total of each prize. */
 function keepStarBlocks(
-  next: SaveData, prev: SaveData, kept: SaveData['edits'], skyPlaced: Partial<Record<number, number>> = {},
+  next: SaveData, prev: SaveData, kept: SaveData['edits'], skyChange: Partial<Record<number, number>> = {},
 ): Pick<SaveData, 'inventory' | 'edits' | 'order'> {
   const at = ([x, y, z]: SaveData['edits'][number]) => `${x},${y},${z}`;
   const cells = new Set(kept.map(at));
@@ -688,8 +688,9 @@ function keepStarBlocks(
   const inventory = { ...next.inventory };
   const order = [...new Set([...(next.order ?? Object.keys(next.inventory).map(Number)), ...(prev.order ?? []).filter(isStarBlock)])];
   for (const id of STAR_BLOCKS) {
-    // A Star block he has put down in the sky since the stored bag was written left that bag: it is not "stored" any more.
-    const stored = Math.max(0, (prev.inventory[id] ?? 0) - (skyPlaced[id] ?? 0));
+    // Signed change in the sky's Star blocks since the stored sky was written: one placed there left the bag (positive),
+    // one dug out came back to it (negative), so the stored bag is brought to what it would be without that change.
+    const stored = Math.min(MAX_STACK, Math.max(0, (prev.inventory[id] ?? 0) - (skyChange[id] ?? 0)));
     const localTotal = (next.inventory[id] ?? 0) + local.filter(e => e[3] === id).length;
     const storedPlaced = kept.filter(e => e[3] === id).length;
     const n = Math.min(MAX_STACK, Math.max(stored, localTotal - storedPlaced));
@@ -714,11 +715,12 @@ function keepStarBlocks(
  */
 // Keep the read, merge and write synchronous so forced saves can use the current stored progress.
 /**
- * `opts.skyPlaced` is for the sky save only (skySave.ts): per Star block, how many he has put down in the sky since the
- * stored bag was written. They left the bag for good, so a stale-tab merge must not count them as still stored. In that
- * mode the merge also leaves `edits` alone (the sky never changes the home edits, so they must stay exactly as stored).
+ * `opts.skyStars` is for the sky save only (skySave.ts): per Star block, the SIGNED change in how many sit in the sky
+ * since the stored sky was written (placed there: positive; dug out: negative). The merge subtracts it from the stored
+ * bag, and also runs whenever a Star left the sky, even if the stored bag holds none, so a Star is never lost between
+ * two tabs. In that mode the merge leaves `edits` alone (the sky never changes the home edits).
  */
-export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyPlaced: Partial<Record<number, number>> }): boolean {
+export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyStars: Partial<Record<number, number>> }): boolean {
   if (!storage) return false;
   try {
     const session = sessionOf(storage);
@@ -757,8 +759,9 @@ export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyP
         const storedPrizes = checked.data.wizard?.starBlocks;
         const countersBehind = STAR_BLOCKS.some(id => (data.wizard?.starBlocks?.[id] ?? 0) < (storedPrizes?.[id] ?? 0));
         const stale = (session.starSnapshot !== storedSnapshot && localStarSnapshot !== storedSnapshot) || countersBehind;
-        if (stale && (placed.length > 0 || STAR_BLOCKS.some(id => checked.data.inventory[id] > 0))) {
-          starFields = keepStarBlocks(data, checked.data, placed, opts?.skyPlaced);
+        const leftSky = opts !== undefined && STAR_BLOCKS.some(id => (opts.skyStars[id] ?? 0) < 0);
+        if ((stale || leftSky) && (leftSky || placed.length > 0 || STAR_BLOCKS.some(id => checked.data.inventory[id] > 0))) {
+          starFields = keepStarBlocks(data, checked.data, placed, opts?.skyStars);
           if (opts) delete starFields.edits;
         }
       }

@@ -70,18 +70,82 @@ function isNewer(raw: string): boolean {
   } catch { return false; }
 }
 
-/** The stored sky save, or null when it is missing, damaged, from a newer build or unreadable. Never throws. */
-export function readSky(storage: Storage | null): SkySave | null {
-  if (!storage) return null;
+/** What a read of the sky save found. Only `none` and `ok` allow it to be written over without a second thought. */
+export type SkyRead =
+  | { status: 'none' }
+  | { status: 'ok'; sky: SkySave }
+  | { status: 'unreadable' }
+  | { status: 'newer' }
+  | { status: 'damaged' };
+
+interface SkySession {
+  /** unreadable: the key could not be READ at boot, so nothing is written until it is readable and empty. conflict: it holds a save this page never loaded. */
+  mode: 'ok' | 'unreadable' | 'conflict';
+  /** A sky write was left ahead of v3 and could not be undone: the caller keeps the save pending and retries. */
+  retry: boolean;
+}
+const sessions = new WeakMap<Storage, SkySession>();
+const sessionOf = (storage: Storage): SkySession => {
+  let s = sessions.get(storage);
+  if (!s) { s = { mode: 'ok', retry: false }; sessions.set(storage, s); }
+  return s;
+};
+
+/** True while a sky write could not be undone after v3 was refused: keep the save pending and try again. */
+export function skyNeedsRetry(storage: Storage | null): boolean {
+  return storage !== null && (sessions.get(storage)?.retry ?? false);
+}
+
+function peek(storage: Storage): { read: SkyRead; raw: string | null; parsed: Parsed | null } {
   const r = readKey(storage, SKY_KEY);
-  return r.ok ? inspectSky(r.raw)?.data ?? null : null;
+  if (!r.ok) return { read: { status: 'unreadable' }, raw: null, parsed: null };
+  if (r.raw === null) return { read: { status: 'none' }, raw: null, parsed: null };
+  const parsed = inspectSky(r.raw);
+  if (parsed) return { read: { status: 'ok', sky: parsed.data }, raw: r.raw, parsed };
+  return { read: { status: isNewer(r.raw) ? 'newer' : 'damaged' }, raw: r.raw, parsed: null };
+}
+
+/**
+ * The stored sky save and why, for the boot read (this also starts the page's session: a failed read here means nothing
+ * is written until the key is readable AND empty). Never throws.
+ */
+export function readSky(storage: Storage | null): SkyRead {
+  if (!storage) return { status: 'unreadable' };
+  const p = peek(storage);
+  const session = sessionOf(storage);
+  session.mode = p.read.status === 'unreadable' ? 'unreadable' : 'ok';
+  return p.read;
+}
+
+/**
+ * Whether the sky save can be written (so he can be in the sky at all): readable, not from a newer build, and not
+ * damaged unless a copy of it is kept first. A damaged one is copied to `.bad` here. Never throws.
+ */
+function gate(storage: Storage): { ok: boolean; raw: string | null; parsed: Parsed | null } {
+  const session = sessionOf(storage);
+  const p = peek(storage);
+  const no = { ok: false, raw: p.raw, parsed: p.parsed };
+  if (p.read.status === 'unreadable' || session.mode === 'conflict') return no;
+  if (session.mode === 'unreadable') {
+    if (p.raw !== null) { session.mode = 'conflict'; return no; }
+    session.mode = 'ok';
+  }
+  if (p.read.status === 'newer') return no;
+  if ((p.read.status === 'damaged' || (p.parsed && p.parsed.skipped > 0)) && !preserveBad(storage, p.raw as string, spares(BAD_SKY_KEY))) return no;
+  return { ok: true, raw: p.raw, parsed: p.parsed };
+}
+
+/** The arch only opens, and the sky is only entered, when the sky save can be written. */
+export function skyUsable(storage: Storage | null): boolean {
+  if (!storage) return false;
+  try { return gate(storage).ok; } catch { return false; }
 }
 
 /** Home for anything missing, damaged or not unlocked. Never throws. */
 export function readLand(storage: Storage | null, wizard: StarWins | WizardState): Land {
   if (!storage) return 'home';
   const r = readKey(storage, LAND_KEY);
-  return r.ok && r.raw === 'sky' && skyOpen(wizard) ? 'sky' : 'home';
+  return r.ok && r.raw === 'sky' && skyOpen(wizard) && skyUsable(storage) ? 'sky' : 'home';
 }
 
 /** Marks the land the next load opens in. False when the storage refuses. Never throws. */
@@ -117,40 +181,51 @@ export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, 
   try {
     const next = inspectSky(JSON.stringify(sky));
     if (!next) return false;
-    const prev = readKey(storage, SKY_KEY);
-    if (!prev.ok) return false;
-    const stored = inspectSky(prev.raw);
-    if (prev.raw !== null) {
-      if (isNewer(prev.raw)) return false;
-      if ((!stored || stored.skipped > 0) && !preserveBad(storage, prev.raw, spares(BAD_SKY_KEY))) return false;
-    }
+    const g = gate(storage);
+    if (!g.ok) return false;
+    const stored = g.parsed;
     const out = next.data;
     if (stored) out.gen = Math.max(out.gen, stored.data.gen);
 
-    // The stored home save is the truth; the bag is the only thing that changes in the sky.
+    // The stored home save is the truth; a damaged one is kept BEFORE anything is written, a newer one stops us now.
     const v3 = readKey(storage, SAVE_KEY);
     if (!v3.ok) return false;
-    const base = inspectSave(v3.raw, [3])?.data ?? home;
+    if (v3.raw !== null) {
+      try {
+        const v = (JSON.parse(v3.raw) as { version?: unknown } | null)?.version;
+        if (typeof v === 'number' && v > 3) return false;
+      } catch { /* damaged: handled below */ }
+    }
+    const checked = inspectSave(v3.raw, [3]);
+    if (v3.raw !== null && (!checked || checked.skipped > 0) && !preserveBad(storage, v3.raw)) return false;
+    const base = checked?.data ?? home;
     const items = bag.itemsToJSON();
     const itemOrder = bag.itemOrder();
     const data: SaveData = { ...base, inventory: bag.toJSON(), order: bag.order() };
     if (itemOrder.length > 0) { data.items = items; data.itemOrder = itemOrder; } else { delete data.items; delete data.itemOrder; }
 
     const was = starsIn(stored?.data.edits ?? []);
-    const skyPlaced: Partial<Record<number, number>> = {};
     const now = starsIn(out.edits);
+    const skyStars: Partial<Record<number, number>> = {};
     for (const id of STAR_BLOCKS) {
       const n = (now[id] ?? 0) - (was[id] ?? 0);
-      if (n > 0) skyPlaced[id] = n;
+      if (n !== 0) skyStars[id] = n;
     }
 
+    const session = sessionOf(storage);
     try { storage.setItem(SKY_KEY, JSON.stringify(out)); } catch { return false; }
     let ok = false;
-    try { ok = storeSave(storage, data, { skyPlaced }); } catch { ok = false; }
+    try { ok = storeSave(storage, data, { skyStars }); } catch { ok = false; }
     if (!ok) {
-      try { if (prev.raw === null) storage.removeItem(SKY_KEY); else storage.setItem(SKY_KEY, prev.raw); } catch { /* nothing more can be done */ }
+      let back = true;
+      try {
+        if (g.raw === null) storage.removeItem(SKY_KEY); else storage.setItem(SKY_KEY, g.raw);
+        back = storage.getItem(SKY_KEY) === g.raw;
+      } catch { back = false; }
+      session.retry = !back;
       return false;
     }
+    session.retry = false;
     return true;
   } catch {
     return false;

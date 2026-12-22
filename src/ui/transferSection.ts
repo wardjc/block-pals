@@ -19,6 +19,8 @@ export interface TransferSectionDeps {
   resumeAutosave?: () => void;
   /** Writes the running game first; see buildBundle. */
   flush?: () => boolean;
+  /** The running sky as a sky save, or null at home; see buildBundle. */
+  skySnapshot?: () => string | null;
   /** The running game as a v3 save; see buildBundle. */
   snapshot?: () => string;
   reload: () => void;
@@ -95,7 +97,7 @@ export function createTransferSection(d: TransferSectionDeps, initialNote = ''):
   input.hidden = true;
   input.dataset.testid = 'transfer-file';
 
-  const make = async () => buildBundle({ storage: d.storage, now: d.now, sha256: d.sha256, app: d.app, flush: d.flush, snapshot: d.snapshot });
+  const make = async () => buildBundle({ storage: d.storage, now: d.now, sha256: d.sha256, app: d.app, flush: d.flush, snapshot: d.snapshot, skySnapshot: d.skySnapshot });
   const done = (): void => {
     const iso = new Date(d.now()).toISOString();
     writeTransferNote(d.storage, iso);
@@ -109,7 +111,7 @@ export function createTransferSection(d: TransferSectionDeps, initialNote = ''):
     if (!r.ok) { say(r.message); return; }
     try { (d.download ?? downloadText)(r.fileName, r.text); } catch { say('The file could not be saved by this browser. Nothing has been changed.'); return; }
     done();
-    say(`Saved as ${r.fileName}. Look in your Downloads folder.`);
+    say(`Saved as ${r.fileName}. Look in your Downloads folder.${r.skyLeftOut ? SKY_LEFT_OUT : ''}`);
   });
 
   shareBtn.addEventListener('click', async () => {
@@ -121,10 +123,10 @@ export function createTransferSection(d: TransferSectionDeps, initialNote = ''):
     try {
       await (d.shareFile ?? defaultShare)(file);
       done();
-      say('Shared. Open the game on the other device and choose Load a saved copy.');
+      say(`Shared. Open the game on the other device and choose Load a saved copy.${r.skyLeftOut ? SKY_LEFT_OUT : ''}`);
     } catch (e) {
       if ((e as { name?: string })?.name === 'AbortError') { say('Sharing was cancelled. Nothing has been changed.'); return; }
-      try { (d.download ?? downloadText)(r.fileName, r.text); done(); say(`Sharing did not work, so the file was saved instead as ${r.fileName}.`); } catch { say('The file could not be shared or saved. Nothing has been changed.'); }
+      try { (d.download ?? downloadText)(r.fileName, r.text); done(); say(`Sharing did not work, so the file was saved instead as ${r.fileName}.${r.skyLeftOut ? SKY_LEFT_OUT : ''}`); } catch { say('The file could not be shared or saved. Nothing has been changed.'); }
     }
   });
 
@@ -148,6 +150,9 @@ export function createTransferSection(d: TransferSectionDeps, initialNote = ''):
   box.append(last, saveBtn, shareBtn, loadBtn, input, hint, status);
   return box;
 }
+
+/** Said after a copy when the sky game could not go in it. */
+const SKY_LEFT_OUT = ' The sky game could not be put in this copy, so it stays on this device only. Everything else is in the file.';
 
 function confirmCard(d: TransferSectionDeps, raw: string, sky: string | undefined, p: Preview, onDone: () => void): HTMLElement {
   const card = el('div', 'gu-card gu-panel gu-import');

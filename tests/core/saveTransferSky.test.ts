@@ -77,16 +77,50 @@ describe('save copy includes the sky save', () => {
     expect(made.ok && Object.keys(made.bundle.keys)).toEqual([SAVE_KEY]);
   });
 
-  test('an unreadable sky key means no copy, a damaged or newer one is left out', async () => {
+  test('an unreadable sky key means no copy, a damaged or newer one is left out and flagged', async () => {
     const a = device(11);
     a.data.set(SKY_KEY, 'garbage');
     const made = await buildBundle({ storage: a, now: () => 0, sha256, flush: () => true });
     expect(made.ok && Object.keys(made.bundle.keys)).toEqual([SAVE_KEY]);
+    expect(made.ok && made.skyLeftOut).toBe(true);
+    const fine = await buildBundle({ storage: device(11), now: () => 0, sha256, flush: () => true });
+    expect(fine.ok && fine.skyLeftOut).toBeFalsy();
+    const none = await buildBundle({ storage: device(11, false), now: () => 0, sha256, flush: () => true });
+    expect(none.ok && none.skyLeftOut).toBeFalsy();
     const b = device(12);
     const get = b.getItem.bind(b);
     b.getItem = (k: string) => { if (k === SKY_KEY) throw new Error('blocked'); return get(k); };
     const refused = await buildBundle({ storage: b, now: () => 0, sha256, flush: () => true });
     expect(refused.ok).toBe(false);
+  });
+});
+
+describe('a copy never pairs the live bag with an older stored sky', () => {
+  test('flush failed in the sky: live bag + live sky together', async () => {
+    const a = device(71);
+    const live = JSON.stringify({ ...sky(71), savedAt: 12345, edits: [[7, 30, 7, BlockId.Stone]] });
+    const liveHome = JSON.stringify({ ...home(71), inventory: { [BlockId.Stone]: 50 } });
+    const made = await buildBundle({ storage: a, now: () => 0, sha256, flush: () => false, snapshot: () => liveHome, skySnapshot: () => live });
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    expect(made.bundle.keys[SKY_KEY]).toBe(live);
+    expect(made.bundle.keys[SAVE_KEY]).toBe(liveHome);
+  });
+  test('a live sky that cannot be read means no copy (stale), never a mixed pair', async () => {
+    const a = device(72);
+    const liveHome = JSON.stringify(home(72));
+    const bad = await buildBundle({ storage: a, now: () => 0, sha256, flush: () => false, snapshot: () => liveHome, skySnapshot: () => 'junk' });
+    expect(bad.ok === false && bad.reason).toBe('stale');
+    const boom = await buildBundle({ storage: a, now: () => 0, sha256, flush: () => false, snapshot: () => liveHome, skySnapshot: () => { throw new Error('x'); } });
+    expect(boom.ok === false && boom.reason).toBe('stale');
+  });
+  test('at home (skySnapshot gives null) the stored sky is used; flushed copies use the stored pair', async () => {
+    const a = device(73);
+    const liveHome = JSON.stringify(home(73));
+    const made = await buildBundle({ storage: a, now: () => 0, sha256, flush: () => false, snapshot: () => liveHome, skySnapshot: () => null });
+    expect(made.ok && made.bundle.keys[SKY_KEY]).toBe(a.getItem(SKY_KEY));
+    const flushed = await buildBundle({ storage: a, now: () => 0, sha256, flush: () => true, skySnapshot: () => 'ignored' });
+    expect(flushed.ok && flushed.bundle.keys[SKY_KEY]).toBe(a.getItem(SKY_KEY));
   });
 });
 
