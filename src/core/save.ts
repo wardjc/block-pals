@@ -443,19 +443,39 @@ function mergeWizard(next: WizardState, prev: WizardState): WizardState {
   return merged;
 }
 
-function validInventory(inv: unknown): boolean {
-  return isRecord(inv) && Object.entries(inv).every(([key, count]) => {
+/**
+ * The block bag, cleaned entry by entry: an unknown block (from a newer build, say) or a bad count is
+ * dropped on its own and an over-full stack is cut to a full one, so one bad entry never costs him the
+ * rest of his bag. `dropped` counts what changed; it makes storeSave keep a copy before replacing it.
+ */
+function cleanInventory(inv: unknown): { kept: Record<number, number>; dropped: number } {
+  const kept: Record<number, number> = {};
+  if (!isRecord(inv)) return { kept, dropped: inv === undefined ? 0 : 1 };
+  let dropped = 0;
+  for (const [key, count] of Object.entries(inv)) {
     const id = Number(key);
-    return String(id) === key && isCarriable(id)
-      && typeof count === 'number' && Number.isInteger(count) && count >= 0 && count <= MAX_STACK;
-  });
+    if (String(id) !== key || !isCarriable(id) || typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
+      dropped++;
+      continue;
+    }
+    if (count > MAX_STACK) dropped++;
+    kept[id] = Math.min(MAX_STACK, count);
+  }
+  return { kept, dropped };
+}
+
+/** Item kinds in the raw save that cleanItems did not keep as they were. */
+function droppedItems(items: unknown, kept: Record<number, number> = {}): number {
+  if (items === undefined) return 0;
+  if (!isRecord(items)) return 1;
+  return Object.entries(items).filter(([key, n]) => n !== 0 && kept[Number(key)] !== n).length;
 }
 
 /**
  * Accepts v1 and v2 (validated in their own box, then migrated and shifted into the big world) and
  * v3; always returns v3. Anything else (corrupt, older than 1, newer than 3) is null, so the game
- * starts fresh instead of crashing. A bad inventory does NOT make the save corrupt: keep the
- * builds, use an empty bag.
+ * starts fresh instead of crashing. A bad inventory does NOT make the save corrupt: the builds and
+ * every good stack are kept.
  */
 export function parseSave(raw: string | null): SaveData | null {
   return inspectSave(raw)?.data ?? null;
@@ -465,8 +485,8 @@ export function parseSave(raw: string | null): SaveData | null {
 const BOX_OF: Record<1 | 2 | 3, Box> = { 1: LEGACY_WORLD, 2: V2_WORLD, 3: WORLD };
 
 /**
- * Like parseSave, and also says how many individual edits were skipped as invalid (out of range or
- * an unknown block) and which version the payload was. Every entry is checked against the box of
+ * Like parseSave, and also says how many individual edits and bag entries were skipped as invalid (out
+ * of range or an unknown block) and which version the payload was. Every entry is checked against the box of
  * the save's OWN version first (v1 48/16/48, v2 96/20/96, v3 192/68/192), bad entries are skipped one
  * by one, and only then is an old save shifted (once, by shiftV2). Valid edits are always kept: one
  * bad entry never costs him the rest of his world. Structural problems (not JSON, wrong version,
@@ -488,7 +508,9 @@ export function inspectSave(
     const edits = parsed.edits as unknown[];
     const kept = edits.filter((e): e is [number, number, number, number] => validEdit(e, box))
       .map(e => [e[0], e[1], e[2], e[3]] as [number, number, number, number]);
-    const skipped = edits.length - kept.length;
+    const bag = cleanInventory(parsed.inventory);
+    const bagItems = cleanItems(parsed.items, parsed.itemOrder);
+    const skipped = edits.length - kept.length + bag.dropped + droppedItems(parsed.items, bagItems.items);
     const player = parsed.player as { x: number; y: number; z: number };
 
     // Everything below is checked in the save's own box, field by field.
@@ -497,12 +519,12 @@ export function inspectSave(
       gen: version === 1 ? 1 : parsed.gen as number,
       seed: parsed.seed as number,
       edits: kept,
-      inventory: validInventory(parsed.inventory) ? { ...(parsed.inventory as Record<number, number>) } : {},
+      inventory: bag.kept,
       player: { x: player.x, y: player.y, z: player.z },
       flags: version === 1 ? { ledToVillage: false } : cleanFlags(isRecord(parsed.flags) ? parsed.flags : {}),
     };
     if ('order' in parsed && Inventory.validOrder(parsed.order)) own.order = [...(parsed.order as number[])];
-    Object.assign(own, cleanItems(parsed.items, parsed.itemOrder));
+    Object.assign(own, bagItems);
     if (version !== 1) Object.assign(own, cleanFarm(parsed, box));
     // The wizard's fields hold no coordinates. Star games only appear in v3.
     if (version !== 1) {
