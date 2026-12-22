@@ -1273,7 +1273,12 @@ game.archInFront = () => {
 };
 game.on(e => {
   if (e.type !== 'arch' || !archCell || homeFade.running) return;
-  if (!archOpen()) { react(skyOpen(wizard) ? 'noPath' : 'archUnlit'); return; }
+  if (!archOpen()) {
+    // Queued, not dropped: his first tap also brings Pip's welcome, and he should still hear what the arch wants.
+    const key = skyOpen(wizard) ? 'noPath' : 'archUnlit';
+    if (hints.reactionReady(key, Date.now())) queueCaveLine(key, 8, () => hints.reactionSaid(key, Date.now()));
+    return;
+  }
   archWalk.want();
   if (archDistance() > 1.6) game.applyIntent({ kind: 'walk', to: archFront(world, archCell, game.player.pos) });
 });
