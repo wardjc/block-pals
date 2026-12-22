@@ -3,7 +3,7 @@ import { BlockId } from '../../src/core/blocks';
 import { isStandable, type Cell } from '../../src/core/pathfind';
 import { mulberry32 } from '../../src/core/rng';
 import { generateSky } from '../../src/core/sky';
-import { DinoHerd, MAX_DINOS, PET_COOLDOWN_SECONDS } from '../../src/game/dinos';
+import { DinoHerd, MAX_DINOS, PET_COOLDOWN_SECONDS, PET_REACH, WAIT_RADIUS } from '../../src/game/dinos';
 
 const SEEDS = [1, 2, 2026, 237, 560];
 const gens = new Map<number, ReturnType<typeof generateSky>>();
@@ -64,18 +64,99 @@ describe('the dinosaur herd', () => {
     }
   });
 
-  it('never follows him: a still player is not approached, and a close one is given room', () => {
+  it('never follows him: a still player on the island is never approached by a wandering dino', () => {
     for (const seed of SEEDS) {
       const g = sky(seed);
       const herd = new DinoHerd(g.sky, mulberry32(seed));
       const isle = g.sky.islands[1];
       const player = { x: isle.centre[0] + 0.5, y: isle.centre[1], z: isle.centre[2] + 0.5 };
-      let closest = Infinity;
+      const last = new Map<number, number>();
       for (let t = 0; t < 3000; t++) {
         herd.update({ world: g.world, player, dt: 0.1 });
-        if (t > 100) for (const d of herd.dinos) closest = Math.min(closest, Math.hypot(d.x - player.x, d.z - player.z));
+        for (const d of herd.dinos) {
+          const dist = Math.hypot(d.x - player.x, d.z - player.z);
+          // Inside the waiting circle it stays put or, after its patience, goes only away.
+          if (dist < WAIT_RADIUS && (last.get(d.id) ?? Infinity) < WAIT_RADIUS) expect(dist, `${seed} dino ${d.id}`).toBeGreaterThanOrEqual(last.get(d.id)! - 1e-6);
+          last.set(d.id, dist);
+        }
       }
-      expect(closest, `${seed}`).toBeGreaterThan(1.2);
+    }
+  });
+
+  it('waits for him: he walks up from 6 blocks and the dino is within petting reach, facing him, and calm', () => {
+    for (const seed of SEEDS) {
+      const g = sky(seed);
+      const herd = new DinoHerd(g.sky, mulberry32(seed));
+      for (let t = 0; t < 200; t++) herd.update({ world: g.world, player: null, dt: 0.1 });
+      for (const d of herd.dinos) {
+        const c = cellOf(d);
+        // Come in from 6 blocks along any free line of standable cells at his level.
+        let start: { x: number; z: number } | null = null;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const far: Cell = [c[0] + dx * 6, c[1], c[2] + dz * 6];
+          if (isStandable(g.world, far)) { start = { x: far[0] + 0.5, z: far[2] + 0.5 }; break; }
+        }
+        if (!start) continue;
+        const px = { x: start.x, y: d.y, z: start.z };
+        const from = { x: d.x, z: d.z };
+        const speed = 3;
+        const dir = Math.hypot(d.x - px.x, d.z - px.z);
+        for (let t = 0; t < 200 && Math.hypot(d.x - px.x, d.z - px.z) > 1.4; t++) {
+          const dist = Math.hypot(d.x - px.x, d.z - px.z);
+          px.x += (d.x - px.x) / dist * speed * 0.1;
+          px.z += (d.z - px.z) / dist * speed * 0.1;
+          herd.update({ world: g.world, player: px, dt: 0.1 });
+        }
+        expect(dir).toBeGreaterThan(5);
+        // Settle a moment, as a child pausing to look.
+        for (let t = 0; t < 15; t++) herd.update({ world: g.world, player: px, dt: 0.1 });
+        const near = Math.hypot(d.x - px.x, d.z - px.z);
+        expect(near, `${seed} dino ${d.id}`).toBeLessThanOrEqual(PET_REACH);
+        expect(d.state).toBe('idle');
+        const want = Math.atan2(px.x - d.x, px.z - d.z);
+        const off = Math.abs(((d.heading - want + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        expect(off, `${seed} dino ${d.id} faces him`).toBeLessThan(0.2);
+        expect(Math.hypot(d.x - from.x, d.z - from.z)).toBeLessThan(6);
+        expect(herd.pet(d.id)).toBe(true);
+      }
+    }
+  });
+
+  it('after 12 seconds beside him without a pat it may wander again, only ever away from him', () => {
+    const g = sky(2026);
+    const herd = new DinoHerd(g.sky, mulberry32(2));
+    const d = herd.dinos[0];
+    for (let t = 0; t < 100; t++) herd.update({ world: g.world, player: null, dt: 0.1 });
+    const player = { x: d.x + 2, y: d.y, z: d.z };
+    const at = { x: d.x, z: d.z };
+    for (let t = 0; t < 110; t++) herd.update({ world: g.world, player, dt: 0.1 });
+    expect(Math.hypot(d.x - at.x, d.z - at.z)).toBeLessThan(0.01);
+    let last = Math.hypot(d.x - player.x, d.z - player.z);
+    for (let t = 0; t < 300; t++) {
+      herd.update({ world: g.world, player, dt: 0.1 });
+      const now = Math.hypot(d.x - player.x, d.z - player.z);
+      if (last < WAIT_RADIUS) expect(now).toBeGreaterThanOrEqual(last - 1e-6);
+      last = now;
+    }
+  });
+
+  it('pushing into one never blocks him for more than 2 seconds: it steps aside, just far enough, and stays on its island', () => {
+    for (const seed of SEEDS) {
+      const g = sky(seed);
+      const herd = new DinoHerd(g.sky, mulberry32(seed));
+      for (let t = 0; t < 100; t++) herd.update({ world: g.world, player: null, dt: 0.1 });
+      for (const d of herd.dinos) {
+        const player = { x: d.x, y: d.y, z: d.z };
+        let clearAt = -1;
+        for (let t = 0; t < 40; t++) {
+          herd.update({ world: g.world, player, dt: 0.1 });
+          if (Math.hypot(d.x - player.x, d.z - player.z) >= 0.7) { clearAt = t; break; }
+        }
+        expect(clearAt, `${seed} dino ${d.id}`).toBeGreaterThanOrEqual(0);
+        expect(clearAt).toBeLessThan(20);
+        expect(Math.hypot(d.x - player.x, d.z - player.z)).toBeLessThan(2.5);
+        check(g, herd, `${seed} after the push`);
+      }
     }
   });
 

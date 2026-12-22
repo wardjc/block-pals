@@ -1,5 +1,5 @@
 import { BlockId } from '../core/blocks';
-import { insideRect, nearestFree, stepWander, type Walker } from './wander';
+import { insideRect, moveToward, nearestFree, stepWander, type Walker } from './wander';
 import { isStandable, type Cell } from '../core/pathfind';
 import type { SkyLayout } from '../core/sky';
 import type { World } from '../core/world';
@@ -34,12 +34,26 @@ export const MAX_DINOS = 8;
 export const DINO_SPEED = 0.6;
 export const PET_COOLDOWN_SECONDS = 1.5;
 export const HAPPY_SECONDS = 1.2;
-/** How close he may come before a dinosaur drifts away (it never goes towards him). */
-export const PERSONAL_SPACE = 2.5;
+/** Petting reach (the farm animals' REACH in src/input/tap.ts is 3). */
+export const PET_REACH = 3;
+/** A dinosaur this close stops and faces him: a block wider than the reach, so he never arrives to find it gone. */
+export const WAIT_RADIUS = PET_REACH + 1;
+/** Only when he is really pushing into one (this close) does it step aside, slowly, and only just far enough. */
+export const PUSH_RADIUS = 0.7;
+export const SIDESTEP_CLEAR = 1.0;
+export const SIDESTEP_SPEED = 0.45;
+/** After this long beside him without a pat it may wander again, but never towards him. */
+export const PATIENCE_SECONDS = 12;
+export const TURN_RATE = 3;
 
 const REST: [number, number] = [3, 9];
 
-interface Brain { target: { x: number; z: number } | null; rest: number; happy: number; cooldown: number; spawn: Cell }
+interface Brain { near: number; target: { x: number; z: number } | null; rest: number; happy: number; cooldown: number; spawn: Cell }
+
+/** One slow step towards a point (false when it cannot be taken). */
+function stepToward(d: Walker, world: World, tx: number, tz: number, speed: number, dt: number): boolean {
+  return moveToward(d, world, () => true, tx, tz, speed, dt) !== 'blocked';
+}
 
 export class DinoHerd {
   readonly dinos: Dino[] = [];
@@ -73,7 +87,7 @@ export class DinoHerd {
         id: n, kind: DINO_KINDS[(first + n) % DINO_KINDS.length], variant: Math.floor(rng() * DINO_VARIANTS),
         x: cell[0] + 0.5, y: cell[1], z: cell[2] + 0.5, heading: rng() * Math.PI * 2 - Math.PI, stuckFor: 0, island, state: 'idle',
       });
-      this.brains.push({ target: null, rest: REST[0] + rng() * (REST[1] - REST[0]), happy: 0, cooldown: 0, spawn: cell });
+      this.brains.push({ near: 0, target: null, rest: REST[0] + rng() * (REST[1] - REST[0]), happy: 0, cooldown: 0, spawn: cell });
     });
   }
 
@@ -105,7 +119,7 @@ export class DinoHerd {
       const own: Cell = [Math.floor(d.x), d.y, Math.floor(d.z)];
       this.occupied.delete(this.key(own));
       const isl = this.islands[d.island];
-      const free = (c: Cell): boolean => this.placeOk(world, d.island, c) && !this.occupied.has(this.key(c)) && !(player && Math.hypot(c[0] + 0.5 - player.x, c[2] + 0.5 - player.z) < 1.5);
+      const free = (c: Cell): boolean => this.placeOk(world, d.island, c) && !this.occupied.has(this.key(c)) && !(player && Math.hypot(c[0] + 0.5 - player.x, c[2] + 0.5 - player.z) < SIDESTEP_CLEAR);
       b.cooldown = Math.max(0, b.cooldown - dt);
       b.happy = Math.max(0, b.happy - dt);
       // Dug or built on: settle to the nearest free standable cell on this island.
@@ -115,21 +129,42 @@ export class DinoHerd {
       }
       const now: Cell = [Math.floor(d.x), d.y, Math.floor(d.z)];
       if (b.happy > 0) { d.state = 'happy'; this.occupied.add(this.key(now)); return; }
-      // He comes close: drift gently away, never towards him.
-      if (player && Math.hypot(d.x - player.x, d.z - player.z) < PERSONAL_SPACE && Math.abs(player.y - d.y) < 4) {
-        const dx = d.x - player.x, dz = d.z - player.z, len = Math.hypot(dx, dz) || 1;
-        const tx = d.x + (dx / len) * 3, tz = d.z + (dz / len) * 3;
-        const cell: Cell = [Math.floor(tx), d.y, Math.floor(tz)];
-        b.target = isStandable(world, cell) && free(cell) ? { x: cell[0] + 0.5, z: cell[2] + 0.5 } : b.target;
-        b.rest = 0;
+      const dist = player && Math.abs(player.y - d.y) < 4 ? Math.hypot(d.x - player.x, d.z - player.z) : Infinity;
+      if (dist < PUSH_RADIUS) {
+        // He is pushing into it: step aside, slowly, to the nearest free cell just clear of him.
+        const c = nearestFree(world, isl.roam, c2 => free(c2), d.x, d.y, d.z, d);
+        if (c) {
+          const r = stepToward(d, world, c[0] + 0.5, c[2] + 0.5, SIDESTEP_SPEED, dt);
+          if (!r) { d.x = c[0] + 0.5; d.y = c[1]; d.z = c[2] + 0.5; }
+        }
+        d.state = 'walk';
+        b.target = null;
+        this.occupied.add(this.key([Math.floor(d.x), d.y, Math.floor(d.z)]));
+        return;
       }
+      let veto: ((from: { x: number; z: number }, to: { x: number; z: number }) => boolean) | undefined;
+      if (player && dist < WAIT_RADIUS) {
+        b.near += dt;
+        if (b.near < PATIENCE_SECONDS) {
+          // Wait calmly and turn smoothly to face him; never walk off, never towards him.
+          const want = Math.atan2(player.x - d.x, player.z - d.z);
+          let diff = want - d.heading;
+          diff -= Math.PI * 2 * Math.round(diff / (Math.PI * 2));
+          d.heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, diff));
+          d.state = 'idle';
+          b.target = null;
+          this.occupied.add(this.key(now));
+          return;
+        }
+        veto = (f, t) => Math.hypot(t.x - player.x, t.z - player.z) >= Math.hypot(f.x - player.x, f.z - player.z) - 1e-9;
+      } else b.near = 0;
       if (b.rest > 0 && !b.target) {
         b.rest -= dt;
         d.state = 'idle';
       } else {
         const r = stepWander(d, b.target, {
           roam: isl.roam, speed: DINO_SPEED, hop: [2, 6], blocked: c => !free(c),
-          allow: (_f, t) => !(player && Math.hypot(t.x - player.x, t.z - player.z) < 1.2),
+          allow: (f, t) => !(player && Math.hypot(t.x - player.x, t.z - player.z) < PUSH_RADIUS) && (veto ? veto(f, t) : true),
         }, world, this.rng, dt);
         b.target = r.target;
         d.state = r.moved ? 'walk' : 'idle';
