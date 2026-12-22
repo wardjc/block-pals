@@ -275,12 +275,34 @@ describe('autosave', () => {
 });
 
 describe('save extras', () => {
-  test.each([null, [], { 4: 100 }, { 4: -1 }, { 4: 1.5 }, { 4: '3' }, { 0: 1 }, { 11: 1 }, { [FIRST_INVALID_ID]: 1 }, { '04': 1 }])(
+  test.each([null, [], { 4: -1 }, { 4: 1.5 }, { 4: '3' }, { 0: 1 }, { 11: 1 }, { [FIRST_INVALID_ID]: 1 }, { '04': 1 }])(
     'bad inventory %j is emptied, save kept', inv => {
       const d = parseSave(JSON.stringify({ ...validSave(), inventory: inv }));
       expect(d).not.toBeNull();
       expect(d!.inventory).toEqual({});
     });
+  test('one unknown block or bad count never costs him the rest of his bag', () => {
+    const raw = JSON.stringify({
+      ...validSave(), inventory: { 1: 50, [FIRST_INVALID_ID]: 7, 3: 12, 4: 100, 5: -1 }, items: { 100: 4, 9999: 2 },
+    });
+    const checked = inspectSave(raw)!;
+    expect(checked.data.inventory).toEqual({ 1: 50, 3: 12, 4: 99 });
+    expect(checked.data.items).toEqual({ 100: 4 });
+    expect(checked.skipped).toBe(4);
+  });
+  test('a save whose bag had a bad entry is copied before it is replaced', () => {
+    const raw = JSON.stringify({ ...validSave(), inventory: { 1: 50, [FIRST_INVALID_ID]: 7 } });
+    localStorage.clear();
+    localStorage.setItem(SAVE_KEY, raw);
+    const data = readSave(localStorage)!;
+    expect(storeSave(localStorage, data)).toBe(true);
+    expect(localStorage.getItem(BAD_V3_KEY)).toBe(raw);
+    expect(readSave(localStorage)!.inventory).toEqual({ 1: 50 });
+    expect(inspectSave(localStorage.getItem(SAVE_KEY))!.skipped).toBe(0);
+  });
+  test('a good bag counts nothing as damaged', () => {
+    expect(inspectSave(JSON.stringify({ ...validSave(), inventory: { 1: 0, 2: 99 }, items: { 100: 1 } }))!.skipped).toBe(0);
+  });
   test.each([21, 50, 99])('keeps a saved stack of %i (bag holds 99 since v1.1)', n => {
     const d = parseSave(JSON.stringify({ ...validSave(), inventory: { 4: n } }));
     expect(d!.inventory).toEqual({ 4: n });
