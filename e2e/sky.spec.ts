@@ -307,7 +307,7 @@ test.describe('the Home button in the sky', () => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: w, height: h });
       await start(page, { [V3]: homeSave(8), [LAND]: 'sky' }, 'sky');
-      await ev(page, d => { for (let id = 100; id <= 110; id++) d.giveItem(id, 3); d.selectStack(108); }); // a full bar and something to eat
+      await ev(page, d => { for (let id = 100; id <= 110; id++) d.giveItem(id, 3); d.selectStack(104); }); // a full bar and something to eat
       await expect(page.locator('.home-btn')).toBeVisible();
       await expect(page.locator('.munch-btn')).toBeVisible();
       const boxes = await page.evaluate(() => ['.home-btn', '.bag-btn', '.craft-btn', '.munch-btn', '.hotbar', '.grownups-hotspot'].map(sel => {

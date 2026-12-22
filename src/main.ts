@@ -10,7 +10,7 @@ import { LandTab, makeLandSave, mayTravel, LandMoved, openLand } from './game/la
 import { SkyHome } from './game/skyHome';
 import { ArchWalk, noteArrival, takeArrival, travel, travelAbandoned } from './game/travel';
 import { DinoView } from './render/dinoView';
-import { SkyArch, archFits, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
+import { SkyArch, archFits, archOpenGround, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
 import { generateAsync } from './render/genWorker';
 import { mouthCells } from './core/caves';
 import { GrowthClock } from './core/growth';
@@ -1322,7 +1322,7 @@ function goThroughArch(): void {
 }
 /** In the sky the Home button brings him back to the return arch: he may have dug the bridge or the steps away. */
 const skyHome = atHome ? null : new SkyHome(world, () => {
-  if (!archCell || !archFits(world, archCell)) arch.place(archCell = findArch());
+  if (!archCell || !archFits(world, archCell) || !archOpenGround(world, archCell)) arch.place(archCell = findArch());
   return archCell!; // in the sky findArch always answers
 });
 game.skyHome = skyHome;

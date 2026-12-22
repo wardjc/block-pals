@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BlockId } from '../core/blocks';
 import type { Rect } from '../core/houses';
-import { isStandable, type Cell } from '../core/pathfind';
+import { isStandable, pathTowards, type Cell } from '../core/pathfind';
 import type { TowerInfo } from '../core/tower';
 import type { World } from '../core/world';
 import type { EntityBox } from '../input/entityPick';
@@ -39,6 +39,8 @@ export interface ArchPlace {
   /** How far it may move aside, and how much higher or lower than `want` the ground may be. */
   radius: number;
   rise: number;
+  /** Anything more the spot must be. */
+  also?: (spot: Cell) => boolean;
 }
 
 /** The free spot nearest the one it wants, or null when he has built all over the place. */
@@ -51,7 +53,7 @@ export function archSpot(world: World, p: ArchPlace): Cell | null {
     if (p.avoid.some(r => x + ARCH_REACH_X >= r.x0 && x - ARCH_REACH_X <= r.x1 && z + ARCH_REACH_Z >= r.z0 && z - ARCH_REACH_Z <= r.z1)) continue;
     const y = world.topSolidY(x, z) + 1;
     if (y < 1 || Math.abs(y - wy) > p.rise) continue;
-    if (archFits(world, [x, y, z])) return [x, y, z];
+    if (archFits(world, [x, y, z]) && (p.also?.([x, y, z]) ?? true)) return [x, y, z];
   }
   return null;
 }
@@ -67,9 +69,17 @@ export function homeArchPlace(tower: Pick<TowerInfo, 'rect' | 'doorFront' | 'doo
   };
 }
 
-/** In the sky: the arrival area; and if he has built all over that, anywhere open at all, so there is always a way home. */
+/** Not down in a pit or a trench he dug, nor alone on a pillar: he can walk about from here. */
+const OPEN_CELLS = 120;
+export function archOpenGround(world: World, [x, y, z]: Cell): boolean {
+  return (pathTowards(world, [x, y, z], [x, y + 1000, z], () => true, OPEN_CELLS)?.visited ?? 0) >= OPEN_CELLS;
+}
+
+/** In the sky: open ground in the arrival area; and if he has dug or built all over that, anywhere at all, so there is always a way home. */
 export function skyArchSpot(world: World, want: Cell): Cell {
-  return archSpot(world, { want, avoid: [], radius: 12, rise: 3 }) ?? archSpot(world, { want, avoid: [], radius: world.sizeX, rise: world.sizeY }) ?? want;
+  const also = (c: Cell): boolean => archOpenGround(world, c);
+  const near = { want, avoid: [], radius: 12, rise: 3 }, anywhere = { want, avoid: [], radius: world.sizeX, rise: world.sizeY };
+  return archSpot(world, { ...near, also }) ?? archSpot(world, { ...anywhere, also }) ?? archSpot(world, anywhere) ?? want;
 }
 
 /** The cell to walk to: just in front of the arch on the side nearest him, or in it when both sides are blocked. */

@@ -5,7 +5,7 @@ import { SKY_GROUND_FEET, generateSky } from '../../src/core/sky';
 import { Game, type GameEvent } from '../../src/game/game';
 import { Pal } from '../../src/game/pal';
 import { SkyHome } from '../../src/game/skyHome';
-import { archFits, archFront, skyArchSpot } from '../../src/render/skyArch';
+import { archFits, archFront, archOpenGround, skyArchSpot } from '../../src/render/skyArch';
 
 /** The sky as main.ts wires it. */
 function play(seed = 2026) {
@@ -13,7 +13,7 @@ function play(seed = 2026) {
   const { world, sky } = g;
   const game = new Game(g);
   let arch: Cell = skyArchSpot(world, sky.arch);
-  const home = new SkyHome(world, () => (archFits(world, arch) ? arch : (arch = skyArchSpot(world, sky.arch))));
+  const home = new SkyHome(world, () => (archFits(world, arch) && archOpenGround(world, arch) ? arch : (arch = skyArchSpot(world, sky.arch))));
   game.skyHome = home;
   const events: GameEvent[] = [];
   game.on(e => events.push(e));
@@ -28,6 +28,7 @@ function play(seed = 2026) {
     expect(Math.max(Math.abs(f[0] - arch[0]), Math.abs(f[2] - arch[2]))).toBeLessThanOrEqual(1);
     expect(f[1]).toBe(arch[1]);
     expect(canWalk()).toBe(true);
+    expect(archOpenGround(world, f), 'not in a pit').toBe(true);
   };
   return { ...g, game, home, events, stand, canWalk, byArch, arch: () => arch };
 }
@@ -77,6 +78,15 @@ describe('Home in the sky', () => {
       p.game.goHome();
       p.byArch();
     }
+  });
+  it('never down in a trench he dug round the arch', () => {
+    const p = play();
+    const [ax, ay, az] = p.arch();
+    for (let dx = -3; dx <= 3; dx++) for (const dz of [-3, -2, -1, 1, 2, 3]) for (let d = 1; d <= 3; d++) p.world.set(ax + dx, ay - d, az + dz, BlockId.Air);
+    p.stand(p.sky.islands[2].centre);
+    p.game.goHome();
+    p.byArch();
+    expect(p.game.player.pos.y).toBeGreaterThanOrEqual(ay);
   });
   it('is a safe cell even when nowhere at all has room for the arch', () => {
     const { world, sky } = generateSky(1);
