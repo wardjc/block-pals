@@ -107,8 +107,8 @@ const { land, seed, loaded, generated, sky } = opened;
 const atHome = land === 'home';
 // If the sky breaks before its first picture is up, home opens instead: the marker goes first, so it can only happen once.
 let landShown = atHome;
-window.addEventListener('error', () => {
-  if (landShown) return;
+window.addEventListener('error', e => {
+  if (landShown || !e.error) return; // a warning without an error (a resize notice, say) is not a broken start
   landShown = true;
   if (setLand(storage, 'home')) window.location.reload();
 });
@@ -657,6 +657,7 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   // "Save a copy" never hands out stale progress: write the game now, else copy the live game.
   flushSave: () => !autosave.frozen && saveGame(),
   snapshotSave: landSave.snapshot,
+  skySnapshot: landSave.skySnapshot,
   onOpenChange: syncOverlays,
   getViewSetting: () => viewDistance.currentSetting,
   changeCharacter: {

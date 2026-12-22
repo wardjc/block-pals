@@ -7,7 +7,7 @@ import type { SavedGrumps } from '../core/grumpSave';
 import type { Inventory } from '../core/inventory';
 import type { SkyLayout } from '../core/sky';
 import { skyOpen, type StarWins } from '../core/skyGate';
-import { LAND_KEY, readLand, readSky, setLand, skyUsable, storeSky, type Land, type SkySave } from '../core/skySave';
+import { LAND_KEY, readLand, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type Land, type SkySave } from '../core/skySave';
 import type { GeneratedWorld } from '../core/worldgen';
 import type { GenerateOptions } from '../render/genWorker';
 import type { Game } from './game';
@@ -61,9 +61,11 @@ export async function openLand(o: {
       return await openSky(storage, saved, seed => within(generate(seed, { land: 'sky', onFallback }), o.limitMs ?? SKY_OPEN_LIMIT_MS), now);
     } catch (e) {
       console.warn('Block Pals: the sky could not be opened, so home opens instead', e);
-      setLand(storage, 'home');
     }
   }
+  // A marker that says sky when the sky is locked or cannot be saved is put right, so every tab agrees he is at home.
+  const marker = storage ? readKey(storage, LAND_KEY) : null;
+  if (marker?.ok && marker.raw === 'sky') setLand(storage, 'home');
   const seed = saved?.seed ?? 2026;
   const generated = await generate(seed, { onFallback });
   return { land: 'home', seed, generated, loaded: saved ? applySave(saved, now(), generated) : null, sky: null };
@@ -84,7 +86,7 @@ async function openSky(
   const { animals: _a, grumps: _g, friends: _f, grumpStats: _s, crops: _c, trees: _t, savedAt: _at, ...shared } = home;
   const loaded = applySave({ ...shared, edits: sky.edits, player: sky.player, crops: sky.crops, trees: sky.trees, savedAt: sky.savedAt }, now(), generated);
   // Written once before he is let in, so he is never in a land that cannot save.
-  if (!wroteSky(storeSky(storage, sky, home, loaded.inventory)).ok) throw new Error('the sky could not be saved');
+  if (!storeSky(storage, sky, home, loaded.inventory)) throw new Error('the sky could not be saved');
   return { land: 'sky', seed, generated, loaded, sky: generated.sky };
 }
 
@@ -93,10 +95,14 @@ export const mayTravel = (storage: Storage | null, wizard: StarWins): boolean =>
 
 // ---- the sky save API's own answers, read in one place ----
 
-const readStoredSky = (storage: Storage | null): SkySave | null => readSky(storage);
-
-/** `owed`: the write failed AND could not be undone, so the two keys may differ until a later save works. */
-const wroteSky = (r: boolean): { ok: boolean; owed: boolean } => ({ ok: r, owed: false });
+/** The stored sky, or null for a first visit. One that is there but cannot be read (or is newer) is not a first visit: it throws. */
+function readStoredSky(storage: Storage | null): SkySave | null {
+  const r = readSky(storage);
+  if (r.status === 'ok') return r.sky;
+  // Damaged: skyUsable has already kept a copy of it, so he starts a fresh sky.
+  if (r.status === 'none' || r.status === 'damaged') return null;
+  throw new Error(`the stored sky is ${r.status}`);
+}
 
 // ---- one land, several tabs ----
 
@@ -159,8 +165,8 @@ export class LandTab {
 export interface LandSave {
   /** Writes the land being played, now. */
   save(): boolean;
-  /** Changes when a failed write could not be undone, so the autosave tries again even if he does nothing. */
-  owed(): number;
+  /** True while a failed write could not be undone, so the autosave tries again even if he does nothing. */
+  owed(): boolean;
   /** The live game as a v3 save: at home all of it, in the sky the stored home with the live bag. */
   snapshot(): string;
   /** The live sky, to go with `snapshot` in the grown-ups' copy; null at home. */
@@ -177,10 +183,9 @@ export function makeLandSave(o: {
   const now = o.now ?? Date.now;
   const isSkyWorld = game.world.sizeX === SKY_WORLD.x && game.world.sizeZ === SKY_WORLD.z;
   if (isSkyWorld !== (tab.land === 'sky')) throw new Error(`the ${tab.land} save was given the other land's world`);
-  let owed = 0;
   if (tab.land === 'home') {
     const live = (): SaveData => serialise(game, seed, flags, now(), o.animals(), wizard, o.grumps());
-    return { save: () => tab.check() && storeSave(storage, live()), owed: () => 0, snapshot: () => JSON.stringify(live()), skySnapshot: () => null };
+    return { save: () => tab.check() && storeSave(storage, live()), owed: () => false, snapshot: () => JSON.stringify(live()), skySnapshot: () => null };
   }
   const home = o.saved;
   if (!home) throw new Error('the sky needs a home save');
@@ -192,13 +197,8 @@ export function makeLandSave(o: {
     };
   };
   return {
-    save: () => {
-      if (!tab.check()) return false;
-      const r = wroteSky(storeSky(storage, sky(), home, game.inventory));
-      if (r.owed) owed++;
-      return r.ok;
-    },
-    owed: () => owed,
+    save: () => tab.check() && storeSky(storage, sky(), home, game.inventory),
+    owed: () => skyNeedsRetry(storage),
     snapshot: () => JSON.stringify(withBag(storedHome(storage) ?? home, game.inventory)),
     skySnapshot: () => JSON.stringify(sky()),
   };
