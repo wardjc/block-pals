@@ -70,6 +70,11 @@ export enum BlockId {
   Chest,
   ChestOpen,
   RuinCrystal,
+  // The sky land. 65 to 71 stay reserved for the caves.
+  Cloud = 72,
+  CloudFloor,
+  // Found in the rock of the sky islands (never in the home world).
+  Diamond,
 }
 
 export interface BlockDef {
@@ -177,6 +182,11 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
   [BlockId.ChestOpen]: cave(BlockId.ChestOpen, 'open chest', 'chestOpen'),
   // Only from the Old Hideout: decoration and light, never sold, never a recipe.
   [BlockId.RuinCrystal]: cave(BlockId.RuinCrystal, 'ruin crystal', 'ruinCrystal', true),
+  // The sky land: soft cloud he can dig and carry, and the cloud floor under every column, which never breaks.
+  [BlockId.Cloud]: { id: BlockId.Cloud, name: 'cloud', solid: true, collectable: true, transparent: false, icon: 'skyCloud' },
+  [BlockId.CloudFloor]: { id: BlockId.CloudFloor, name: 'cloud floor', solid: true, collectable: false, transparent: false, icon: 'skyFloor' },
+  // Pale-blue and sparkly: solid, dug like stone, carried as itself, placed like any building block.
+  [BlockId.Diamond]: { id: BlockId.Diamond, name: 'Diamond', solid: true, collectable: true, transparent: false, icon: 'diamond' },
 };
 
 /** What digging this block leaves in the bag: tilled soil gives plain dirt, everything else itself. */
@@ -207,5 +217,5 @@ export function isPlantBlock(id: BlockId): boolean {
 export function isCarriable(id: number): id is BlockId {
   return Number.isInteger(id) && Object.hasOwn(BLOCKS, id)
     && id !== BlockId.Air && id !== BlockId.Bedrock && id !== BlockId.AppleLeaves && !isPlantBlock(id)
-    && id !== BlockId.GemOre && id !== BlockId.Chest;
+    && id !== BlockId.GemOre && id !== BlockId.Chest && id !== BlockId.CloudFloor;
 }

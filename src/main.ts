@@ -1,7 +1,16 @@
 import './ui/styles.css';
 import { BLOCKS, BlockId } from './core/blocks';
 import type { Cell } from './core/pathfind';
-import { applySave, readSave, serialise, startAutosave, storeSave } from './core/save';
+import { LAND_KEY, SKY_KEY, readSave, startAutosaver } from './core/save';
+import { STAR_BLOCKS } from './core/mythical';
+import { skyOpen, starsWon } from './core/skyGate';
+import { readLandMark, setLand } from './core/skySave';
+import { DinoHerd } from './game/dinos';
+import { LandTab, makeLandSave, mayTravel, LandMoved, openLand } from './game/land';
+import { SkyHome } from './game/skyHome';
+import { ArchWalk, noteArrival, takeArrival, travel, travelAbandoned } from './game/travel';
+import { DinoView } from './render/dinoView';
+import { SkyArch, archFits, archOpenGround, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
 import { generateAsync } from './render/genWorker';
 import { mouthCells } from './core/caves';
 import { GrowthClock } from './core/growth';
@@ -79,17 +88,51 @@ const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
 
 let storage: Storage | null = null;
 try { storage = window.localStorage; } catch { /* Storage may be blocked. */ }
+/** Read before the saves, so a trip made in another tab while this one loads is noticed too. */
+const bootTrips = readLandMark(storage)?.trips ?? null;
 const saved = readSave(storage);
 export const hadSave: boolean = saved !== null; // for Pip's welcome-back line (Task 10)
-const seed = saved?.seed ?? 2026;
+let session: Storage | null = null;
+try { session = window.sessionStorage; } catch { /* Storage may be blocked. */ }
+/** He has just come through the star arch (not: opened the game). */
+const arrived = takeArrival(session);
 // The world is made in a worker behind the loading picture (the main thread stays free to animate it);
 // without a worker the same generator runs here. His saved edits then replay on top, as before.
 const genStart = performance.now();
-const generated = await generateAsync(seed, { onFallback: reason => console.warn(`Block Pals: generating on the main thread (${reason})`) });
+/** ?debug&skyfail=make or =start only: the sky cannot be made, or breaks while starting (home must open instead). */
+const skyFail = location.search.includes('debug') ? new URLSearchParams(location.search).get('skyfail') : null;
+const generate: typeof generateAsync = ((s: number, opts?: Parameters<typeof generateAsync>[1]) => (
+  skyFail === 'make' && opts?.land === 'sky' ? Promise.reject(new Error('skyfail')) : generateAsync(s, opts))) as typeof generateAsync;
+const opened = await openLand({
+  storage, saved, trips: bootTrips, generate, onFallback: reason => console.warn(`Block Pals: generating on the main thread (${reason})`),
+}).catch((e: unknown) => {
+  if (!(e instanceof LandMoved)) throw e;
+  window.location.reload(); // he travelled in another tab while this one was loading: start again from what that one saved
+  return new Promise<never>(() => {});
+});
 const genMs = performance.now() - genStart;
-const loaded = saved ? applySave(saved, Date.now(), generated) : null;
-const initial = loaded ?? generated;
+const { land, seed, loaded, generated, sky } = opened;
+/** Home has the village, the tower, the herd, the grumps and the caves; the sky islands have none of them. */
+const atHome = land === 'home';
+// If the sky breaks before its first picture is up, home opens instead: the marker goes first, so it can only happen once.
+let landShown = atHome;
+window.addEventListener('error', e => {
+  if (landShown || !e.error) return; // a warning without an error (a resize notice, say) is not a broken start
+  landShown = true;
+  if (setLand(storage, 'home')) window.location.reload();
+});
+if (skyFail === 'start' && !atHome) throw new Error('skyfail');
+const initial = { ...(loaded ?? generated), sky };
 const { world, spawn, village, tower, towerRoute, towerPad, caves } = initial;
+// The star arch: beside the tower at home, on the main island in the sky. It moves aside if he builds where it stands.
+const archPlace = atHome ? homeArchPlace(tower, towerPad, towerRoute) : null;
+const findArch = (): Cell | null => (archPlace ? archSpot(world, archPlace) : skyArchSpot(world, sky!.arch));
+let archCell = findArch();
+if (arrived && atHome && archCell) {
+  // Back through the arch: beside it, when there is room; otherwise where the home save left him.
+  const [ax, ay, az] = archFront(world, archCell, { x: archCell[0] + 0.5, z: archCell[2] - 1 });
+  if (isStandable(world, [ax, ay, az])) initial.spawn = { x: ax + 0.5, y: ay, z: az + 0.5 };
+}
 const game = new Game(initial);
 // Plants are blocks; the farm keeps their timers. Offline growth (capped at 8 h) is applied, and any
 // pending stage changes are shown, before the first mesh is built so a catch-up costs no chunk rebuilds.
@@ -102,9 +145,11 @@ game.farm.records();
 const pasture = village.farm.pasture;
 const roam = { x0: pasture.x0 + 1, z0: pasture.z0 + 1, x1: pasture.x1 - 1, z1: pasture.z1 - 1 };
 const herd = new Herd(mulberry32((seed ^ 0xa11) >>> 0));
-if (loaded) herd.restore(loaded.animals, village.farm.herdSpawns, world, roam, loaded.offlineMs / 1000);
+// In the sky the herd is simply empty: his animals stay in the home save, untouched.
+if (!atHome) game.dinos = new DinoHerd(sky!, mulberry32((seed ^ 0xd1) >>> 0));
+else if (loaded) herd.restore(loaded.animals, village.farm.herdSpawns, world, roam, loaded.offlineMs / 1000);
 else herd.populate(village.farm.herdSpawns);
-game.herd = herd;
+if (atHome) game.herd = herd;
 // Grumps and friends: small harmless visitors on the farm (surface only, never in the caves or the tower).
 const grumpZone = farmZone(village);
 const grumpAvoid = avoidCells(village);
@@ -115,6 +160,7 @@ const play = new GrumpPlay({
 const scene = new GameScene(document.getElementById('game')!, world);
 // Within reach of a cave mouth the layers below are drawn too, so looking into a tunnel never shows a hole.
 scene.setMouths(mouthCells(caves));
+if (!atHome) scene.setOpenSky();
 // How far he can see (Task 10b): Auto starts at 40 and grows with the tablet's speed; a grown-up can pin it.
 // The clock has an offset only the ?viewtest feed moves (fake frame times in the e2e test).
 let viewClockOffset = 0;
@@ -132,9 +178,15 @@ const flags = loaded?.flags ?? { ledToVillage: false };
 const hints = new FarmHints(flags.hints ?? []);
 /** Orlo's gift, visit, lead and puzzle counters: read live by every save. */
 const wizard = loaded?.wizard ?? newWizardState();
-const saveGame = (): boolean => storeSave(storage, serialise(game, seed, flags, Date.now(), herd.toJSON(), wizard, play.saved()));
+const landTab = new LandTab(storage, land, bootTrips, () => window.location.reload());
+/** The only way anything here is saved: it knows which land this is, and that no other tab has gone to the other one. */
+const landSave = makeLandSave({ tab: landTab, storage, game, seed, saved, flags, wizard, animals: () => herd.toJSON(), grumps: () => play.saved() });
+const saveGame = landSave.save;
+// Another tab went through the arch: this one follows it.
+window.addEventListener('storage', e => { if (e.key === LAND_KEY || e.key === null) landTab.check(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') landTab.check(); });
 const autosave = createAutosaveControl(
-  () => startAutosave(game, seed, storage, flags, () => herd.toJSON(), wizard, () => play.saved(), pwaUpdates.afterHiddenSave),
+  () => startAutosaver({ game, storage, write: saveGame, state: () => [flags, wizard, landSave.owed()], onHiddenSave: pwaUpdates.afterHiddenSave }),
   saveGame,
 );
 const usage = new UsageTracker(storage);
@@ -172,9 +224,17 @@ for (const house of village.houses) {
 const wizardView = new WizardView(
   scene.scene, { x: tower.wizardSpot[0], y: tower.wizardSpot[1], z: tower.wizardSpot[2] },
   { x: tower.doorInside[0] + 0.5, z: tower.doorInside[2] + 0.5 },
-  tower.floors[0].ceilingY - tower.floors[0].y, // his hop never lifts the hat into the slab
+  tower.floors[0] ? tower.floors[0].ceilingY - tower.floors[0].y : 3, // his hop never lifts the hat into the slab (no tower in the sky)
 );
 const beacon = new Beacon(scene.scene, tower.beacon);
+if (!atHome) { wizardView.group.visible = false; beacon.sprite.visible = false; }
+const dinoView = game.dinos && new DinoView(scene.scene, game.dinos.dinos);
+const arch = new SkyArch(scene.scene);
+if (arrived) {
+  // Just through the arch: he faces out into the land with the arch out of the camera's way (home: the tower; sky: the islands).
+  scene.rig.yaw = atHome ? Math.atan2(-5, 8) : Math.PI + 0.6;
+  game.player.heading = scene.rig.yaw;
+}
 const edgeMarker = new EdgeMarker(document.getElementById('ui')!);
 let pipHop = 0; // seconds into the happy hop; 0 = not hopping
 const BUBBLE_WORDS: Partial<Record<LineKey, string>> = { hello: 'Hi!', welcomeBack: 'Hi!', crafted: 'Yay!', collectedFirst: 'Yay!', upYouCome: 'Up!' };
@@ -226,7 +286,7 @@ game.on(e => pal.handle(e));
 // The welcome is marked delivered only when it is admitted; an open break bubble holds it until it closes.
 const welcome = new DeferredOnce();
 const tryWelcome = (): void => {
-  if (welcome.take(hud.breakOpen || heroPicker.isOpen)) pal.greet(hadSave);
+  if (welcome.take(hud.breakOpen || heroPicker.isOpen)) pal.greet(hadSave, arrived && !atHome ? 'skyHello' : undefined);
 };
 const greetOnce = (): void => {
   welcome.want();
@@ -243,7 +303,7 @@ const peopleCells = (): Cell[] => {
   return cells;
 };
 /** Everyone, animals too: nothing can be built into an animal and the ground under one is never dug. */
-const occupied = (): Cell[] => [...peopleCells(), ...herd.occupiedCells(), ...play.system.occupiedCells()];
+const occupied = (): Cell[] => [...peopleCells(), ...herd.occupiedCells(), ...(game.dinos?.occupiedCells() ?? []), ...play.system.occupiedCells()];
 game.setOccupied(occupied);
 
 // Real-time growth: one clock, one rule (never negative, capped). A sleeping tab sees one capped step.
@@ -397,10 +457,10 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
 const homeFade = new HomeFade(document.getElementById('ui')!);
 game.grumpActionsPaused = () => game.paused || hud.blockingOverlayOpen || hud.breakOpen || homeFade.running;
 function startHomeLift(): void {
-  if (!game.isDeep() || homeFade.running || game.paused || hud.blockingOverlayOpen) return;
+  if (!game.homeOffered() || homeFade.running || game.paused || hud.blockingOverlayOpen) return;
   cancelPress(); // A captured canvas pointer can still release through the fade.
   if (pendingPip === 'goUp') pendingPip = null;
-  caveLines.length = 0;
+  if (atHome) caveLines.length = 0; // the sky's own lines are still true afterwards
   if (leadHome.state === 'leading') pal.setLead(null);
   leadHome.reset();
   homeRoute = null;
@@ -409,6 +469,12 @@ function startHomeLift(): void {
   game.player.setStick(0, 0);
   homeFade.start(() => {
     if (!game.goHome()) return;
+    if (!atHome && archCell) {
+      // He and the camera face the arch, so he sees at once where he is.
+      const p = game.player.pos;
+      game.player.heading = p.z > archCell[2] + 0.5 ? Math.PI : 0;
+      scene.rig.yaw = game.player.heading;
+    }
     // Pip joins him (the homeLift event) and the camera jumps with him behind the fade.
     scene.snapFollow();
     viewDistance.pause(2); // the frames round the lift are not the tablet's real speed
@@ -534,7 +600,7 @@ const pipHeld = new HeldPipLine();
 const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
   inventory: game.inventory,
   state: () => wizard,
-  save: () => saveNow(),
+  save: () => { saveNow(); starsChanged(); },
   iconFor: id => scene.atlas.iconDataUrl(id as BlockId),
   speak: { line: k => wizardVoice.line(k), countSentence: p => wizardVoice.countSentence(p), parts: p => wizardVoice.parts?.(p), again: () => wizardVoice.again() },
   // Pip never talks over Orlo: his nudge waits until Orlo has finished, his "a magic block!" until the screen closes.
@@ -615,7 +681,8 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   resumeAutosave: () => autosave.resume(),
   // "Save a copy" never hands out stale progress: write the game now, else copy the live game.
   flushSave: () => !autosave.frozen && saveGame(),
-  snapshotSave: () => JSON.stringify(serialise(game, seed, flags, Date.now(), herd.toJSON(), wizard, play.saved())),
+  snapshotSave: landSave.snapshot,
+  skySnapshot: landSave.skySnapshot,
   onOpenChange: syncOverlays,
   getViewSetting: () => viewDistance.currentSetting,
   changeCharacter: {
@@ -649,9 +716,10 @@ let pressEntity: { type: EntityType; id: number } | null = null;
  * The animal the finger is on: the ray through the point against the animals' padded boxes, the
  * nearest of animal and block along it wins, and an animal behind a block is never picked.
  */
+const animalBoxes = () => (dinoView ?? animalView).boxes(); // in the sky the dinosaurs are the animals
 const animalAt = (clientX: number, clientY: number): number | null => {
   const r = scene.pickRay(clientX, clientY);
-  return pickAnimalAlongRay(r.origin, r.dir, animalView.boxes(), r.t);
+  return pickAnimalAlongRay(r.origin, r.dir, animalBoxes(), r.t);
 };
 /**
  * Who the finger is on: the animals and the wizard in one list along the pick ray (nearest wins,
@@ -660,13 +728,15 @@ const animalAt = (clientX: number, clientY: number): number | null => {
  */
 const entityAt = (clientX: number, clientY: number): { type: EntityType; id: number } | null => {
   const r = scene.pickRay(clientX, clientY);
-  const boxes: EntityBox[] = [...animalView.boxes().map(b => ({ ...b, type: 'animal' as const })), ...grumpView.boxes()];
+  const boxes: EntityBox[] = [...animalBoxes().map(b => ({ ...b, type: 'animal' as const })), ...grumpView.boxes()];
   // Orlo is pickable only as far as the ray looks for walls (it would not see one farther away).
   const s = tower.wizardSpot;
   const cam = scene.camera.position;
   const far = Math.hypot(s[0] + 0.5 - cam.x, s[1] + 1.2 - cam.y, s[2] + 0.5 - cam.z);
   const wizardPickable = wizardView.group.visible && far <= PICK_RANGE;
   if (wizardPickable) boxes.push({ ...wizardView.box(), type: 'wizard' });
+  // The arch likewise: only within the range where a wall in front of it would be seen.
+  if (archCell && Math.hypot(archCell[0] - cam.x, archCell[2] - cam.z) <= PICK_RANGE - 4) boxes.push(...arch.boxes());
   const hit = pickEntityAlongRay(r.origin, r.dir, boxes, r.t);
   if (hit || !wizardPickable) return hit;
   const rect = canvas.getBoundingClientRect();
@@ -707,12 +777,13 @@ function handleGesture(events: GestureEvent[]): void {
         if (!allowTap('tap', performance.now())) break;
         const tappedOn = entityAt(ev.x, ev.y);
         const tapped = tappedOn?.type === 'animal' ? tappedOn.id : null;
-        const animal = tapped === null ? undefined : herd.animals.find(o => o.id === tapped);
+        const animal = tapped === null ? undefined : (game.dinos?.dinos ?? herd.animals).find(o => o.id === tapped);
         const pf = game.player.pos;
         const ws = tower.wizardSpot;
         const bodyHit = (b: { id: number; x: number; y: number; z: number } | undefined) => b
           ? { id: b.id, dist: weaponDistance(pf, b), cell: [Math.floor(b.x), b.y, Math.floor(b.z)] as Cell, position: b }
           : null;
+        archWalk.cancel(); // whatever he taps now is what he wants
         game.applyIntent(resolveTap(
           scene.pick(ev.x, ev.y), game.effectiveSelected(), game.player.feetCell(), world, occupied(),
           {
@@ -722,6 +793,7 @@ function handleGesture(events: GestureEvent[]): void {
             animalHit: animal
               ? { id: animal.id, dist: Math.hypot(animal.x - pf.x, animal.z - pf.z), cell: [Math.floor(animal.x), animal.y, Math.floor(animal.z)] }
               : null,
+            archHit: tappedOn?.type === 'arch',
             wizardHit: tappedOn?.type === 'wizard'
               ? { dist: Math.max(Math.hypot(ws[0] + 0.5 - pf.x, ws[2] + 0.5 - pf.z), Math.abs(ws[1] - pf.y) > 1.5 ? WIZARD_REACH + 1 : 0), cell: ws }
               : null,
@@ -841,7 +913,7 @@ game.on(e => {
   }
 });
 // "Let's dig down and find caves": the second idle hint, once, after the village walk and before he has been deep.
-pal.setIdleLine(n => (digDownReady(flags, n) ? 'digDown' : null), k => {
+pal.setIdleLine(n => (atHome && digDownReady(flags, n) ? 'digDown' : null), k => {
   if (k === 'digDown' && lineSpoken) { addHint(flags, 'digDown'); saveNow(); }
 });
 // Pip's second walk: to the wizard, once per save, only once he has a gem and the village walk is done.
@@ -1093,7 +1165,7 @@ const lastFire = { weapon: '', sfx: '', projectile: '' };
 function updateGrumpsStep(dt: number, over = game.grumpActionsPaused()) {
   const res = play.update(dt, {
     player: game.player.pos, occupied: over ? [] : [...peopleCells(), ...herd.occupiedCells()],
-    overlayOpen: over, paused: game.paused, deep: game.isDeep(),
+    overlayOpen: over, paused: game.paused, deep: game.isDeep() || !atHome,
   });
   if (res.spawned) refreshSadMarks();
   return res;
@@ -1169,6 +1241,7 @@ let treeCell: Cell | null = null;
 let treeClock = 1; // looks straight away
 let treeSaid = false;
 function updateChristmas(dt: number, seconds: number): void {
+  if (!atHome) return;
   christmasTree.update(seconds, scene.camera.position, game.player.pos);
   treeClock += dt;
   if (treeClock < 1) return;
@@ -1182,11 +1255,110 @@ function updateChristmas(dt: number, seconds: number): void {
   }
 }
 
+// ---- the star arch, and the dinosaurs on the other side of it ----
+const archWalk = new ArchWalk(!atHome);
+let archClock = 0;
+let archReadySaid = false;
+let dinoSaid = false;
+/** Somewhere for Pip to look for a moment (the far light, the open arch). */
+let pipLookAt = { x: tower.beacon.x, z: tower.beacon.z };
+const archOpen = (): boolean => mayTravel(storage, wizard);
+/** Lights the stars he has won. When the eighth is new Pip says so, once Orlo has finished. */
+function starsChanged(): void {
+  const wasOpen = arch.open;
+  arch.setStars(starsWon(wizard), archOpen());
+  if (atHome && arch.open && !wasOpen && !archReadySaid) {
+    archReadySaid = true;
+    queueCaveLine('archReady', 600, () => {
+      if (archCell) pipLookAt = { x: archCell[0] + 0.5, z: archCell[2] + 0.5 };
+      pipLookFor = 2.5;
+    });
+  }
+}
+arch.place(archCell);
+arch.setStars(starsWon(wizard), archOpen());
+// Won before this update, or before he closed the game: Pip tells him until he has been there once.
+if (atHome && arch.open && storage?.getItem(SKY_KEY) == null) { archReadySaid = true; queueCaveLine('archReady', 600); }
+const archDistance = (): number => {
+  const p = game.player.pos;
+  return archCell && Math.abs(p.y - archCell[1]) < 3 ? Math.hypot(archCell[0] + 0.5 - p.x, archCell[2] + 0.5 - p.z) : Infinity;
+};
+game.archInFront = () => {
+  const p = game.player.pos;
+  if (!archCell || archDistance() > 2.6) return false;
+  const want = Math.atan2(archCell[0] + 0.5 - p.x, archCell[2] + 0.5 - p.z);
+  return Math.cos(want - game.player.heading) > 0.5;
+};
+game.on(e => {
+  if (e.type !== 'arch' || !archCell || homeFade.running) return;
+  if (!archOpen()) {
+    // Queued, not dropped: his first tap also brings Pip's welcome, and he should still hear what the arch wants.
+    const key = skyOpen(wizard) ? 'noPath' : 'archUnlit';
+    if (hints.reactionReady(key, Date.now())) queueCaveLine(key, 8, () => hints.reactionSaid(key, Date.now()));
+    return;
+  }
+  archWalk.want();
+  if (archDistance() > 1.6) game.applyIntent({ kind: 'walk', to: archFront(world, archCell, game.player.pos) });
+});
+/** The fade, the save, the marker, the reload. If it cannot be saved he stays, and Pip says so. */
+function goThroughArch(): void {
+  cancelPress();
+  game.player.setPath(null);
+  sfx.chime();
+  void travel({
+    fade: () => new Promise<void>((resolve, reject) => { if (!homeFade.start(() => { homeFade.hold(12); resolve(); })) reject(new Error('busy')); }),
+    save: saveGame,
+    mark: () => landTab.leaveFor(atHome ? 'sky' : 'home'),
+    reload: () => {
+      noteArrival(session);
+      window.setTimeout(() => { travelAbandoned(); landTab.release(); }, 12_000);
+      window.location.reload();
+    },
+  }).then(gone => {
+    if (gone) return;
+    homeFade.hold(0);
+    pal.react('noPath');
+  });
+}
+/** In the sky the Home button brings him back to the return arch: he may have dug the bridge or the steps away. */
+const skyHome = atHome ? null : new SkyHome(world, () => {
+  if (!archCell || !archFits(world, archCell) || !archOpenGround(world, archCell)) arch.place(archCell = findArch());
+  return archCell!; // in the sky findArch always answers
+});
+game.skyHome = skyHome;
+function updateArch(dt: number, seconds: number): void {
+  arch.update(seconds, scene.camera.position, game.player.pos);
+  archClock += dt;
+  if (archClock >= 1) {
+    archClock = 0;
+    if (!archCell || !archFits(world, archCell)) arch.place(archCell = findArch());
+  }
+  if (game.paused || hud.blockingOverlayOpen || homeFade.running) { archWalk.cancel(); return; }
+  if (archWalk.update(dt, archDistance(), game.walking)) goThroughArch();
+}
+/** The dinosaurs: they wander, wait for him, and are happy to be patted. */
+function updateDinos(dt: number, seconds: number): void {
+  if (!game.dinos || !dinoView) return;
+  const p = game.player.pos;
+  for (const ev of game.dinos.update({ world, player: p, dt })) {
+    const d = game.dinos.dinos[ev.id];
+    sfx.pet();
+    sfx.dino();
+    sparkles.burst({ x: d.x, y: d.y + 1.6, z: d.z }, 'heart', 8);
+  }
+  if (!dinoSaid && game.dinos.dinos.some(d => Math.abs(d.y - p.y) < 3 && Math.hypot(d.x - p.x, d.z - p.z) < 7)) {
+    dinoSaid = true;
+    queueCaveLine('dinoHello', 12);
+  }
+  dinoView.sync(game.dinos.dinos, scene.camera.position, seconds);
+}
+
 /** The tower's far light and the star marker; Pip notices the light once (saved in the wizard's hints). */
 let markerClock = 0;
 let pipLookFor = 0;
 let lastBeacon = { onScreen: false, x: 0, y: 0, angle: 0, distance: 0 };
 function updateTowerLight(dt: number, seconds: number): void {
+  if (!atHome) return;
   beacon.update(scene.camera, seconds);
   markerClock += dt;
   if (markerClock < 0.1) return; // ten checks a second is plenty for a picture on the edge
@@ -1198,7 +1370,7 @@ function updateTowerLight(dt: number, seconds: number): void {
   edgeMarker.update(lastBeacon, shown);
   if (shown && !wizard.hints.includes('seeLight') && pendingPip === null && !game.paused) {
     pendingPip = 'seeTowerLight'; // saved in wizard.hints when Pip has really said it
-    if (pipLookFor <= 0) pipLookFor = 2.5;
+    if (pipLookFor <= 0) { pipLookFor = 2.5; pipLookAt = { x: tower.beacon.x, z: tower.beacon.z }; }
   }
 }
 
@@ -1402,6 +1574,21 @@ if (debugOn) {
     horizon: () => ({ ...scene.horizonStats(), tower: tower.beacon }),
     setHorizon: (on: boolean) => scene.setHorizonEnabled(on),
     christmas: () => treeCell,
+    land: () => land,
+    sky: () => sky,
+    /** Test only: as if he had won one of each of the first n kinds of Star block (saved as a win is). */
+    winStars: (n: number) => {
+      for (const id of STAR_BLOCKS.slice(0, n)) (wizard.starBlocks ??= {})[id] = Math.max(1, wizard.starBlocks[id] ?? 0);
+      saveNow();
+      starsChanged();
+    },
+    arch: () => ({
+      cell: archCell, stars: starsWon(wizard), open: arch.open, going: homeFade.running, waiting: archWalk.waiting, ...arch.stats(),
+      /** Where to tap: the middle of its right-hand side. */
+      screen: archCell && scene.screenOf(archCell[0] + 2.5, archCell[1] + 1.4, archCell[2] + 0.5),
+    }),
+    entityAt: (x: number, y: number) => entityAt(x, y),
+    dinos: () => game.dinos?.dinos.map(d => ({ id: d.id, kind: d.kind, x: d.x, y: d.y, z: d.z, state: d.state })) ?? [],
     beacon: () => ({ ...lastBeacon, markerVisible: edgeMarker.visible, spriteVisible: beacon.sprite.visible }),
     leadTowerState: () => leadTower.state,
     depthBits: () => {
@@ -1475,6 +1662,7 @@ function frame(now: number): void {
       game.player.setStick(sx, sz);
       game.noteActivity();
       acted = true;
+      archWalk.cancel();
     } else {
       game.player.setStick(0, 0);
     }
@@ -1491,13 +1679,15 @@ function frame(now: number): void {
   game.update(dt);
   if (!game.paused) {
     game.farm.update(dt);
-    updateHerd(dt, now / 1000);
+    if (atHome) updateHerd(dt, now / 1000);
+    else updateDinos(dt, now / 1000);
   }
   updateGrumps(dt, now / 1000);
   sparkles.update(dt);
   chestReveal.update(dt);
   homeFade.update(rawMs / 1000);
-  hud.setHomeVisible(game.isDeep() && !homeFade.running);
+  if (archCell) skyHome?.update(dt, game.player.feetCell(), archCell);
+  hud.setHomeVisible(game.homeOffered() && !homeFade.running);
   updateShimmer(dt);
   // Usage is counted once a second, not every frame (it caps each tick at 5 s anyway).
   usageMs += rawMs;
@@ -1524,7 +1714,7 @@ function frame(now: number): void {
     menuLine = null;
   }
   const wizardSpeaking = voice.speaking() && voice.last.key.startsWith('wizard/');
-  wizardView.update(dt, now / 1000, game.player.pos, wizardSpeaking, scene.camera.position);
+  if (atHome) wizardView.update(dt, now / 1000, game.player.pos, wizardSpeaking, scene.camera.position);
   if (pal.takeHop()) pipHop = 0.0001;
   let hopY = 0;
   if (pipHop > 0) {
@@ -1537,7 +1727,7 @@ function frame(now: number): void {
   if (pipLookFor > 0) {
     // Pip turns his head towards the far light he has just noticed.
     pipLookFor -= dt;
-    pip.rotation.y = Math.atan2(tower.beacon.x - pal.pos.x, tower.beacon.z - pal.pos.z);
+    pip.rotation.y = Math.atan2(pipLookAt.x - pal.pos.x, pipLookAt.z - pal.pos.z);
   }
   animatePalTrot(pip, pipWalk, dt, Math.hypot(pal.pos.x - prevPipX, pal.pos.z - prevPipZ));
   prevPipX = pal.pos.x; prevPipZ = pal.pos.z;
@@ -1550,6 +1740,7 @@ function frame(now: number): void {
   scene.updateMarker(dt);
   updateTowerLight(dt, now / 1000);
   updateChristmas(dt, now / 1000);
+  updateArch(dt, now / 1000);
   scene.render();
   // The view distance watches the real frame time and the budgets (the frustum count every 10 frames).
   if (++viewFrames % 10 === 0) viewSections = scene.frustumSections();
@@ -1557,6 +1748,7 @@ function frame(now: number): void {
   scene.setViewDistance(viewDistance.distance);
   if (!loadingHidden) {
     loadingReady = true;
+    landShown = true;
     finishLoading();
   }
 
@@ -1578,5 +1770,6 @@ renderHud();
 updateUiReady = true;
 if (storedHero === null) heroPicker.open(hero);
 // Show Pip's greeting picture straight away; the voice follows the first tap (mobile needs a gesture).
-hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
+if (arrived && !atHome) hud.showBubble(LINE_ICONS.skyHello);
+else hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
 requestAnimationFrame(frame);

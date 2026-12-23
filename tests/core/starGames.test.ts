@@ -93,6 +93,6 @@ describe('Orlo’s tracks', () => {
     expect([...STAR_BLOCKS]).toEqual([48, 49, 50, 51, 52, 53, 54, 55]);
     const tiles = STAR_BLOCKS.map(id => tileFor(id as BlockId, 'top'));
     expect(new Set(tiles).size).toBe(8);
-    expect(TILE_NAMES.slice(56)).toEqual(tiles);
+    expect(TILE_NAMES.slice(56, 64)).toEqual(tiles);
   });
 });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applySave, serialise } from '../../src/core/save';
+import { generateSky } from '../../src/core/sky';
 import { generateWorld } from '../../src/core/worldgen';
 import { Game } from '../../src/game/game';
 import { generateAsync, handleGenRequest, type GenReply, type WorkerLike } from '../../src/render/genWorker';
@@ -93,6 +94,28 @@ describe('generateAsync (the generation worker)', () => {
     expect(src).toMatch(/new Worker\(new URL\('\.\/genWorker\.ts', import\.meta\.url\), \{ type: 'module' \}\)/);
     expect(src).not.toMatch(/https?:\/\//);
   });
+  it('makes the sky land when asked, with its layout, through the worker body; the default stays home', async () => {
+    const sent = { buffers: [] as ArrayBuffer[] };
+    const wantSky = generateSky(2026);
+    const got = await generateAsync(2026, { land: 'sky', makeWorker: () => fakeWorker(sent) });
+    expect(hash(got.world.buffer)).toBe(hash(wantSky.world.buffer));
+    expect([got.world.sizeX, got.world.sizeY, got.world.sizeZ]).toEqual([128, 68, 128]);
+    expect(got.sky).toEqual(wantSky.sky);
+    expect(got.spawn).toEqual(wantSky.spawn);
+    const home = await generateAsync(2026, { land: 'home', makeWorker: () => fakeWorker({ buffers: [] }) });
+    expect(hash(home.world.buffer)).toBe(hash(want.world.buffer));
+    expect('sky' in home).toBe(false);
+    const plain = await generateAsync(2026, { makeWorker: () => fakeWorker({ buffers: [] }) });
+    expect(hash(plain.world.buffer)).toBe(hash(want.world.buffer));
+  });
+
+  it('the sky also falls back to the main thread, still the sky', async () => {
+    const reasons: string[] = [];
+    const got = await generateAsync(2026, { land: 'sky', onFallback: r => reasons.push(r) });
+    expect(got.sky.islands.length).toBeGreaterThanOrEqual(6);
+    expect(reasons).toEqual(['Worker is not available']);
+  });
+
 });
 
 describe('the loading screen stays bright', () => {

@@ -110,8 +110,9 @@ export class Pal {
     return h;
   }
 
-  greet(hadSave: boolean): void {
-    this.speak(hadSave ? 'welcomeBack' : 'hello', true);
+  /** `arrived`: said instead when he has just come through the star arch into the sky. */
+  greet(hadSave: boolean, arrived?: LineKey): void {
+    this.speak(arrived ?? (hadSave ? 'welcomeBack' : 'hello'), true);
   }
 
   /** A plain-word reaction to something he did (ate, picked, fed). Rate-limited by the chatter gap; never over the break line. */
@@ -153,9 +154,9 @@ export class Pal {
         return;
       case 'homeLift':
         // He was lifted to the surface: Pip joins him there on the next update (never left behind),
-        // and says they are back in the daylight.
+        // and says they are back in the daylight (in the sky they never left it, so he says nothing).
         this.liftPending = true;
-        this.speak('backUp', true);
+        if (!e.sky) this.speak('backUp', true);
         return;
       case 'idle': {
         const instead = this.idleLine(e.n ?? 0);

@@ -46,6 +46,11 @@ export class Player {
     return [Math.floor(this.pos.x), Math.floor(this.pos.y), Math.floor(this.pos.z)];
   }
 
+  /** True while a walk is still going. */
+  get hasPath(): boolean {
+    return this.waypoint < this.path.length;
+  }
+
   setPath(path: Cell[] | null): void {
     this.path = path?.map(cell => [...cell] as Cell) ?? [];
     this.waypoint = 0;

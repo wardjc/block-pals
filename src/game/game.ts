@@ -18,6 +18,7 @@ import type { World } from '../core/world';
 import type { Action } from '../input/mapping';
 import type { HoldIntent, TapIntent } from '../input/tap';
 import type { AnimalKind, Herd } from './animals';
+import type { DinoHerd } from './dinos';
 import { EatState } from './eating';
 import { Farm } from './farm';
 import type { GrumpKind, GrumpSystem } from './grumps';
@@ -39,7 +40,7 @@ export type GameEvent =
   | { type: 'walking'; to: Cell }
   | { type: 'lifted' }
   /** The Home lift put him on the surface (Pip follows). */
-  | { type: 'homeLift' }
+  | { type: 'homeLift'; sky?: true }
   /** A food went to an animal and its gift is in the bag. */
   | { type: 'fed'; animal: number; kind: AnimalKind; gift: ItemId; food: ItemId }
   /** The animal is resting after a gift: it was only happy, nothing was used. */
@@ -49,6 +50,8 @@ export type GameEvent =
   | { type: 'ate'; id: ItemId }
   /** He asked to talk to the wizard (a tap on him, or the pad facing him): main opens his screen. */
   | { type: 'talk' }
+  /** He asked to use the star arch (a tap on it, or the pad facing it): main walks him there or lets Pip explain. */
+  | { type: 'arch' }
   /** A friendly weapon was fired at a grump (the picture flies; the result below is already decided). */
   | { type: 'fired'; weapon: WeaponKind; grump: number; from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number } }
   /** The first hit: the grump is less sulky and the plants around it grow again. */
@@ -80,6 +83,8 @@ export class Game {
   readonly eating = new EatState();
   /** The friendly herd in the pasture (set by main). Animals are not blocks: no dig path reaches them. */
   herd: Herd | null = null;
+  /** The dinosaurs of the sky islands (set by main in that land, where there is no herd). They are petted, never fed. */
+  dinos: DinoHerd | null = null;
   /** Bumps when an animal gives a gift, so the autosave notices. */
   herdRevision = 0;
   /** The grumps and friends on the farm (set by main). Entities, not blocks. */
@@ -100,8 +105,12 @@ export class Game {
   onCraftRequest: () => void = () => {};
   /** The pad asked for the Home lift (main plays the fade, then calls goHome). */
   onHomeRequest: () => void = () => {};
+  /** The sky only (set by main): Home goes to the return arch instead of the nearest open ground. */
+  skyHome: { offered(): boolean; spot(from: { x: number; z: number }): Cell } | null = null;
   /** True when the wizard is right in front of him (set by main): the pad's place button talks instead. */
   wizardInFront: () => boolean = () => false;
+  /** True when the star arch is right in front of him (set by main): the pad's place button uses it. */
+  archInFront: () => boolean = () => false;
 
   private readonly listeners: Array<(e: GameEvent) => void> = [];
   private occupiedFn: () => Cell[];
@@ -114,10 +123,14 @@ export class Game {
   private readonly homeAvoid: Rect[];
   private readonly spawnCell: Cell;
   private deep = false;
+  /** The sky islands have no underground: under an island he is out in the open, on the bright cloud floor. */
+  private readonly openSky: boolean;
 
   constructor(opts: {
     world: World; spawn: { x: number; y: number; z: number }; inventory?: Inventory;
     village?: VillageLayout; caves?: CaveLayout; tower?: { rect: Rect };
+    /** Set in the sky land (its layout): nowhere there counts as deep underground. */
+    sky?: unknown;
   }) {
     this.world = opts.world;
     this.inventory = opts.inventory ?? new Inventory();
@@ -126,7 +139,8 @@ export class Game {
     this.caves = opts.caves ?? EMPTY_CAVES;
     this.homeAvoid = opts.tower ? [opts.tower.rect] : [];
     this.spawnCell = [Math.floor(opts.spawn.x), Math.floor(opts.spawn.y), Math.floor(opts.spawn.z)];
-    this.deep = isDeep(this.world, this.player.feetCell(), false);
+    this.openSky = opts.sky !== undefined && opts.sky !== null;
+    this.deep = this.deepAt(this.player.feetCell(), false);
     this.farm = new Farm(this.world, this.inventory);
     this.occupiedFn = () => {
       const [x, y, z] = this.player.feetCell();
@@ -195,13 +209,19 @@ export class Game {
         return;
       case 'feed':
         this.active();
-        this.feedAnimal(intent.animal);
+        if (this.dinos) this.dinos.pet(intent.animal);
+        else this.feedAnimal(intent.animal);
         return;
       case 'talk':
         // Costs nothing and changes nothing: the screen opens (never while another overlay has paused the game).
         if (this.paused) return;
         this.active();
         this.emit({ type: 'talk' });
+        return;
+      case 'arch':
+        if (this.paused) return;
+        this.active();
+        this.emit({ type: 'arch' });
         return;
       case 'fire':
         this.fireWeapon(intent.grump);
@@ -212,6 +232,7 @@ export class Game {
         return;
       case 'pet': {
         this.active();
+        if (this.dinos) { this.dinos.pet(intent.animal); return; }
         const a = this.herd?.animals.find(o => o.id === intent.animal);
         if (a) { this.herd!.pet(a.id); this.emit({ type: 'petted', animal: a.id, kind: a.kind }); }
         return;
@@ -228,7 +249,7 @@ export class Game {
 
   private mayFire(): boolean {
     return !this.paused && !this.grumpActionsPaused() && this.fireCooldown === 0
-      && !isDeep(this.world, this.player.feetCell(), this.deep);
+      && !this.deepAt(this.player.feetCell(), this.deep);
   }
 
   private clearShot(g: { x: number; y: number; z: number }, distance: number): boolean {
@@ -328,7 +349,7 @@ export class Game {
     const h = this.player.heading;
     let best: number | null = null;
     let bestD = 2.4;
-    for (const a of this.herd?.animals ?? []) {
+    for (const a of this.dinos?.dinos ?? this.herd?.animals ?? []) {
       const dx = a.x - x;
       const dz = a.z - z;
       const d = Math.hypot(dx, dz);
@@ -400,25 +421,39 @@ export class Game {
     this.emit({ type: this.isDeep() ? 'noPathDeep' : 'noPath' });
   }
 
+  private deepAt(feet: Cell, was: boolean): boolean {
+    return !this.openSky && isDeep(this.world, feet, was);
+  }
+
   /** True while he is deep underground (7 blocks in, 5 out), updated every frame. */
   isDeep(): boolean {
     return this.deep;
   }
 
+  /** Whether Home can be used now (the button shows): deep underground at home, nearly always in the sky. */
+  homeOffered(): boolean {
+    return this.skyHome ? this.skyHome.offered() : this.deep;
+  }
+
   /**
-   * The Home lift: puts him on the nearest open surface (homeSpot) and nothing else changes: his bag,
+   * The Home lift: puts him on the nearest open surface (homeSpot), or by the return arch in the sky, and nothing else changes: his bag,
    * the world and the farm are untouched. Pip joins him (homeLift). Refused while the game is paused.
    */
   goHome(): boolean {
     if (this.paused) return false;
-    const spot = homeSpot(this.world, this.player.feetCell(), this.caves, this.village, this.spawnCell, this.homeAvoid);
+    const spot = this.skyHome ? this.skyHome.spot(this.player.pos) : homeSpot(this.world, this.player.feetCell(), this.caves, this.village, this.spawnCell, this.homeAvoid);
     this.player.pos = { x: spot[0] + 0.5, y: spot[1], z: spot[2] + 0.5 };
     this.player.setPath(null);
     this.player.snapVisual();
-    this.deep = isDeep(this.world, spot, false);
+    this.deep = this.deepAt(spot, false);
     this.active();
-    this.emit({ type: 'homeLift' });
+    this.emit(this.skyHome ? { type: 'homeLift', sky: true } : { type: 'homeLift' });
     return true;
+  }
+
+  /** True while a walk he asked for is still going. */
+  get walking(): boolean {
+    return this.player.hasPath;
   }
 
   /**
@@ -550,6 +585,12 @@ export class Game {
           const cell = this.frontCell(dy);
           if (this.world.get(...cell) === BlockId.Chest) { this.applyIntent({ kind: 'open', cell }); return; }
         }
+        if (this.archInFront()) { this.applyIntent({ kind: 'arch' }); return; }
+        // A dinosaur right in front of an empty hand (or a snack) gets a pat.
+        if (this.dinos && (this.effectiveSelected() === 'hand' || isItemId(this.effectiveSelected() as StackId))) {
+          const dino = this.animalInFront();
+          if (dino !== null) { this.applyIntent({ kind: 'pet', animal: dino }); return; }
+        }
         // A friendly weapon selected: Place fires at the nearest grump in reach (never builds, never fires at nothing).
         {
           const held = this.effectiveSelected();
@@ -581,8 +622,8 @@ export class Game {
         this.onCraftRequest();
         return;
       case 'home':
-        // The Home button's pad twin: only while he is deep (when the button shows), never while paused.
-        if (this.paused || !this.deep) return;
+        // The Home button's pad twin: only while the button shows, never while paused.
+        if (this.paused || !this.homeOffered()) return;
         this.active();
         this.onHomeRequest();
         return;
@@ -621,7 +662,7 @@ export class Game {
       this.eating.update(dt);
       if (!this.grumpActionsPaused()) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     }
-    this.deep = isDeep(this.world, this.player.feetCell(), this.deep);
+    this.deep = this.deepAt(this.player.feetCell(), this.deep);
     this.normaliseSelection();
     if (this.paused) return;
     if (this.idleHints >= IDLE_SECONDS.length) return;

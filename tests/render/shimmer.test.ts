@@ -144,11 +144,11 @@ describe('Atlas.shimmer', () => {
     expect(uvs()).toEqual(a);
   });
 
-  test('upload size is the whole atlas, 64 × 256 pixels (64 KB with the star rows)', () => {
+  test('upload size is the whole atlas, 64 × 272 pixels (68 KB with the star and sky rows)', () => {
     const atlas = createAtlas();
     const img = atlas.texture.image as HTMLCanvasElement;
     expect([img.width, img.height]).toEqual([16 * ATLAS_COLS, 16 * ATLAS_ROWS]);
-    expect(img.width * img.height * 4).toBe(65_536);
+    expect(img.width * img.height * 4).toBe(69_632);
   });
 });
 

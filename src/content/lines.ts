@@ -69,7 +69,12 @@ export type LineKey =
   | 'friendMade'
   | 'friendHelps'
   // Once a visit, near the village Christmas tree (1 December to 6 January).
-  | 'christmasTree';
+  | 'christmasTree'
+  // The star arch and the sky islands. archUnlit only while a star is still pale; archReady once all eight shine.
+  | 'archUnlit'
+  | 'archReady'
+  | 'skyHello'
+  | 'dinoHello';
 
 /** Lines spoken by Pip. British English, short and warm. */
 export const LINES: Record<LineKey, string[]> = {
@@ -340,6 +345,30 @@ export const LINES: Record<LineKey, string[]> = {
     'The village has a Christmas tree. Happy Christmas!',
     'What a tall, sparkly tree. Merry Christmas!',
   ],
+  archUnlit: [
+    'Win star blocks from Orlo to light up the stars!',
+    "Play Orlo's star games. Each new star block lights a star!",
+    'This arch needs more star blocks. Orlo has them!',
+    "Let's win star blocks from Orlo. They make the stars shine!",
+  ],
+  archReady: [
+    "All the stars are shining! Let's go through the arch!",
+    'The star arch is open! Shall we go exploring?',
+    'You lit every star! The arch is ready for us!',
+    "The arch is glowing! Let's find out where it goes!",
+  ],
+  skyHello: [
+    "We're up in the sky! Let's explore the islands!",
+    'What a lovely place! These islands float in the sky!',
+    'Welcome to the sky islands! Shall we look around?',
+    "We're high above the clouds! Let's go exploring!",
+  ],
+  dinoHello: [
+    'A friendly dinosaur! Shall we say hello?',
+    'Dinosaurs live here! They love a gentle pat.',
+    'This little dinosaur is happy to meet you!',
+    "Let's give the dinosaur a gentle pat!",
+  ],
   gemFound: [
     'You found a gem! It is so shiny.',
     'A shiny gem for your bag.',
@@ -495,4 +524,8 @@ export const LINE_ICONS: Record<LineKey, string> = {
   grumpGift: '🎁',
   friendMade: '💛',
   friendHelps: '💦',
+  archUnlit: '🌟',
+  archReady: '🌈',
+  skyHello: '⛅',
+  dinoHello: '🦕',
 };

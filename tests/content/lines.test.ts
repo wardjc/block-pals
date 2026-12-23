@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import { HELD_KEYS } from '../../src/game/speechPolicy';
 import { LINES, LINE_ICONS, pickLine, type LineKey } from '../../src/content/lines';
 
 const keys = Object.keys(LINES) as LineKey[];
 
 describe('lines', () => {
   it('every LineKey has at least one line', () => {
-    expect(keys).toHaveLength(58); // step 2's 34, the wizard step's 5, the caves' 7, the grumps' 9, the 2 menu lines and Christmas
+    expect(keys).toHaveLength(62); // step 2's 34, the wizard step's 5, the caves' 7, the grumps' 9, the 2 menu lines, Christmas and the sky's 4
     for (const k of keys) {
       expect(LINES[k].length).toBe(4);
       expect(new Set(LINES[k]).size).toBe(4);
@@ -77,6 +78,18 @@ describe('lines', () => {
         expect(l).not.toMatch(/\d/);
       }
     }
+  });
+  it('the sky islands\' four Pip lines exist, each with a picture, bright and plain, and wait for the audio', () => {
+    for (const k of ['archUnlit', 'archReady', 'skyHello', 'dinoHello'] as const) {
+      expect(LINES[k]).toHaveLength(4);
+      expect(LINE_ICONS[k]).toBeTruthy();
+      expect(HELD_KEYS.has(k)).toBe(true);
+      for (const l of LINES[k]) {
+        expect(l).not.toMatch(/\b(scary|scared|dark|afraid|hurt|lost|wrong|fail|failed|read|fall|roar|fierce|press|button)\b/i);
+        expect(l).not.toMatch(/\d/);
+      }
+    }
+    for (const l of LINES.archUnlit) expect(l).toMatch(/Orlo/); // it always says where the stars come from
   });
   it('puzzleStuck is true for every puzzle kind (it never mentions counting or dots)', () => {
     for (const l of LINES.puzzleStuck) expect(l).not.toMatch(/\b(count|dots?|basket)\b/i);

@@ -32,3 +32,7 @@ export function clampToWall(world: { sizeX: number; sizeZ: number }, x: number, 
     z: Math.max(1, Math.min(world.sizeZ - 1 - EPSILON, z)),
   };
 }
+
+/** The second land (the sky islands): its own, smaller world, with its own generator version. */
+export const SKY_WORLD = { x: 128, y: 68, z: 128 } as const;
+export const SKY_GEN = 1;

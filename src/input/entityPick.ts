@@ -62,13 +62,14 @@ export function pickAnimalAlongRay(o: V3, d: V3, boxes: readonly AnimalBox[], bl
 }
 
 /** Anyone a tap can land on: the animals, the wizard, grumps and friends, in one list. */
-export type EntityType = 'animal' | 'wizard' | 'grump' | 'friend';
+export type EntityType = 'animal' | 'wizard' | 'grump' | 'friend' | 'arch';
 export interface ScreenEntity { type: EntityType; id: number; sx: number; sy: number; sz: number }
 /** Disc radius per kind (CSS px): the wizard is bigger than any animal. */
 export const PICK_RADIUS: Record<'animal' | 'wizard', number> = { animal: 56, wizard: 72 };
 /** Grumps and friends are small: their disc is a little bigger than an animal's. */
 export const BODY_RADIUS = 60;
-const radiusOf = (t: EntityType): number => (t === 'grump' || t === 'friend' ? BODY_RADIUS : PICK_RADIUS[t]);
+/** The arch has no disc: only its own shape counts. */
+const radiusOf = (t: EntityType): number => (t === 'arch' ? 0 : t === 'grump' || t === 'friend' ? BODY_RADIUS : PICK_RADIUS[t]);
 
 /**
  * Which entity is under a screen point: a disc round each one's projected middle, the radius by

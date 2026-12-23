@@ -238,6 +238,18 @@ export class GameScene {
     this.mouths = mouths;
   }
 
+  /**
+   * The sky islands: no horizon land, no underground anywhere (the cloud floor under an island is as bright as the top),
+   * every layer drawn, and a soft white light from the clouds below.
+   */
+  setOpenSky(): void {
+    this.openSky = true;
+    this.horizonEnabled = false;
+    this.hemi.groundColor.setHex(0xe8eeff);
+  }
+
+  private openSky = false;
+
   private refreshColumnTop(cx: number, cz: number): void {
     const sx = this.world.sizeX;
     let min = Infinity;
@@ -256,6 +268,7 @@ export class GameScene {
    * eight neighbours (a shaft's walls can belong to the next column). The untouched world gives 3 (y 48).
    */
   private readonly floorSection = (cx: number, cz: number): number => {
+    if (this.openSky) return 0;
     let min = Infinity;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const x = cx + dx, z = cz + dz;
@@ -445,7 +458,7 @@ export class GameScene {
    * the zone or fog end changed, or the ground dipped somewhere.
    */
   private cullSections(c: { x: number; y: number; z: number }, f: { x: number; y: number; z: number }, px: number, pz: number): void {
-    const zone = cameraZone(this.world, c.x, c.y, c.z, this.mouths);
+    const zone = this.openSky ? 'outdoors' : cameraZone(this.world, c.x, c.y, c.z, this.mouths);
     const L = this.lastCull;
     const keep = `${Math.floor(px / CHUNK_SIZE)},${Math.floor(pz / CHUNK_SIZE)}`;
     const moved = !(Math.abs(c.x - L.x) < 0.25 && Math.abs(c.y - L.y) < 0.25 && Math.abs(c.z - L.z) < 0.25)

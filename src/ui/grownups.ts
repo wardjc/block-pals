@@ -25,6 +25,8 @@ export interface GrownUpsDeps {
   flushSave?(): boolean;
   /** The running game as a v3 save, copied when it could not be written first (never stale progress). */
   snapshotSave?(): string;
+  /** The live sky, to go with snapshotSave; null at home. */
+  skySnapshot?(): string | null;
   onOpenChange(open: boolean): void;
   /** The grown-ups' "View distance" choice (stored by the panel under blockpals.view.v1). */
   getViewSetting?(): ViewSetting;
@@ -275,6 +277,7 @@ export class GrownUps {
       resumeAutosave: this.deps.resumeAutosave,
       flush: this.deps.flushSave ? () => this.deps.flushSave!() : undefined,
       snapshot: this.deps.snapshotSave ? () => this.deps.snapshotSave!() : undefined,
+      skySnapshot: this.deps.skySnapshot,
       reload: this.deps.reload ?? (() => location.reload()),
       app: 'block-pals',
       sha256: this.deps.sha256,
