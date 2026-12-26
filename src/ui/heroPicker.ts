@@ -55,6 +55,12 @@ export class HeroPicker {
 
   get isOpen(): boolean { return !this.overlay.hidden; }
 
+  dispose(): void {
+    window.removeEventListener('keydown', this.onKey, true);
+    this.overlay.remove();
+    for (const element of this.background) element.inert = false;
+  }
+
   open(current: HeroId): void {
     if (this.isOpen) return;
     this.cards.forEach((card, i) => {

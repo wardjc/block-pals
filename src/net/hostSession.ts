@@ -6,7 +6,8 @@ import { canStep, GENTLE_DROP, isStandable, type Cell } from '../core/pathfind';
 import type { Land } from '../core/skySave';
 import { digBlock, helpBlock, placeBlock, plantBlock } from '../game/blockActions';
 import type { Game } from '../game/game';
-import { chunkEdits, decode, encode, isFeet, worldChecksum, type Bounds, type Edit, type Failure, type Message } from './protocol';
+import { chunkEdits, decode, encode, isFeet, worldChecksum, type Bounds, type Edit, type Failure, type Message, type Pose } from './protocol';
+import type { HeroId } from '../render/variants';
 import { RateLimit } from './rateLimit';
 import type { Transport } from './transport';
 import type { VisitOffer } from './visitOffer';
@@ -47,6 +48,8 @@ export class HostSession {
   private moveId = 0;
   private visitorFeet: Cell;
   private visitorHeading = 0;
+  private visitorHero: HeroId | null = null;
+  private reason: Failure = 'closed';
   private readonly box: Bounds;
   private readonly inputLimit: RateLimit;
   private readonly actionLimit: RateLimit;
@@ -65,10 +68,18 @@ export class HostSession {
   }
 
   get state(): Phase { return this.phase; }
+  get failure(): Failure { return this.reason; }
+  get hero(): HeroId | null { return this.visitorHero; }
 
   get visitor(): { feet: Cell; heading: number } | null {
     return this.phase === 'ready' ? { feet: [...this.visitorFeet], heading: this.visitorHeading } : null;
   }
+
+  showHost(pose: Pose): void {
+    if (this.phase === 'ready') void this.send({ type: 'host-pose', ...pose }).catch(() => this.close());
+  }
+
+  leave(): void { this.end('closed'); }
 
   accept(transport: Transport): boolean {
     if (this.phase !== 'open' || !this.options.offer.claim()) return false;
@@ -110,6 +121,7 @@ export class HostSession {
   private end(reason: Failure): void {
     if (this.phase === 'ending' || this.phase === 'closed') return;
     this.phase = 'ending';
+    this.reason = reason;
     clearTimeout(this.timer);
     // Never wait indefinitely on a blocked channel just to deliver a reason.
     this.timer = setTimeout(() => this.close(), 1000);
@@ -126,7 +138,7 @@ export class HostSession {
     if (!this.inputLimit.take()) return;
     const message = decode(wire, this.box);
     if (!message) return;
-    if (message.type === 'end') { this.close(); return; }
+    if (message.type === 'end') { this.leave(); return; }
     if (this.phase === 'joining' && message.type === 'hello') {
       if (message.session !== this.options.offer.id || this.options.offer.remaining === 0) { this.end('protocol'); return; }
       if (message.build !== this.options.build) { this.end('build'); return; }
@@ -146,6 +158,7 @@ export class HostSession {
     if (this.phase !== 'ready') return;
     if (message.type === 'intent') this.act(message);
     if (message.type === 'move') this.move(message);
+    if (message.type === 'hero') this.visitorHero ??= message.hero;
   }
 
   private snapshotSent = false;

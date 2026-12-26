@@ -4,7 +4,8 @@ import { Inventory } from '../core/inventory';
 import { ItemId, type StackId } from '../core/items';
 import type { Cell } from '../core/pathfind';
 import type { World } from '../core/world';
-import { decode, encode, isCell, isFeet, landBounds, type Action, type Bounds, type Failure, type Message } from './protocol';
+import { decode, encode, isCell, isFeet, landBounds, type Action, type Bounds, type Failure, type Message, type Pose } from './protocol';
+import type { HeroId } from '../render/variants';
 import { generateVisit, Snapshot, type SnapshotHeader } from './snapshot';
 import type { Transport } from './transport';
 
@@ -58,9 +59,12 @@ export class VisitorSession {
   private latestPosition = 0;
   private pending?: { id: number; prediction?: Prediction };
   private result: Result | null = null;
+  private hostPose: Pose | null = null;
   private timeout?: ReturnType<typeof setTimeout>;
   private actionTimeout?: ReturnType<typeof setTimeout>;
   private readonly unsubscribe: (() => void)[] = [];
+  private notifyClosed!: () => void;
+  private readonly closed = new Promise<void>(resolve => { this.notifyClosed = resolve; });
 
   constructor(private readonly options: Options) {
     this.deadline(20_000);
@@ -78,6 +82,20 @@ export class VisitorSession {
   get feet(): Cell | null { return this.visitorFeet && [...this.visitorFeet]; }
   get moveAcknowledged(): number { return this.latestPosition; }
   get lastResult(): Result | null { return this.result && { ...this.result }; }
+  get host(): Pose | null { return this.hostPose; }
+  get predictionCell(): Cell | undefined { return this.pending?.prediction?.cell; }
+
+  showHero(hero: HeroId): void {
+    if (this.phase === 'ready') void this.send({ type: 'hero', hero }).catch(() => this.stop('closed'));
+  }
+
+  async leave(): Promise<void> {
+    if (this.phase !== 'ready') { this.close(); return; }
+    const limit = setTimeout(() => this.close(), 1000);
+    void this.send({ type: 'end', reason: 'closed' }).catch(() => this.close());
+    try { await this.closed; }
+    finally { clearTimeout(limit); this.close(); }
+  }
 
   displayBlock(cell: Cell): BlockId {
     const prediction = this.pending?.prediction;
@@ -135,6 +153,7 @@ export class VisitorSession {
     this.generated = undefined;
     this.copy = null;
     this.options.transport.close();
+    this.notifyClosed();
     this.options.onUpdate?.();
   }
 
@@ -158,6 +177,9 @@ export class VisitorSession {
       if (this.finishingSnapshot) { this.stop('snapshot'); return; }
       this.finishingSnapshot = true;
       void this.complete(message.checksum).catch(() => this.stop('snapshot'));
+    } else if (this.phase === 'ready' && message.type === 'host-pose') {
+      const { x, y, z, heading, hero } = message;
+      this.hostPose = { x, y, z, heading, hero };
     } else if (message.type === 'patch' && this.copy) {
       if (message.index !== this.patchIndex++ || message.edits.some(edit => !this.copy!.inBounds(edit[0], edit[1], edit[2]))) {
         this.stop('snapshot');

@@ -199,3 +199,19 @@ test.each(['home', 'sky'] as const)('the default visitor regenerates the real %s
     expect(visitor.world?.buffer.length).toBe(game.world.buffer.length);
   } finally { host.close(); }
 });
+
+test('each side gets the chosen character and an orderly leave closes the host', async () => {
+  const { host, visitor } = setup();
+  try {
+    await vi.waitFor(() => expect(visitor.state).toBe('ready'));
+    visitor.showHero('F');
+    const pose = { x: 3.6, y: 1, z: 3.75, heading: -0.25, hero: 'C' } as const;
+    host.showHost(pose);
+    await vi.waitFor(() => {
+      expect(host.hero).toBe('F');
+      expect(visitor.host).toEqual(pose);
+    });
+    await visitor.leave();
+    expect(host.state).toBe('closed');
+  } finally { host.close(); }
+});

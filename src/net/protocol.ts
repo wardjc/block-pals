@@ -4,6 +4,7 @@ import { MAX_STACK } from '../core/inventory';
 import { isItemId, isStackId, ITEMS, type StackId } from '../core/items';
 import type { Cell } from '../core/pathfind';
 import type { Land } from '../core/skySave';
+import type { HeroId } from '../render/variants';
 
 export const VERSION = 1;
 export const MAX_MESSAGE_BYTES = 48_000;
@@ -14,6 +15,7 @@ export type Edit = [...Cell, BlockId];
 export type Stacks = [StackId, number][];
 export type Action = 'dig' | 'place' | 'plant' | 'help' | 'open';
 export type Failure = 'build' | 'snapshot' | 'closed' | 'timeout' | 'storage' | 'protocol';
+export type Pose = { x: number; y: number; z: number; heading: number; hero: HeroId };
 
 export type Message =
   | { type: 'hello'; session: string; build: string }
@@ -25,6 +27,8 @@ export type Message =
   | { type: 'patch'; index: number; edits: Edit[] }
   | { type: 'move'; id: number; feet: Cell; heading: number }
   | { type: 'position'; id: number; feet: Cell }
+  | { type: 'hero'; hero: HeroId }
+  | ({ type: 'host-pose' } & Pose)
   | { type: 'intent'; id: number; action: Action; cell: Cell; held?: StackId }
   | { type: 'result'; id: number; accepted: boolean; bag: Stacks; patches: number }
   | { type: 'end'; reason: Failure };
@@ -38,6 +42,9 @@ const build = (value: unknown): boolean => typeof value === 'string' && /^[a-zA-
 const uint = (n: unknown, max = 0xffffffff): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
 const sequence = (n: unknown): boolean => uint(n) && n > 0;
+const hero = (id: unknown): boolean => typeof id === 'string' && /^[A-F]$/.test(id);
+const coordinate = (n: unknown, max: number): boolean => typeof n === 'number' && n >= 0 && n < max;
+const heading = (n: unknown): boolean => typeof n === 'number' && Math.abs(n) <= Math.PI * 2;
 
 export function isCell(value: unknown, box: Bounds): value is Cell {
   return isCoordinate(value, box, box.y - 1);
@@ -88,8 +95,11 @@ function validMessage(m: Record<string, unknown>, box: Bounds): boolean {
     case 'snapshot-ok': return fields();
     case 'ready': return fields('patches') && uint(m.patches);
     case 'move': return fields('id', 'feet', 'heading') && sequence(m.id) && isFeet(m.feet, box)
-      && typeof m.heading === 'number' && Math.abs(m.heading) <= Math.PI * 2;
+      && heading(m.heading);
     case 'position': return fields('id', 'feet') && sequence(m.id) && isFeet(m.feet, box);
+    case 'hero': return fields('hero') && hero(m.hero);
+    case 'host-pose': return fields('x', 'y', 'z', 'heading', 'hero') && hero(m.hero) && heading(m.heading)
+      && coordinate(m.x, box.x) && coordinate(m.y, box.y + 1) && coordinate(m.z, box.z);
     case 'intent': {
       if (!sequence(m.id) || !isCell(m.cell, box)) return false;
       if (m.action === 'place' || m.action === 'plant') {

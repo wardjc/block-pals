@@ -1200,3 +1200,27 @@ html, body {
   .fact-bar { gap: 10px; }
   .fact-close { top: 8px; right: 8px; }
 }
+
+.visit-overlay { z-index: 90; }
+.visit-card { text-align: center; align-items: center; }
+.visit-card p { margin: 0 0 12px; }
+.visit-card canvas, .visit-card video {
+  display: block;
+  width: min(65vw, 46dvh, 320px);
+  height: auto;
+  margin: 0 auto 12px;
+  border-radius: 8px;
+}
+.visit-card canvas { image-rendering: pixelated; }
+.visit-picture {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 45;
+  background: #fff6e8;
+  border: 2px solid #76553b;
+  border-radius: 14px;
+  padding: 3px;
+  cursor: pointer;
+}
+.visit-picture img { display: block; width: 42px; height: 42px; object-fit: contain; }

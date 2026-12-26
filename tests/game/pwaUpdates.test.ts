@@ -5,7 +5,7 @@ import { startPwaUpdates } from '../../src/pwa';
 const { registerSW } = vi.hoisted(() => ({ registerSW: vi.fn() }));
 vi.mock('virtual:pwa-register', () => ({ registerSW }));
 
-function setUp({ existing = true, online = true, check = Promise.resolve() } = {}) {
+function setUp({ existing = true, online = true, check = Promise.resolve(), visitActive = (): boolean => false } = {}) {
   const active = { state: 'activated' };
   const update = { state: 'installing' };
   const registration = {
@@ -24,7 +24,7 @@ function setUp({ existing = true, online = true, check = Promise.resolve() } = {
 
   const updateSW = vi.fn().mockResolvedValue(undefined);
   registerSW.mockReturnValue(updateSW);
-  const updates = startPwaUpdates(() => false);
+  const updates = startPwaUpdates(() => false, visitActive);
   const [options]: [RegisterSWOptions] = registerSW.mock.lastCall as [RegisterSWOptions];
   options.onRegisteredSW?.('/sw.js', registration as unknown as ServiceWorkerRegistration);
   return {
@@ -213,5 +213,22 @@ describe('PWA update registration', () => {
     const app = setUp({ check: Promise.reject(new Error('no network')) });
     await vi.advanceTimersByTimeAsync(0);
     expect(app.updates.state()).toBe('offline');
+  });
+
+  it('holds a forced update reload if a visit began while the worker was activating', () => {
+    let visiting = false;
+    const app = setUp({ visitActive: () => visiting });
+    app.window.dispatchEvent(new Event('pointerdown'));
+    app.install();
+    app.updates.applyNow();
+    expect(app.updateSW).toHaveBeenCalledExactlyOnceWith(true);
+    visiting = true;
+    app.activate();
+    app.hide();
+    app.updates.afterHiddenSave();
+    expect(app.reload).not.toHaveBeenCalled();
+    visiting = false;
+    app.repeatControllerChange();
+    expect(app.reload).toHaveBeenCalledTimes(1);
   });
 });
