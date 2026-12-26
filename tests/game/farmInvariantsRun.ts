@@ -196,15 +196,17 @@ function run(seed: number, steps: number): number {
   return applesPicked;
 }
 
-let totalApples = 0;
-
-describe('farm invariants over random action streams (real generated world)', () => {
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
-    it(`seed ${seed}: nothing wilts, nothing is lost, nothing throws, reloads are exact`, () => {
-      totalApples += run(seed, 700);
-    }, 60_000);
-  }
-  it('apples were picked (and the trees regrew without anything breaking) inside the streams', () => {
-    expect(totalApples).toBeGreaterThan(0);
+/** The heaviest unit tests: split over two files so they can run side by side. */
+export function farmInvariants(seeds: readonly number[]): void {
+  let totalApples = 0;
+  describe('farm invariants over random action streams (real generated world)', () => {
+    for (const seed of seeds) {
+      it(`seed ${seed}: nothing wilts, nothing is lost, nothing throws, reloads are exact`, () => {
+        totalApples += run(seed, 700);
+      }, 60_000);
+    }
+    it('apples were picked (and the trees regrew without anything breaking) inside the streams', () => {
+      expect(totalApples).toBeGreaterThan(0);
+    });
   });
-});
+}
