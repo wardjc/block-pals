@@ -211,3 +211,17 @@ describe('the dinosaur herd', () => {
     expect(perFrame).toBeLessThan(5);
   });
 });
+
+it('keeps wandering dinosaurs off a town bridge resurfaced with solid blocks', () => {
+  const { world, sky } = fresh(2026);
+  const { bridge } = sky.town;
+  const herd = new DinoHerd(sky, mulberry32(2026));
+  const island = sky.islands.findIndex(i => i.id === bridge.to);
+  const dino = herd.dinos.find(d => d.island === island)!;
+  const [x, y, z] = bridge.cells.reduce((a, b) =>
+    Math.hypot(a[0] - dino.x, a[2] - dino.z) < Math.hypot(b[0] - dino.x, b[2] - dino.z) ? a : b);
+  world.set(x, y - 1, z, BlockId.Planks);
+  Object.assign(dino, { x: x + 0.5, y, z: z + 0.5 });
+  herd.update({ world, player: null, dt: 0.1 });
+  expect(bridge.cells).not.toContainEqual(cellOf(dino));
+});

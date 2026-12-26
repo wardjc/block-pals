@@ -1,6 +1,6 @@
 import { BlockId } from './blocks';
 import type { Cell3 } from './bounds';
-import { stampHouse, type HouseId } from './houses';
+import { stampHouse, type HouseInfo } from './houses';
 import { findPath, isStandable } from './pathfind';
 import type { SkyIsland } from './sky';
 import type { World } from './world';
@@ -11,7 +11,7 @@ export interface SkyTown {
   radius: number;
   square: Cell3;
   /** One doorway feet cell and a standable spot inside each house. */
-  houses: { id: HouseId; door: Cell3; stand: Cell3 }[];
+  houses: (Pick<HouseInfo, 'id' | 'groundY' | 'greetRect'> & { door: Cell3; stand: Cell3 })[];
   /** A three-wide deck to an old island. Each feet cell marks two cloud blocks below it. */
   bridge: { to: string; cells: Cell3[] };
 }
@@ -122,7 +122,7 @@ export function stampSkyTown(
     }
   }
 
-  const cottages: { id: HouseId; west: boolean; north: boolean; wall: BlockId }[] = [
+  const cottages: { id: HouseInfo['id']; west: boolean; north: boolean; wall: BlockId }[] = [
     { id: 'cottage', west: true, north: true, wall: BlockId.WoolYellow },
     { id: 'bakery', west: false, north: true, wall: BlockId.Bricks },
     { id: 'shop', west: true, north: false, wall: BlockId.WoolBlue },
@@ -140,7 +140,7 @@ export function stampSkyTown(
         for (let y = g + 1; y <= g + 5; y++) world.set(hx, y, hz, BlockId.Air);
       }
     }
-    return { id: house.id, door: house.doorCells[0], stand: house.npcSpot };
+    return { id: house.id, groundY: house.groundY, greetRect: house.greetRect, door: house.doorCells[0], stand: house.npcSpot };
   });
 
   for (const [ox, oz] of [[-3, -3], [3, 3], [-3, 3], [3, -3]]) {
@@ -162,4 +162,13 @@ export function stampSkyTown(
 export function inSkyTown(town: SkyTown, [x, , z]: Cell3): boolean {
   return (x - town.centre[0]) ** 2 + (z - town.centre[2]) ** 2 <= town.radius ** 2
     || town.bridge.cells.some(([bx, , bz]) => bx === x && bz === z);
+}
+
+/** Near the town or its bridge, at walking height (never down on the cloud floor). */
+export function nearSkyTown(town: SkyTown, [x, y, z]: Cell3): boolean {
+  const [cx, cy, cz] = town.centre;
+  if (Math.abs(y - cy) > 3) return false;
+  const approach = 5;
+  return (x - cx) ** 2 + (z - cz) ** 2 <= (town.radius + approach) ** 2
+    || town.bridge.cells.some(([bx, , bz]) => (x - bx) ** 2 + (z - bz) ** 2 <= approach ** 2);
 }

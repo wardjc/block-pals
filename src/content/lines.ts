@@ -74,6 +74,7 @@ export type LineKey =
   | 'archUnlit'
   | 'archReady'
   | 'skyHello'
+  | 'townHello'
   | 'dinoHello';
 
 /** Lines spoken by Pip. British English, short and warm. */
@@ -363,6 +364,12 @@ export const LINES: Record<LineKey, string[]> = {
     'Welcome to the sky islands! Shall we look around?',
     "We're high above the clouds! Let's go exploring!",
   ],
+  townHello: [
+    'The dinosaur town is nearby.',
+    'Fancy a stroll around the dinosaur town?',
+    'We are close to the dinosaur town.',
+    'There is a little dinosaur town near here.',
+  ],
   dinoHello: [
     'A friendly dinosaur! Shall we say hello?',
     'Dinosaurs live here! They love a gentle pat.',
@@ -527,5 +534,6 @@ export const LINE_ICONS: Record<LineKey, string> = {
   archUnlit: '🌟',
   archReady: '🌈',
   skyHello: '⛅',
+  townHello: '🏘️',
   dinoHello: '🦕',
 };

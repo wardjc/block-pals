@@ -188,6 +188,10 @@
     "What a lovely place! These islands float in the sky!",
     "Welcome to the sky islands! Shall we look around?",
     "We're high above the clouds! Let's go exploring!",
+    "The dinosaur town is nearby.",
+    "Fancy a stroll around the dinosaur town?",
+    "We are close to the dinosaur town.",
+    "There is a little dinosaur town near here.",
     "A friendly dinosaur! Shall we say hello?",
     "Dinosaurs live here! They love a gentle pat.",
     "This little dinosaur is happy to meet you!",
@@ -313,13 +317,21 @@
     "Hello, neighbour! Welcome to my bakery.",
     "Hello! I am Bramble, the baker.",
     "My floury hat wobbles when I laugh!",
-    "Hello, friend. You can come in."
+    "Hello, friend. You can come in.",
+    "Hello, neighbour! I am Biscuit the cook.",
+    "Hello, friend. I love to stir a big pot.",
+    "Welcome! My favourite place is the kitchen.",
+    "Hello there! A wooden spoon is my favourite tool."
   ],
   "pebble": [
     "Hello, neighbour! I am Captain Pebble.",
     "Welcome to my shop, friend.",
     "Shiny stones are my favourite thing in the world.",
-    "Hello there, friend. My moustache says hello too."
+    "Hello there, friend. My moustache says hello too.",
+    "Hello, neighbour! I am Dot the painter.",
+    "Hello there! I like mixing my own colours.",
+    "Welcome, friend. I love to paint.",
+    "Hello! A dab of colour makes me smile."
   ],
   "fern": [
     "Hello! I'm Fern, the farmer.",
@@ -333,13 +345,21 @@
     "You're out of seeds. Here are some more.",
     "Here are some more seeds for you.",
     "More seeds for your garden, neighbour.",
-    "Fresh seeds for the garden. Off you go!"
+    "Fresh seeds for the garden. Off you go!",
+    "Hello, neighbour! I am Mossy the gardener.",
+    "Hello, friend. I like growing things.",
+    "Welcome, neighbour. Gardens are my favourite places.",
+    "Hello there! I like a bit of green."
   ],
   "granny": [
     "Hello, dear. I am Granny Willow.",
     "Hello, dear. I like to knit.",
     "I knit all my own scarves, dear.",
-    "Hello, dear. Come in and sit down."
+    "Hello, dear. Come in and sit down.",
+    "Hello, dear. I am Nan Fern-Tail.",
+    "Hello, neighbour. I like a spot of knitting.",
+    "Welcome, dear. Make yourself at home.",
+    "Hello there, dear. I do like a cosy shawl."
   ],
   "wizard": [
     "Welcome to my tower, young friend.",

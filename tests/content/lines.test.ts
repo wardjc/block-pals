@@ -6,7 +6,7 @@ const keys = Object.keys(LINES) as LineKey[];
 
 describe('lines', () => {
   it('every LineKey has at least one line', () => {
-    expect(keys).toHaveLength(62); // step 2's 34, the wizard step's 5, the caves' 7, the grumps' 9, the 2 menu lines, Christmas and the sky's 4
+    expect(keys).toHaveLength(63); // Includes Pip's first approach to the dinosaur town.
     for (const k of keys) {
       expect(LINES[k].length).toBe(4);
       expect(new Set(LINES[k]).size).toBe(4);
@@ -79,8 +79,8 @@ describe('lines', () => {
       }
     }
   });
-  it('the sky islands\' four Pip lines exist, each with a picture, bright and plain, and wait for the audio', () => {
-    for (const k of ['archUnlit', 'archReady', 'skyHello', 'dinoHello'] as const) {
+  it('the sky islands\' five Pip lines exist, each with a picture, bright and plain, and wait for the audio', () => {
+    for (const k of ['archUnlit', 'archReady', 'skyHello', 'dinoHello', 'townHello'] as const) {
       expect(LINES[k]).toHaveLength(4);
       expect(LINE_ICONS[k]).toBeTruthy();
       expect(HELD_KEYS.has(k)).toBe(true);
