@@ -19,7 +19,8 @@ A second person on their own device, on the same home Wi-Fi, walks, digs and bui
 - **The camera** is asked for only when a scan screen opens, is switched off as soon as it closes or a code is read, and
   pictures never leave the device or get stored. A button swaps front and back cameras. `BarcodeDetector` is used when
   the device has it, otherwise jsQR. QR code is bundled, loaded only when needed, and works offline.
-- **If it cannot connect** within 20 seconds (some Wi-Fi keeps devices apart), both sides say so kindly in Grown-ups wording.
+- **If it cannot connect** within 20 seconds (some Wi-Fi keeps devices apart), both sides say so kindly in Grown-ups wording. The
+  20 seconds start when the host has scanned code 2; until then the visitor waits up to 5 minutes for the scan.
 - **No chat, voice, names or free text.** Only a character and actions.
 - **The visitor's own game is untouchable.** A visit is a separate mode in which every storage access goes to an
   in-memory store seeded with only the character, controller mapping and sound settings. No `blockpals.*` world, bag,

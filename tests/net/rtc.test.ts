@@ -84,7 +84,7 @@ test('RTC waits for ICE, binds the answer, and drains in order under back-pressu
   } finally { door.close(); }
 });
 
-test('the visitor times out and both resources close after 20 seconds', async () => {
+test('the visitor waits five minutes for its code to be scanned, then both resources close', async () => {
   vi.useFakeTimers();
   try {
     const { peer, peerFactory } = adapter();
@@ -96,7 +96,9 @@ test('the visitor times out and both resources close after 20 seconds', async ()
     await vi.advanceTimersByTimeAsync(1);
     peer.gathered('answer');
     await visitor.code;
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(peer.connectionState).toBe('new');
+    await vi.advanceTimersByTimeAsync(60_000);
     await closed;
     expect(peer.connectionState).toBe('closed');
     expect(peer.channel.readyState).toBe('closed');

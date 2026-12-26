@@ -80,10 +80,10 @@ export class RtcChannel implements Transport {
     if (channel.readyState === 'closed') this.close();
   }
 
-  startConnectLimit(): void {
+  startConnectLimit(ms = WAIT_MS): void {
     if (this.failure || this.channel?.readyState === 'open') return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.stop(new Error('Visit connection timed out')), WAIT_MS);
+    this.timer = setTimeout(() => this.stop(new Error('Visit connection timed out')), ms);
   }
 
   /** Bound gathering separately from the time the other person takes to scan a code. */

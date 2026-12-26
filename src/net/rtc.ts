@@ -1,7 +1,7 @@
 import { RtcChannel } from './rtcChannel';
 import { decodeSignal, encodeSignal } from './signalling';
 import type { Transport } from './transport';
-import { VisitOffer } from './visitOffer';
+import { OFFER_LIFETIME_MS, VisitOffer } from './visitOffer';
 
 type PeerFactory = (configuration: RTCConfiguration) => RTCPeerConnection;
 const browserPeer: PeerFactory = configuration => new RTCPeerConnection(configuration);
@@ -61,7 +61,8 @@ export function answerVisit(offerCode: string, createPeer: PeerFactory = browser
     return rtc.peer.createAnswer();
   }).then(description => {
     const answer = encodeSignal(description, offer.sessionId);
-    rtc.startConnectLimit();
+    // The host still has to scan this code, so wait as long as the door can stay open.
+    rtc.startConnectLimit(OFFER_LIFETIME_MS);
     return answer;
   });
   void code.catch(() => rtc.close());
