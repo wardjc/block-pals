@@ -2,6 +2,8 @@ import { MAX_MESSAGE_BYTES, wireBytes } from './protocol';
 
 /** Ordered strings. send resolves when the transport accepts the packet. */
 export interface Transport {
+  readonly canSendFrame?: boolean;
+  onLink?(listener: (online: boolean) => void): () => void;
   send(data: string): Promise<void>;
   onMessage(listener: (data: string) => void): () => void;
   onClose(listener: () => void): () => void;

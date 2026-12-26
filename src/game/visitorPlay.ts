@@ -7,6 +7,7 @@ import type { GeneratedWorld } from '../core/worldgen';
 import { GamepadInput } from '../input/gamepad';
 import { GestureClassifier, type GestureEvent } from '../input/gesture';
 import { loadMapping } from '../input/mapping';
+import { VisitKeyboard } from '../input/visitKeyboard';
 import { pickEntityAlongRay } from '../input/entityPick';
 import { createDebouncer } from '../input/tap';
 import type { VisitorSession } from '../net/visitorSession';
@@ -14,10 +15,10 @@ import { animatePlayerWalk, makeWalkState } from '../render/characters';
 import { renderHeroPortraits } from '../render/heroPortraits';
 import { loadHero } from '../render/heroSetting';
 import { GameScene } from '../render/scene';
-import { SkyArch, archSpot, homeArchPlace, skyArchSpot } from '../render/skyArch';
 import { makeHeroModel } from '../render/variants';
 import { VisitCharacter } from '../render/visitCharacter';
-import { WizardView } from '../render/wizard';
+import { VisitCreatureView } from '../render/visitCreatures';
+import { visitScenery } from '../render/visitScenery';
 import { BagTray } from '../ui/bag';
 import { Hud, hudStateFor } from '../ui/hud';
 import type { VisitPanel } from '../ui/visitPanel';
@@ -53,18 +54,11 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
   scene.add(model);
   const remote = new VisitCharacter(scene);
   const walk = makeWalkState();
+  const creatures = new VisitCreatureView(scene.scene);
   const portraits = renderHeroPortraits(scene.renderer);
   session.showHero(hero);
 
-  const { tower, towerPad, towerRoute, sky } = layout;
-  const wizard = land === 'home' ? new WizardView(scene.scene,
-    { x: tower.wizardSpot[0], y: tower.wizardSpot[1], z: tower.wizardSpot[2] },
-    { x: tower.doorInside[0] + 0.5, z: tower.doorInside[2] + 0.5 }) : null;
-  const arch = new SkyArch(scene.scene);
-  const archPlace = land === 'home' ? homeArchPlace(tower, towerPad, towerRoute) : null;
-  const archAt = () => sky ? skyArchSpot(world, sky.arch) : archPlace ? archSpot(world, archPlace) : null;
-  let archCell = archAt();
-  arch.place(archCell);
+  const scenery = visitScenery(scene, layout);
 
   const pad = new GamepadInput(loadMapping(storage));
   const icon = (id: StackId) => isItemId(id) ? '' : scene.atlas.iconDataUrl(id);
@@ -79,8 +73,16 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
     onCraft: () => {},
     onGrownUps: () => {},
   }, listen);
-  root.querySelector<HTMLElement>('.grownups-hotspot')!.hidden = true;
-  const blocked = () => panel.open || bag.isOpen;
+  for (const selector of ['.grownups-hotspot', '.craft-btn']) root.querySelector<HTMLElement>(selector)!.hidden = true;
+  canvas.style.touchAction = 'none';
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Visited world');
+  const blocked = () => panel.open || bag.isOpen || !!session.resting || document.hidden;
+  const padAction = (action: Parameters<VisitorControls['pad']>[0]): void => {
+    sfx.unlock();
+    controls.pad(action);
+  };
+  const keyboard = new VisitKeyboard(listeners.signal, blocked, padAction);
   let barBag: VisitorSession['bag'] | undefined;
   let barSelected: StackId | 'hand' | undefined;
 
@@ -89,7 +91,16 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
     stopChanges();
     sfx.digStop();
     panel.badge();
-    panel.show('Visit finished', 'You can go back to your world now.');
+    if (session.failure === 'travel') {
+      panel.travelled(() => {
+        const url = new URL(location.href);
+        url.searchParams.set('scan-visit', '');
+        location.replace(url);
+      }, portraits.get(session.host?.hero ?? hero));
+    } else if (session.failure === 'connection') {
+      panel.rest('Visit finished', 'The two games could not find each other again. You can try another visit.',
+        portraits.get(session.host?.hero ?? hero));
+    } else panel.show('Visit finished', 'You can go back to your world now.');
     panel.button('Back to my world', () => location.reload());
   }
   panel.badge(portraits.get(hero), () => {
@@ -113,17 +124,18 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
   const gesture = new GestureClassifier();
   const allow = createDebouncer();
   let pressedHit: ReturnType<GameScene['pick']> = null;
-  let pressedEntity = false;
+  let pressedEntity: ReturnType<typeof pickEntityAlongRay> = null;
   function pick(x: number, y: number) {
     const ray = scene.pickRay(x, y);
-    const boxes = arch.boxes();
-    if (wizard) boxes.push({ ...wizard.box(), type: 'wizard' });
-    return { hit: ray.block, entity: !!pickEntityAlongRay(ray.origin, ray.dir, boxes, ray.t) };
+    const boxes = [...scenery.boxes(), ...creatures.boxes()];
+    const host = remote.box();
+    if (host) boxes.push(host);
+    return { hit: ray.block, entity: pickEntityAlongRay(ray.origin, ray.dir, boxes, ray.t) };
   }
   function gestureEvents(events: GestureEvent[]): void {
     for (const event of events) {
       if (event.type === 'holdProgress' || event.type === 'holdStart') {
-        if (pressedHit && controls.hold(pressedHit, pressedEntity)) {
+        if (pressedHit && controls.hold(pressedHit, !!pressedEntity)) {
           hud.showDigRing(event.x, event.y, event.progress);
           scene.showOutline(pressedHit.cell);
           sfx.digStart();
@@ -136,16 +148,18 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
         sfx.digStop();
         if (event.type === 'tap' && allow('tap', performance.now())) {
           const { hit, entity } = pick(event.x, event.y);
-          controls.tap(hit, entity);
+          if (entity?.type === 'animal') controls.pet(entity.id);
+          else controls.tap(hit, !!entity);
         } else if (event.type === 'holdComplete' && allow('hold', performance.now())) {
-          controls.hold(pressedHit, pressedEntity, true);
+          controls.hold(pressedHit, !!pressedEntity, true);
         }
       }
     }
   }
 
   canvas.addEventListener('pointerdown', e => {
-    if (blocked()) return;
+    if (blocked() || e.button !== 0) return;
+    canvas.focus({ preventScroll: true });
     sfx.unlock();
     gestureEvents(gesture.down(e.pointerId, e.clientX, e.clientY, performance.now()));
     if (gesture.activeId !== e.pointerId) return;
@@ -163,25 +177,46 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
   }
   window.addEventListener('blur', () => gestureEvents(gesture.cancel()), listen);
   canvas.addEventListener('contextmenu', e => e.preventDefault(), listen);
-  window.addEventListener('pagehide', () => session.close(), listen);
+  window.addEventListener('pagehide', () => void session.leave(), listen);
+  const visibility = () => {
+    keyboard.clear();
+    player.setPath(null);
+    gestureEvents(gesture.cancel());
+    session.visibility(document.hidden);
+  };
+  document.addEventListener('visibilitychange', visibility, listen);
+  visibility();
 
   let last = performance.now();
-  let nextArch = 0;
+  let resting: VisitorSession['resting'] = null;
   function frame(now: number): void {
     if (session.state === 'closed') { finish(); return; }
+    if (resting !== session.resting) {
+      resting = session.resting;
+      if (resting) {
+        bag.close();
+        panel.rest(resting === 'hidden' ? 'Taking a little rest' : 'Finding the other game',
+          resting === 'hidden' ? 'You can play again when the other player comes back.' : 'Let’s give the two games a moment to find each other.',
+          portraits.get(session.host?.hero ?? hero));
+        panel.button('End visit', () => void session.leave().finally(() => location.reload()));
+      } else panel.close();
+    }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const { stick, look, pressed } = pad.poll(now);
     if (blocked()) {
       player.setPath(null);
+      keyboard.clear();
       gestureEvents(gesture.cancel());
       if (bag.isOpen) bag.padInput(stick, pressed);
     } else {
       const h = scene.rig.yaw;
-      player.setStick(-Math.sin(h) * stick[1] - Math.cos(h) * stick[0], -Math.cos(h) * stick[1] + Math.sin(h) * stick[0]);
-      scene.rig.turn(look[0], look[1], dt);
-      for (const action of pressed) controls.pad(action);
-      gestureEvents(gesture.tick(now, controls.hold(pressedHit, pressedEntity)));
+      const forward = keyboard.axis('KeyW', 'KeyS') - stick[1];
+      const right = keyboard.axis('KeyD', 'KeyA') + stick[0];
+      player.setStick(Math.sin(h) * forward - Math.cos(h) * right, Math.cos(h) * forward + Math.sin(h) * right);
+      scene.rig.turn(look[0] + keyboard.axis('ArrowRight', 'ArrowLeft'), look[1] + keyboard.axis('ArrowDown', 'ArrowUp'), dt);
+      for (const action of pressed) padAction(action);
+      if (gesture.busy && !gesture.dragging) gestureEvents(gesture.tick(now, controls.hold(pressedHit, !!pressedEntity)));
       controls.step(dt);
     }
     updatePrediction();
@@ -196,13 +231,9 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
       if (testMode && canvas.dataset.remoteHero !== host.hero) canvas.dataset.remoteHero = host.hero;
     }
     scene.followTarget(model.position, dt);
-    wizard?.update(dt, now / 1000, player.pos, false, scene.camera.position);
-    if (now >= nextArch) {
-      nextArch = now + 1000;
-      const next = archAt();
-      if (String(next) !== String(archCell)) arch.place(archCell = next);
-    }
-    arch.update(now / 1000, scene.camera.position, player.pos);
+    model.visible = !scene.rig.modelHidden;
+    scenery.draw(dt, now / 1000, player.pos, session.scenery);
+    creatures.draw(session.creatures, dt, now / 1000);
     scene.render(now / 1000);
     const selected = controls.selected;
     if (barBag !== session.bag || barSelected !== selected) {
@@ -222,6 +253,16 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
       request: session.request.bind(session),
       result: () => session.lastResult,
       stacks,
+      creatures: () => session.creatures,
+      creatureScreen: (key: number) => {
+        const box = creatures.boxes().find(b => b.id === key);
+        if (!box) return null;
+        const { min, max } = box;
+        return scene.screenOf((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2);
+      },
+      screen: scene.screenOf.bind(scene),
+      pick: (x: number, y: number) => pick(x, y),
+      yaw: () => scene.rig.yaw,
     };
     Object.assign(window, { __visitTest: test });
   }

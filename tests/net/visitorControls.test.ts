@@ -10,6 +10,7 @@ function controls() {
   world.fillLayer(0, BlockId.Dirt);
   const feet: Cell = [8, 1, 8];
   const session = {
+    creatures: [],
     move: vi.fn().mockReturnValue(true),
     request: vi.fn().mockReturnValue(true),
     moveAcknowledged: 0,

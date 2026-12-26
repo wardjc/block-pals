@@ -15,6 +15,8 @@ import type { HeroId } from '../render/variants';
 import { VisitCharacter } from '../render/visitCharacter';
 import { scanVisitCode } from '../ui/visitCamera';
 import { VISIT_WORDS, VisitPanel, visitFailure } from '../ui/visitPanel';
+import type { Pose } from '../net/protocol';
+import type { VisitCreatures } from './visitCreatures';
 import type { Game } from './game';
 
 type Options = {
@@ -27,6 +29,8 @@ type Options = {
   portrait: (id: HeroId) => string;
   save: () => boolean;
   retire: () => boolean;
+  creatures: VisitCreatures;
+  scenery: () => { stars: number; arch: Cell | null; tree: Cell | null };
 };
 
 export const visitBuild = __BUILD_DATE_TIME__.replace(/[^\w.+-]/g, '-');
@@ -58,14 +62,19 @@ export class PlayTogether {
   private host?: HostSession;
   private visiting = false;
   private shown = false;
-  private lastPose = -Infinity;
+  private readonly drawPose: Pose = { x: 0, y: 0, z: 0, heading: 0, hero: 'A' };
   private lastBadge?: HeroId;
 
   constructor(private readonly o: Options) { this.visitorModel = new VisitCharacter(o.scene); }
 
   get busy(): boolean { return !!this.attempt || this.visiting || !!this.host && this.host.state !== 'closed'; }
   get open(): boolean { return this.panel.open; }
-  get visitorFeet(): Cell | undefined { return this.host?.visitor?.feet; }
+
+  addVisitorCells(cells: Cell[]): void {
+    const feet = this.host?.feet;
+    const head = this.host?.head;
+    if (feet && head) cells.push(feet, head);
+  }
 
   start(role: 'door' | 'visit'): void {
     if (this.busy) {
@@ -75,7 +84,11 @@ export class PlayTogether {
     if (role === 'door' && (!this.o.storage || !this.o.save())) { this.problem(VISIT_WORDS.save); return; }
     const attempt = this.attempt = new AbortController();
     if (role === 'door') void this.door(attempt.signal);
-    else this.scanner('Scan code 1', 'Point the camera at code 1 on the other device.', code => void this.visit(code, attempt.signal));
+    else this.scanOffer(attempt.signal);
+  }
+
+  private scanOffer(signal: AbortSignal): void {
+    this.scanner('Scan code 1', 'Point the camera at code 1 on the other device.', code => void this.visit(code, signal));
   }
 
   private stopAttempt(): void {
@@ -135,7 +148,11 @@ export class PlayTogether {
       this.panel.add(output);
     }
     if (next) this.panel.button('Scan code 2', next);
-    this.panel.button('Close', () => { this.stopAttempt(); this.panel.close(); });
+    this.panel.button(next ? 'Close' : 'Back to my world', () => { this.stopAttempt(); this.panel.close(); });
+    if (!next) this.panel.button('Scan a new code 1', () => {
+      this.stopAttempt();
+      this.scanOffer((this.attempt = new AbortController()).signal);
+    });
   }
 
   private async door(signal: AbortSignal): Promise<void> {
@@ -162,6 +179,9 @@ export class PlayTogether {
             const host = new HostSession({
               game, land, seed, spawn, build: visitBuild, offer: door.offer,
               gen: land === 'sky' ? SKY_GEN : GEN_VERSION, bag: new VisitorBag(storage!), saveHost: this.o.save,
+              creatures: feet => this.o.creatures.nearby(feet),
+              pet: (type, id, feet) => this.o.creatures.pet(type, id, feet),
+              scenery: this.o.scenery, hidden: () => document.hidden,
             });
             this.host = host;
             if (!host.accept(transport)) { this.problem(VISIT_WORDS.code); return; }
@@ -194,8 +214,15 @@ export class PlayTogether {
       if (signal.aborted) return;
       const joinWhenReady = (): void => {
         if (this.visiting || signal.aborted) return;
-        if (session.state === 'closed') { this.problem(visitFailure(session.failure)); return; }
-        if (!session.world || !session.feet || !session.host || !layout) return;
+        if (session.state === 'closed') {
+          if (session.failure === 'travel') {
+            this.stopAttempt();
+            this.panel.travelled(() => this.start('visit'));
+            this.panel.button('Back to my world', () => this.panel.close());
+          } else this.problem(visitFailure(session.failure));
+          return;
+        }
+        if (!session.world || !session.feet || !layout) return;
         const memory = visitStorage(this.o.storage);
         if (!this.o.retire()) { this.problem(VISIT_WORDS.save); return; }
         this.visiting = true;
@@ -249,27 +276,39 @@ export class PlayTogether {
       } else this.problem(visitFailure(host.failure));
       return;
     }
-    const visitor = host.visitor;
+    const visitor = host.feet;
     if (!visitor) return;
     if (!this.shown) {
       this.panel.close();
       this.shown = true;
-      this.lastPose = -Infinity;
     }
-    const player = this.o.game.player;
-    if (now - this.lastPose >= 125) {
-      this.lastPose = now;
-      host.showHost({ x: player.pos.x, y: player.visualY, z: player.pos.z, heading: player.heading, hero: this.o.hero() });
-    }
+    host.frame(now, this.hostPose);
     if (host.hero) {
       if (this.lastBadge !== host.hero) {
         this.lastBadge = host.hero;
         this.panel.badge(this.o.portrait(host.hero), () => this.confirmEnd(() => host.leave()));
         this.setTestHero(host.hero);
       }
-      const [x, y, z] = visitor.feet;
-      this.visitorModel.draw({ x: x + 0.5, y, z: z + 0.5, heading: visitor.heading, hero: host.hero }, dt);
+      const p = this.drawPose;
+      p.x = visitor[0] + 0.5;
+      p.y = visitor[1];
+      p.z = visitor[2] + 0.5;
+      p.heading = host.heading;
+      p.hero = host.hero;
+      this.visitorModel.draw(p, dt);
     }
+  }
+
+  private readonly hostPose = (): Pose => {
+    const { pos, visualY, heading } = this.o.game.player;
+    return { x: pos.x, y: visualY, z: pos.z, heading, hero: this.o.hero() };
+  };
+
+  visibility(): void { this.host?.visibility(); }
+
+  async travel(): Promise<void> {
+    await this.host?.travel();
+    this.stopAttempt();
   }
 
   private setTestHero(hero: HeroId): void {

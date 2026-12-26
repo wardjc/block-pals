@@ -4,6 +4,7 @@ import { MAX_STACK } from '../core/inventory';
 import { isItemId, isStackId, ITEMS, type StackId } from '../core/items';
 import type { Cell } from '../core/pathfind';
 import type { Land } from '../core/skySave';
+import { CREATURE_FRAME_BYTES, CreatureType, creatureId, validCreatures, type Creature, type PetType } from './creatures';
 import type { HeroId } from '../render/variants';
 
 export const VERSION = 1;
@@ -14,7 +15,7 @@ export type Bounds = { x: number; y: number; z: number };
 export type Edit = [...Cell, BlockId];
 export type Stacks = [StackId, number][];
 export type Action = 'dig' | 'place' | 'plant' | 'help' | 'open';
-export type Failure = 'build' | 'snapshot' | 'closed' | 'timeout' | 'storage' | 'protocol';
+export type Failure = 'build' | 'snapshot' | 'closed' | 'timeout' | 'storage' | 'protocol' | 'travel' | 'connection';
 export type Pose = { x: number; y: number; z: number; heading: number; hero: HeroId };
 
 export type Message =
@@ -23,12 +24,16 @@ export type Message =
   | { type: 'snapshot-edits'; index: number; edits: Edit[] }
   | { type: 'snapshot-end'; checksum: number }
   | { type: 'snapshot-ok' }
+  | { type: 'travel-ok' }
   | { type: 'ready'; patches: number }
   | { type: 'patch'; index: number; edits: Edit[] }
   | { type: 'move'; id: number; feet: Cell; heading: number }
   | { type: 'position'; id: number; feet: Cell }
   | { type: 'hero'; hero: HeroId }
   | ({ type: 'host-pose' } & Pose)
+  | { type: 'creatures'; rows: Creature[]; pose: Pose; stars: number; arch: Cell | null; tree: Cell | null }
+  | { type: 'hidden'; hidden: boolean }
+  | { type: 'pet'; id: number; creature: PetType; target: number }
   | { type: 'intent'; id: number; action: Action; cell: Cell; held?: StackId }
   | { type: 'result'; id: number; accepted: boolean; bag: Stacks; patches: number }
   | { type: 'end'; reason: Failure };
@@ -45,6 +50,11 @@ const sequence = (n: unknown): boolean => uint(n) && n > 0;
 const hero = (id: unknown): boolean => typeof id === 'string' && /^[A-F]$/.test(id);
 const coordinate = (n: unknown, max: number): boolean => typeof n === 'number' && n >= 0 && n < max;
 const heading = (n: unknown): boolean => typeof n === 'number' && Math.abs(n) <= Math.PI * 2;
+
+function validPose(value: Record<string, unknown>, box: Bounds): boolean {
+  return hero(value.hero) && heading(value.heading)
+    && coordinate(value.x, box.x) && coordinate(value.y, box.y + 1) && coordinate(value.z, box.z);
+}
 
 export function isCell(value: unknown, box: Bounds): value is Cell {
   return isCoordinate(value, box, box.y - 1);
@@ -92,14 +102,22 @@ function validMessage(m: Record<string, unknown>, box: Bounds): boolean {
     case 'snapshot-edits':
     case 'patch': return fields('index', 'edits') && uint(m.index) && validEdits(m.edits, box);
     case 'snapshot-end': return fields('checksum') && uint(m.checksum);
-    case 'snapshot-ok': return fields();
+    case 'snapshot-ok':
+    case 'travel-ok': return fields();
     case 'ready': return fields('patches') && uint(m.patches);
     case 'move': return fields('id', 'feet', 'heading') && sequence(m.id) && isFeet(m.feet, box)
       && heading(m.heading);
     case 'position': return fields('id', 'feet') && sequence(m.id) && isFeet(m.feet, box);
     case 'hero': return fields('hero') && hero(m.hero);
-    case 'host-pose': return fields('x', 'y', 'z', 'heading', 'hero') && hero(m.hero) && heading(m.heading)
-      && coordinate(m.x, box.x) && coordinate(m.y, box.y + 1) && coordinate(m.z, box.z);
+    case 'host-pose': return fields('x', 'y', 'z', 'heading', 'hero') && validPose(m, box);
+    case 'creatures': return fields('rows', 'pose', 'stars', 'arch', 'tree') && uint(m.stars, 511)
+      && m.pose !== null && typeof m.pose === 'object' && Object.keys(m.pose).length === 5
+      && validPose(m.pose as Record<string, unknown>, box)
+      && (m.arch === null || isFeet(m.arch, box)) && (m.tree === null || isFeet(m.tree, box))
+      && validCreatures(m.rows, box);
+    case 'hidden': return fields('hidden') && typeof m.hidden === 'boolean';
+    case 'pet': return fields('id', 'creature', 'target') && sequence(m.id) && creatureId(m.target)
+      && (m.creature === CreatureType.Animal || m.creature === CreatureType.Dino);
     case 'intent': {
       if (!sequence(m.id) || !isCell(m.cell, box)) return false;
       if (m.action === 'place' || m.action === 'plant') {
@@ -111,7 +129,7 @@ function validMessage(m: Record<string, unknown>, box: Bounds): boolean {
     case 'result': return fields('id', 'accepted', 'bag', 'patches') && sequence(m.id) && typeof m.accepted === 'boolean'
       && validBag(m.bag) && uint(m.patches);
     case 'end': return fields('reason')
-      && ['build', 'snapshot', 'closed', 'timeout', 'storage', 'protocol'].some(reason => reason === m.reason);
+      && ['build', 'snapshot', 'closed', 'timeout', 'storage', 'protocol', 'travel', 'connection'].some(reason => reason === m.reason);
     default: return false;
   }
 }
@@ -120,7 +138,8 @@ export function decode(wire: unknown, box: Bounds = WORLD): (Message & { v: type
   if (typeof wire !== 'string' || wire.length > MAX_MESSAGE_BYTES || wireBytes(wire) > MAX_MESSAGE_BYTES) return null;
   try {
     const value = JSON.parse(wire);
-    return value && typeof value === 'object' && value.v === VERSION && validMessage(value, box) ? value : null;
+    return value && typeof value === 'object' && value.v === VERSION
+      && (value.type !== 'creatures' || wire.length <= CREATURE_FRAME_BYTES) && validMessage(value, box) ? value : null;
   } catch {
     return null;
   }
@@ -130,7 +149,7 @@ export function encode(message: Message, box: Bounds = WORLD): string {
   const value = { ...message, v: VERSION };
   if (!validMessage(value, box)) throw new Error('Invalid visit message');
   const wire = JSON.stringify(value);
-  if (wireBytes(wire) > MAX_MESSAGE_BYTES) throw new Error('Visit message is too large');
+  if (wireBytes(wire) > (message.type === 'creatures' ? CREATURE_FRAME_BYTES : MAX_MESSAGE_BYTES)) throw new Error('Visit message is too large');
   return wire;
 }
 

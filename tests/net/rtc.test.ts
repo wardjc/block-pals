@@ -104,3 +104,29 @@ test('the visitor waits five minutes for its code to be scanned, then both resou
     expect(peer.channel.readyState).toBe('closed');
   } finally { vi.useRealTimers(); }
 });
+
+test('an established RTC link keeps its ordered channel during a brief interruption', async () => {
+  const { RtcChannel } = await import('../../src/net/rtcChannel');
+  const { peer, peerFactory } = adapter();
+  const rtc = new RtcChannel(peerFactory(), true);
+  try {
+    peer.channel.open();
+    const transport = await rtc.connected;
+    const states: boolean[] = [];
+    transport.onLink?.(online => states.push(online));
+    peer.iceConnectionState = 'disconnected';
+    peer.dispatchEvent(new Event('iceconnectionstatechange'));
+    const sent = transport.send('patch');
+    expect(transport.canSendFrame).toBe(false);
+    expect(peer.channel.readyState).toBe('open');
+    expect(peer.channel.sent).toEqual([]);
+    peer.iceConnectionState = 'connected';
+    peer.dispatchEvent(new Event('iceconnectionstatechange'));
+    await sent;
+    expect(states).toEqual([true, false, true]);
+    expect(peer.channel.sent).toEqual(['patch']);
+    expect(transport.canSendFrame).toBe(true);
+    peer.channel.bufferedAmount = 8_192;
+    expect(transport.canSendFrame).toBe(false);
+  } finally { rtc.close(); }
+});

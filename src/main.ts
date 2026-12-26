@@ -337,8 +337,7 @@ const peopleCells = (): Cell[] => {
   const [px, py, pz] = pal.feetCell();
   const cells: Cell[] = [[x, y, z], [x, y + 1, z], [px, py, pz], [px, py + 1, pz]];
   for (const v of villagers) cells.push(v.cell, [v.cell[0], v.cell[1] + 1, v.cell[2]]);
-  const visitor = playTogether?.visitorFeet;
-  if (visitor) cells.push(visitor, [visitor[0], visitor[1] + 1, visitor[2]]);
+  playTogether?.addVisitorCells(cells);
   if (mossyHatCell) cells.push(mossyHatCell);
   cells.push(...wizardView.cells());
   return cells;
@@ -752,6 +751,7 @@ document.addEventListener('visibilitychange', () => {
     last = performance.now();
     viewDistance.pause(2); // the first frames back are not the tablet's real speed
   }
+  playTogether?.visibility();
 }, gameListener);
 window.addEventListener('pagehide', flushUsage, gameListener);
 window.addEventListener('pagehide', () => playTogether?.leave(), gameListener);
@@ -761,10 +761,17 @@ async function openPlayTogether(role: 'door' | 'visit'): Promise<void> {
   openingVisit = true;
   try {
     if (!playTogether) {
-      const { PlayTogether } = await import('./game/playTogether');
+      const [{ PlayTogether }, { VisitCreatures }] = await Promise.all([
+        import('./game/playTogether'), import('./game/visitCreatures'),
+      ]);
       playTogether = new PlayTogether({
         game, scene, land, seed, storage, hero: () => hero, portrait: heroPortrait,
         save: saveGame, retire: retirePersonalGame,
+        creatures: new VisitCreatures(world, herd, game.dinos, play.system, pal),
+        scenery: () => ({
+          stars: starsWon(wizard).reduce((mask, won, i) => won ? mask | (1 << i) : mask, arch.open ? 256 : 0),
+          arch: archCell, tree: treeCell,
+        }),
       });
     }
     grownUps.close();
@@ -1413,7 +1420,8 @@ function goThroughArch(): void {
   sfx.chime();
   void travel({
     fade: () => new Promise<void>((resolve, reject) => { if (!homeFade.start(() => { homeFade.hold(12); resolve(); })) reject(new Error('busy')); }),
-    save: () => { playTogether?.leave(); return saveGame(); },
+    save: saveGame,
+    beforeLeaving: playTogether?.busy ? () => playTogether!.travel() : undefined,
     mark: () => landTab.leaveFor(atHome ? 'sky' : 'home'),
     reload: () => {
       noteArrival(session);
@@ -1894,3 +1902,10 @@ if (storedHero === null) heroPicker.open(hero);
 if (arrived && !atHome) hud.showBubble(LINE_ICONS.skyHello);
 else hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
 frameId = requestAnimationFrame(frame);
+
+const visitRoute = new URL(location.href);
+if (visitRoute.searchParams.has('scan-visit')) {
+  visitRoute.searchParams.delete('scan-visit');
+  history.replaceState(history.state, '', visitRoute);
+  void openPlayTogether('visit');
+}

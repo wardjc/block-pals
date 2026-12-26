@@ -14,6 +14,9 @@ export class RtcChannel implements Transport {
   private readonly inbox: string[] = [];
   private readonly messages = new Set<(data: string) => void>();
   private readonly closes = new Set<() => void>();
+  private readonly links = new Set<(online: boolean) => void>();
+  private online = true;
+  private established = false;
   private channel?: RTCDataChannel;
   private timer?: ReturnType<typeof setTimeout>;
   private failure?: Error;
@@ -28,9 +31,18 @@ export class RtcChannel implements Transport {
     void this.connected.catch(() => {});
     const options = { signal: this.life.signal };
     const stateChanged = () => {
-      if (['failed', 'closed'].includes(peer.connectionState) || ['failed', 'closed'].includes(peer.iceConnectionState)) {
+      const state = peer.connectionState;
+      const ice = peer.iceConnectionState;
+      const failed = state === 'failed' || ice === 'failed';
+      if (state === 'closed' || ice === 'closed' || (failed && !this.established)) {
         this.stop(new Error('Visit connection ended'));
+        return;
       }
+      const online = !failed && state !== 'disconnected' && ice !== 'disconnected';
+      if (online === this.online) return;
+      this.online = online;
+      for (const listener of this.links) listener(online);
+      if (online) this.drain();
     };
     peer.addEventListener('connectionstatechange', stateChanged, options);
     peer.addEventListener('iceconnectionstatechange', stateChanged, options);
@@ -57,6 +69,7 @@ export class RtcChannel implements Transport {
     }
     const options = { signal: this.life.signal };
     const opened = () => {
+      this.established = true;
       clearTimeout(this.timer);
       this.resolveOpen(this);
     };
@@ -137,7 +150,7 @@ export class RtcChannel implements Transport {
 
   private drain(): void {
     const channel = this.channel;
-    while (channel?.readyState === 'open' && this.sends.length > 0) {
+    while (this.online && channel?.readyState === 'open' && this.sends.length > 0) {
       const next = this.sends[0];
       if (channel.bufferedAmount + next.bytes > HIGH_WATER) return;
       try {
@@ -149,6 +162,18 @@ export class RtcChannel implements Transport {
       this.sends.shift();
       next.resolve();
     }
+  }
+
+  /** Leave room for reliable edits and replies. Skip a stale picture before building it. */
+  get canSendFrame(): boolean {
+    return this.online && this.channel?.readyState === 'open' && this.sends.length === 0
+      && this.channel.bufferedAmount < 8_192;
+  }
+
+  onLink(listener: (online: boolean) => void): () => void {
+    if (!this.failure) this.links.add(listener);
+    listener(this.online && !this.failure);
+    return () => { this.links.delete(listener); };
   }
 
   onMessage(listener: (data: string) => void): () => void {
@@ -179,6 +204,7 @@ export class RtcChannel implements Transport {
     for (const next of this.sends.splice(0)) next.reject(error);
     this.inbox.length = 0;
     this.messages.clear();
+    this.links.clear();
     this.channel?.close();
     this.peer.close();
     const listeners = [...this.closes];

@@ -215,3 +215,124 @@ test('each side gets the chosen character and an orderly leave closes the host',
     expect(host.state).toBe('closed');
   } finally { host.close(); }
 });
+
+test('creature frames send at most eight times a second and skip all work under backpressure', async () => {
+  const { CREATURE_LIMIT, CREATURE_FRAME_BYTES, CreatureType } = await import('../../src/net/creatures');
+  const { decode, encode } = await import('../../src/net/protocol');
+  const rows = Array.from({ length: CREATURE_LIMIT }, (_, i): import('../../src/net/creatures').Creature =>
+    [CreatureType.Friend, 0xffffffff - i, 1, 4, 0, 6_143, 2_176, 6_143, 127]);
+  const limits = { x: 191.99999999999997, y: 68.99999999999999, z: 191.99999999999997, heading: -1.0000000000000002, hero: 'A' as const };
+  const wire = encode({ type: 'creatures', rows, pose: limits, stars: 511, arch: [191, 68, 191], tree: [191, 68, 191] });
+  expect(wire.length).toBeLessThanOrEqual(CREATURE_FRAME_BYTES);
+  expect(decode(wire)).toMatchObject({ rows, stars: 511, arch: [191, 68, 191], tree: [191, 68, 191] });
+  const invalid = (rows: unknown[]) => decode(JSON.stringify({ v: 1, type: 'creatures', rows, pose: limits, stars: 0, arch: null, tree: null }));
+  expect(invalid([...rows, rows[0]])).toBeNull();
+  expect(invalid([rows[0], rows[0]])).toBeNull();
+  expect(invalid([[CreatureType.Dino, 0, 2, 3, 0, 40, 40, 40, 0]])).toBeNull();
+  expect(invalid([[CreatureType.Pip, 0, 0, 0, 0, -1, 40, 40, 0]])).toBeNull();
+
+  const world = base();
+  const game = new Game({ world, spawn: { x: 3.5, y: 1, z: 3.5 } });
+  const offer = new VisitOffer();
+  let blocked = false;
+  const samples = vi.fn(() => [[CreatureType.Pip, 0, 0, 0, 0, 400, 32, 400, 0] as typeof rows[number]]);
+  const [door, guest] = memoryPair();
+  const host = new HostSession({
+    game, offer, build: 'test', land: 'home', seed: 42, gen: 4, spawn: [12, 1, 12],
+    bag: new VisitorBag(new MemoryStorage()), creatures: samples,
+  });
+  const pose = vi.fn(() => ({ x: 3.5, y: 1, z: 3.5, heading: 0, hero: 'A' as const }));
+  host.frame(0, pose);
+  expect(samples).not.toHaveBeenCalled();
+  expect(host.accept({ ...door, get canSendFrame() { return !blocked; } })).toBe(true);
+  const visitor = new VisitorSession({ transport: guest, sessionId: offer.id, build: 'test', generate: base });
+  try {
+    await vi.waitFor(() => expect(visitor.state).toBe('ready'));
+    for (let now = 0; now < 1000; now += 5) host.frame(now, pose);
+    expect(samples).toHaveBeenCalledTimes(8);
+    expect(pose).toHaveBeenCalledTimes(8);
+    await vi.waitFor(() => expect(visitor.creatures).toEqual(samples.mock.results[0].value));
+    blocked = true;
+    for (let now = 1000; now < 2000; now += 5) host.frame(now, pose);
+    expect(samples).toHaveBeenCalledTimes(8);
+    expect(pose).toHaveBeenCalledTimes(8);
+  } finally { host.close(); }
+});
+
+test('a visit can recover on the same link and then times out and merges once after a new drop', async () => {
+  vi.useFakeTimers();
+  const world = base();
+  const game = new Game({ world, spawn: { x: 3.5, y: 1, z: 3.5 } });
+  world.set(12, 1, 14, BlockId.Wood);
+  const offer = new VisitOffer();
+  const storage = new MemoryStorage();
+  const [door, guest] = memoryPair();
+  const links = new Set<(online: boolean) => void>();
+  const onLink = (listener: (online: boolean) => void) => {
+    links.add(listener);
+    listener(true);
+    return () => { links.delete(listener); };
+  };
+  const link = (online: boolean) => { for (const listener of links) listener(online); };
+  let hidden = false;
+  const host = new HostSession({
+    game, offer, build: 'test', land: 'home', seed: 42, gen: 4, spawn: [12, 1, 12],
+    bag: new VisitorBag(storage), saveHost: () => storeSave(storage, serialise(game, 42)), hidden: () => hidden,
+  });
+  host.accept({ ...door, onLink });
+  const visitor = new VisitorSession({ transport: { ...guest, onLink }, sessionId: offer.id, build: 'test', generate: base });
+  try {
+    await vi.advanceTimersByTimeAsync(100);
+    expect(visitor.state).toBe('ready');
+    hidden = true;
+    host.visibility();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(visitor.resting).toBe('hidden');
+    expect(visitor.move([12, 1, 13], 0)).toBe(false);
+    hidden = false;
+    host.visibility();
+    await vi.advanceTimersByTimeAsync(10);
+    visitor.visibility(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(visitor.move([12, 1, 13], 0)).toBe(false);
+    visitor.visibility(false);
+    expect(visitor.request('dig', [12, 1, 14])).toBe(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(visitor.bag.count(BlockId.Wood)).toBe(1);
+
+    link(false);
+    world.set(16, 1, 16, BlockId.Bricks);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(visitor.resting).toBe('connection');
+    expect(visitor.world?.get(16, 1, 16)).toBe(BlockId.Air);
+    expect(game.inventory.count(BlockId.Wood)).toBe(0);
+    link(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(visitor.resting).toBeNull();
+    expect(visitor.world?.get(16, 1, 16)).toBe(BlockId.Bricks);
+
+    link(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(visitor.failure).toBe('connection');
+    expect(host.state).toBe('closed');
+    host.close();
+    new VisitorBag(storage).merge();
+    expect(game.inventory.count(BlockId.Wood)).toBe(1);
+    expect(JSON.parse(storage.getItem(SAVE_KEY)!).inventory[BlockId.Wood]).toBe(1);
+  } finally { host.close(); visitor.close(); vi.useRealTimers(); }
+});
+
+test('a trip through the arch reaches the visitor and closes the host after acknowledgement', async () => {
+  let acknowledged = false;
+  const { host, visitor } = setup(wire => {
+    if (JSON.parse(wire).type === 'travel-ok') acknowledged = true;
+    return false;
+  });
+  try {
+    await vi.waitFor(() => expect(visitor.state).toBe('ready'));
+    await host.travel();
+    expect(acknowledged).toBe(true);
+    expect(visitor.failure).toBe('travel');
+    expect(host.state).toBe('closed');
+  } finally { host.close(); visitor.close(); }
+});

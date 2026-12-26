@@ -1233,3 +1233,14 @@ html, body {
 @media (max-width: 1000px), (max-height: 500px) {
   .offline-notice { left: calc(12px + env(safe-area-inset-left)); transform: none; max-width: 230px; padding: 6px 14px; gap: 8px; font-size: 14px; }
 }
+
+.visit-overlay.visit-rest { background: rgba(234, 244, 252, 0.92); }
+.visit-rest-picture {
+  display: block;
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: #fff2d7;
+}

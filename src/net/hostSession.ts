@@ -1,3 +1,5 @@
+import { VISIT_FRAME_MS, type Creature, type PetType } from './creatures';
+import { VisitRecovery } from './visitRecovery';
 import { BlockId } from '../core/blocks';
 import { insideWall } from '../core/bounds';
 import { Inventory } from '../core/inventory';
@@ -24,6 +26,10 @@ type Options = {
   bag: VisitorBag;
   /** Flush the host's current save, including world and bag, before merging on disconnect. */
   saveHost?: () => boolean;
+  creatures?: (feet: Cell) => Creature[];
+  pet?: (type: PetType, id: number, feet: Cell) => boolean;
+  scenery?: () => { stars: number; arch: Cell | null; tree: Cell | null };
+  hidden?: () => boolean;
   now?: () => number;
 };
 
@@ -34,6 +40,10 @@ type Reply = Extract<Message, { type: 'position' }> | Omit<Extract<Message, { ty
 type Phase = 'open' | 'joining' | 'snapshot' | 'catch-up' | 'ready' | 'ending' | 'closed';
 
 export class HostSession {
+  private readonly recovery = new VisitRecovery(() => { this.reason = 'connection'; this.close(); });
+  private travelAcknowledged?: () => void;
+  private lastFrame = -Infinity;
+  private visitorHidden = false;
   private phase: Phase = 'open';
   private transport?: Transport;
   private timer?: ReturnType<typeof setTimeout>;
@@ -47,6 +57,7 @@ export class HostSession {
   private actionId = 0;
   private moveId = 0;
   private visitorFeet: Cell;
+  private readonly visitorHead: Cell;
   private visitorHeading = 0;
   private visitorHero: HeroId | null = null;
   private reason: Failure = 'closed';
@@ -59,6 +70,7 @@ export class HostSession {
   constructor(private readonly options: Options) {
     const { game, spawn, now = () => performance.now() } = options;
     this.visitorFeet = [...spawn];
+    this.visitorHead = [spawn[0], spawn[1] + 1, spawn[2]];
     const { sizeX: x, sizeY: y, sizeZ: z } = game.world;
     this.box = { x, y, z };
     this.inputLimit = new RateLimit(60, 80, now);
@@ -71,22 +83,53 @@ export class HostSession {
   get failure(): Failure { return this.reason; }
   get hero(): HeroId | null { return this.visitorHero; }
 
+  get feet(): Cell | undefined { return this.phase === 'ready' ? this.visitorFeet : undefined; }
+  get head(): Cell | undefined { return this.phase === 'ready' ? this.visitorHead : undefined; }
+  get heading(): number { return this.visitorHeading; }
+
   get visitor(): { feet: Cell; heading: number } | null {
     return this.phase === 'ready' ? { feet: [...this.visitorFeet], heading: this.visitorHeading } : null;
   }
 
   showHost(pose: Pose): void {
-    if (this.phase === 'ready') void this.send({ type: 'host-pose', ...pose }).catch(() => this.close());
+    if (this.phase === 'ready') void this.send({ type: 'host-pose', ...pose }).catch(() => this.linkLost());
   }
 
-  leave(): void { this.end('closed'); }
+  frame(now: number, pose: () => Pose): void {
+    if (this.phase !== 'ready' || this.recovery.waiting || now - this.lastFrame < VISIT_FRAME_MS) return;
+    this.lastFrame = now;
+    if (this.transport?.canSendFrame === false || this.options.hidden?.()) return;
+    if (this.options.creatures) {
+      const rows = this.options.creatures(this.visitorFeet);
+      const scenery = this.options.scenery?.() ?? { stars: 0, arch: null, tree: null };
+      void this.send({ type: 'creatures', rows, pose: pose(), ...scenery }).catch(() => this.linkLost());
+    } else this.showHost(pose());
+  }
+
+  visibility(): void {
+    if (this.phase !== 'ready' || this.recovery.waiting) return;
+    void this.send({ type: 'hidden', hidden: this.options.hidden?.() ?? false }).catch(() => this.linkLost());
+  }
+
+  leave(): void { void this.end('closed'); }
+  travel(): Promise<void> { return this.end('travel'); }
+
+  private linkLost(): void {
+    if (this.phase === 'ready' && this.transport?.onLink) this.recovery.change(false);
+    else this.close();
+  }
 
   accept(transport: Transport): boolean {
     if (this.phase !== 'open' || !this.options.offer.claim()) return false;
     this.transport = transport;
     this.phase = 'joining';
     this.deadline(HANDSHAKE_MS);
-    this.subscribe(transport.onClose(() => this.close()));
+    this.subscribe(transport.onClose(() => this.linkLost()));
+    if (transport.onLink) this.subscribe(transport.onLink(online => {
+      if (this.phase !== 'ready') return;
+      this.recovery.change(online);
+      if (online) { this.visibility(); this.pump(); }
+    }));
     this.subscribe(transport.onMessage(wire => this.receive(wire)));
     return this.state !== 'closed';
   }
@@ -100,6 +143,8 @@ export class HostSession {
     if (this.phase === 'closed') return;
     this.phase = 'closed';
     this.options.offer.close();
+    this.recovery.clear();
+    this.travelAcknowledged?.();
     clearTimeout(this.timer);
     for (const stop of this.unsubscribe.splice(0)) stop();
     this.pending.clear();
@@ -118,14 +163,22 @@ export class HostSession {
     this.timer = setTimeout(() => this.end('timeout'), ms);
   }
 
-  private end(reason: Failure): void {
+  private async end(reason: Failure): Promise<void> {
     if (this.phase === 'ending' || this.phase === 'closed') return;
     this.phase = 'ending';
     this.reason = reason;
     clearTimeout(this.timer);
     // Never wait indefinitely on a blocked channel just to deliver a reason.
-    this.timer = setTimeout(() => this.close(), 1000);
-    void this.send({ type: 'end', reason }).finally(() => this.close()).catch(() => {});
+    if (this.recovery.waiting) { this.close(); return; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const delivered = reason === 'travel' ? new Promise<void>(resolve => { this.travelAcknowledged = resolve; }) : undefined;
+      await Promise.race([
+        this.send({ type: 'end', reason }).then(() => delivered),
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 1000); }),
+      ]);
+    } catch { /* The other page can also finish after a lost connection. */ }
+    finally { clearTimeout(timer); this.close(); }
   }
 
   private async send(message: Message): Promise<void> {
@@ -134,8 +187,12 @@ export class HostSession {
   }
 
   private receive(wire: string): void {
-    if (this.phase === 'ending' || this.phase === 'closed') return;
     if (!this.inputLimit.take()) return;
+    if (this.phase === 'ending' && this.travelAcknowledged) {
+      if (wire.length <= 32 && decode(wire)?.type === 'travel-ok') this.travelAcknowledged();
+      return;
+    }
+    if (this.phase === 'ending' || this.phase === 'closed') return;
     const message = decode(wire, this.box);
     if (!message) return;
     if (message.type === 'end') { this.leave(); return; }
@@ -156,7 +213,8 @@ export class HostSession {
       return;
     }
     if (this.phase !== 'ready') return;
-    if (message.type === 'intent') this.act(message);
+    if (message.type === 'hidden') this.visitorHidden = message.hidden;
+    if (message.type === 'intent' || message.type === 'pet') this.act(message);
     if (message.type === 'move') this.move(message);
     if (message.type === 'hero') this.visitorHero ??= message.hero;
   }
@@ -186,10 +244,10 @@ export class HostSession {
   }
 
   private pump(): void {
-    if (this.pumping) return;
+    if (this.pumping || this.recovery.waiting) return;
     this.pumping = true;
     queueMicrotask(() => {
-      void this.flush().catch(() => this.end('closed')).finally(() => {
+      void this.flush().catch(() => this.linkLost()).finally(() => {
         this.pumping = false;
         if ((this.phase === 'ready' || this.phase === 'catch-up') && (this.pending.size || this.replies.length)) this.pump();
       });
@@ -197,7 +255,7 @@ export class HostSession {
   }
 
   private async flush(): Promise<void> {
-    while (this.phase === 'catch-up' || this.phase === 'ready') {
+    while (!this.recovery.waiting && (this.phase === 'catch-up' || this.phase === 'ready')) {
       if (this.pending.size > 0) {
         const batch = Array.from(this.pending.values());
         this.pending.clear();
@@ -214,6 +272,7 @@ export class HostSession {
           this.phase = 'ready';
           clearTimeout(this.timer);
           await this.send({ type: 'ready', patches: this.patchIndex });
+          this.visibility();
           continue;
         }
         return;
@@ -238,21 +297,26 @@ export class HostSession {
     const from = this.visitorFeet;
     const distance = Math.hypot(feet[0] - from[0], feet[2] - from[2]);
     const same = distance === 0 && feet[1] === from[1];
-    if (this.moveLimit.take() && this.allowed(feet) && (same
+    if (!this.visitorHidden && this.moveLimit.take() && this.allowed(feet) && (same
       || (distance > 0 && distance <= Math.SQRT2 && canStep(this.options.game.world, from, feet, undefined, GENTLE_DROP)
         && this.travelLimit.take(distance)))) {
       this.visitorFeet = feet;
+      this.visitorHead[0] = feet[0];
+      this.visitorHead[1] = feet[1] + 1;
+      this.visitorHead[2] = feet[2];
       this.visitorHeading = heading;
     }
     this.reply({ type: 'position', id, feet: this.visitorFeet });
   }
 
-  private act(message: Extract<Message, { type: 'intent' }>): void {
+  private act(message: Extract<Message, { type: 'intent' | 'pet' }>): void {
     if (message.id <= this.actionId) return;
     this.actionId = message.id;
     const bag = this.visitorBag;
     const revision = bag.revision;
-    const accepted = this.actionLimit.take() && this.apply(message);
+    const accepted = !this.visitorHidden && this.actionLimit.take() && (message.type === 'intent'
+      ? this.apply(message) : this.allowed(this.visitorFeet)
+        && (this.options.pet?.(message.creature, message.target, this.visitorFeet) ?? false));
     if (bag.revision !== revision && !this.options.bag.record(bag)) {
       this.end('storage');
       return;

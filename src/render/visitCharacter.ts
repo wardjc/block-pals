@@ -1,4 +1,5 @@
 import { easeHeading } from '../game/player';
+import type { EntityBox } from '../input/entityPick';
 import type { Pose } from '../net/protocol';
 import { animatePlayerWalk, makeWalkState } from './characters';
 import type { GameScene } from './scene';
@@ -29,6 +30,12 @@ export class VisitCharacter {
     p.z += (pose.z - p.z) * t;
     this.model.rotation.y = easeHeading(this.model.rotation.y, pose.heading, dt * 12);
     animatePlayerWalk(this.model, this.walk, dt, distance > 5 ? 0 : distance * t);
+  }
+
+  box(): EntityBox | null {
+    if (!this.model) return null;
+    const { x, y, z } = this.model.position;
+    return { id: 0, type: 'wizard', min: [x - 0.35, y, z - 0.35], max: [x + 0.35, y + 1.8, z + 0.35] };
   }
 
   clear(): void {

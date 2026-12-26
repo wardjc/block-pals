@@ -164,6 +164,25 @@ export function disposeAnimalGeometry(): void {
   geometries.clear();
 }
 
+export function poseAnimal(g: THREE.Group, a: Pick<Animal, 'id' | 'kind' | 'state' | 'x' | 'y' | 'z' | 'heading'>,
+  timeSeconds: number): void {
+  const t = timeSeconds + a.id * 1.7;
+  const moving = a.state === 'walk' || a.state === 'come';
+  const mesh = g.children[0] as THREE.Mesh;
+  // Idle motion moves the whole mesh: a bob, a gentle sway, a peck or a grazing dip. No skeleton.
+  let bob = 0;
+  let tilt = 0;
+  let sway = Math.sin(t * 1.3) * 0.04;
+  if (moving) { bob = Math.abs(Math.sin(t * 8)) * 0.05; sway = Math.sin(t * 8) * 0.06; }
+  if (a.state === 'graze') tilt = a.kind === 'chicken' ? 0.55 * Math.max(0, Math.sin(t * 7)) : 0.3 + Math.sin(t * 2) * 0.04;
+  if (a.state === 'idle' && a.kind === 'chicken') tilt = 0.35 * Math.max(0, Math.sin(t * 5)) * (Math.sin(t * 0.7) > 0.4 ? 1 : 0);
+  if (a.state === 'happy') bob = Math.abs(Math.sin(t * 10)) * 0.25;
+  g.position.set(a.x, a.y + bob, a.z);
+  g.rotation.y = a.heading;
+  mesh.rotation.x = tilt;
+  mesh.rotation.z = sway;
+}
+
 /** Draws the herd: one group per animal, created on first sight and moved every frame. */
 export class AnimalView {
   private readonly groups = new Map<number, THREE.Group>();
@@ -190,21 +209,7 @@ export class AnimalView {
       const show = visible(a.x, a.z);
       g.visible = show;
       if (!show) continue;
-      const t = timeSeconds + a.id * 1.7;
-      const moving = a.state === 'walk' || a.state === 'come';
-      const mesh = g.children[0] as THREE.Mesh;
-      // Idle motion moves the whole mesh: a bob, a gentle sway, a peck or a grazing dip. No skeleton.
-      let bob = 0;
-      let tilt = 0;
-      let sway = Math.sin(t * 1.3) * 0.04;
-      if (moving) { bob = Math.abs(Math.sin(t * 8)) * 0.05; sway = Math.sin(t * 8) * 0.06; }
-      if (a.state === 'graze') tilt = a.kind === 'chicken' ? 0.55 * Math.max(0, Math.sin(t * 7)) : 0.3 + Math.sin(t * 2) * 0.04;
-      if (a.state === 'idle' && a.kind === 'chicken') tilt = 0.35 * Math.max(0, Math.sin(t * 5)) * (Math.sin(t * 0.7) > 0.4 ? 1 : 0);
-      if (a.state === 'happy') bob = Math.abs(Math.sin(t * 10)) * 0.25;
-      g.position.set(a.x, a.y + bob, a.z);
-      g.rotation.y = a.heading;
-      mesh.rotation.x = tilt;
-      mesh.rotation.z = sway;
+      poseAnimal(g, a, timeSeconds);
     }
   }
 

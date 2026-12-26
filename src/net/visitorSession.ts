@@ -1,3 +1,5 @@
+import type { Creature, PetType } from './creatures';
+import { VisitRecovery } from './visitRecovery';
 import { BlockId } from '../core/blocks';
 import { cropBlock, cropOf } from '../core/crops';
 import { Inventory } from '../core/inventory';
@@ -44,6 +46,12 @@ function predict(world: World, action: Action, cell: Cell, held: StackId | undef
 }
 
 export class VisitorSession {
+  private readonly recovery = new VisitRecovery(() => this.stop('connection'));
+  private hostHidden = false;
+  private hidden = false;
+  private view: Pick<Extract<Message, { type: 'creatures' }>, 'rows' | 'stars' | 'arch' | 'tree'> = {
+    rows: [], stars: 0, arch: null, tree: null,
+  };
   private phase: Phase = 'joining';
   private reason: Failure | null = null;
   private stage?: Snapshot;
@@ -68,7 +76,16 @@ export class VisitorSession {
 
   constructor(private readonly options: Options) {
     this.deadline(20_000);
-    this.subscribe(options.transport.onClose(() => this.stop('closed')));
+    this.subscribe(options.transport.onClose(() => this.linkLost()));
+    if (options.transport.onLink) this.subscribe(options.transport.onLink(online => {
+      if (this.phase !== 'ready') return;
+      this.recovery.change(online);
+      if (online && this.phase === 'ready') {
+        this.visibility(this.hidden);
+        if (this.pending) this.waitForAction();
+      } else clearTimeout(this.actionTimeout);
+      this.options.onUpdate?.();
+    }));
     this.subscribe(options.transport.onMessage(wire => this.receive(wire)));
     if (this.phase === 'joining') {
       void this.send({ type: 'hello', session: options.sessionId, build: options.build }).catch(() => this.stop('closed'));
@@ -83,6 +100,20 @@ export class VisitorSession {
   get moveAcknowledged(): number { return this.latestPosition; }
   get lastResult(): Result | null { return this.result && { ...this.result }; }
   get host(): Pose | null { return this.hostPose; }
+  get creatures(): readonly Creature[] { return this.view.rows; }
+  get scenery(): Pick<typeof this.view, 'stars' | 'arch' | 'tree'> { return this.view; }
+  get resting(): 'connection' | 'hidden' | null {
+    return this.recovery.waiting ? 'connection' : this.hostHidden ? 'hidden' : null;
+  }
+  private get playing(): boolean { return this.phase === 'ready' && !this.resting && !this.hidden; }
+
+  visibility(hidden: boolean): void {
+    this.hidden = hidden;
+    if (this.phase === 'ready' && !this.recovery.waiting) {
+      void this.send({ type: 'hidden', hidden }).catch(() => this.linkLost());
+    }
+  }
+
   get predictionCell(): Cell | undefined { return this.pending?.prediction?.cell; }
 
   showHero(hero: HeroId): void {
@@ -104,28 +135,49 @@ export class VisitorSession {
   }
 
   move(feet: Cell, heading: number): boolean {
-    if (this.phase !== 'ready' || !this.box || !isFeet(feet, this.box) || !(Math.abs(heading) <= 2 * Math.PI)) return false;
-    void this.send({ type: 'move', id: ++this.moveId, feet, heading }).catch(() => this.stop('closed'));
+    if (!this.playing || !this.box || !isFeet(feet, this.box) || !(Math.abs(heading) <= 2 * Math.PI)) return false;
+    void this.send({ type: 'move', id: ++this.moveId, feet, heading }).catch(() => this.linkLost());
     return true;
   }
 
   request(action: Action, cell: Cell, held?: StackId): boolean {
     const world = this.world;
-    if (!world || this.pending || !this.box || !isCell(cell, this.box)) return false;
-    const id = this.actionId + 1;
-    const message = { type: 'intent', id, action, cell, ...(held === undefined ? {} : { held }) } as const;
+    if (!this.playing || !world || this.pending || !this.box || !isCell(cell, this.box)) return false;
+    return this.ask({ type: 'intent', id: this.actionId + 1, action, cell,
+      ...(held === undefined ? {} : { held }) }, predict(world, action, [...cell], held));
+  }
+
+  pet(creature: PetType, target: number): boolean {
+    if (!this.playing || this.pending) return false;
+    return this.ask({ type: 'pet', id: this.actionId + 1, creature, target });
+  }
+
+  private ask(message: Extract<Message, { type: 'intent' | 'pet' }>, prediction?: Prediction): boolean {
     let wire: string;
     try { wire = encode(message, this.box); }
     catch { return false; }
-    this.actionId = id;
-    this.pending = { id, prediction: predict(world, action, [...cell], held) };
-    this.actionTimeout = setTimeout(() => this.stop('timeout'), 20_000);
-    void this.options.transport.send(wire).catch(() => this.stop('closed'));
+    this.actionId = message.id;
+    this.pending = { id: message.id, prediction };
+    this.waitForAction();
+    void this.options.transport.send(wire).catch(() => this.linkLost());
     this.options.onUpdate?.();
     return true;
   }
 
   close(): void { this.stop('closed'); }
+
+  private waitForAction(): void {
+    clearTimeout(this.actionTimeout);
+    this.actionTimeout = setTimeout(() => this.stop('timeout'), 20_000);
+  }
+
+  private linkLost(): void {
+    if (this.phase === 'ready' && this.options.transport.onLink) {
+      this.recovery.change(false);
+      clearTimeout(this.actionTimeout);
+      this.options.onUpdate?.();
+    } else this.stop('closed');
+  }
 
   private subscribe(unsubscribe: () => void): void {
     if (this.phase === 'closed') unsubscribe();
@@ -145,6 +197,7 @@ export class VisitorSession {
     if (this.phase === 'closed') return;
     this.phase = 'closed';
     this.reason = reason;
+    this.recovery.clear();
     clearTimeout(this.timeout);
     clearTimeout(this.actionTimeout);
     for (const unsubscribe of this.unsubscribe.splice(0)) unsubscribe();
@@ -152,7 +205,10 @@ export class VisitorSession {
     this.stage = undefined;
     this.generated = undefined;
     this.copy = null;
-    this.options.transport.close();
+    if (reason === 'travel') {
+      // Let the acknowledgement cross before closing the channel. The host can close it sooner.
+      setTimeout(() => this.options.transport.close(), 1000);
+    } else this.options.transport.close();
     this.notifyClosed();
     this.options.onUpdate?.();
   }
@@ -161,7 +217,11 @@ export class VisitorSession {
     if (this.phase === 'closed') return;
     const message = decode(wire, this.box);
     if (!message) return;
-    if (message.type === 'end') { this.stop(message.reason); return; }
+    if (message.type === 'end') {
+      if (message.reason === 'travel') void this.send({ type: 'travel-ok' }).catch(() => {});
+      this.stop(message.reason);
+      return;
+    }
     if (this.phase === 'joining' && message.type === 'snapshot') {
       if (message.build !== this.options.build) { this.stop('build'); return; }
       this.box = landBounds(message.land);
@@ -180,6 +240,11 @@ export class VisitorSession {
     } else if (this.phase === 'ready' && message.type === 'host-pose') {
       const { x, y, z, heading, hero } = message;
       this.hostPose = { x, y, z, heading, hero };
+    } else if (this.phase === 'ready' && message.type === 'creatures') {
+      this.view = message;
+      this.hostPose = message.pose;
+    } else if (this.phase === 'ready' && message.type === 'hidden') {
+      this.hostHidden = message.hidden;
     } else if (message.type === 'patch' && this.copy) {
       if (message.index !== this.patchIndex++ || message.edits.some(edit => !this.copy!.inBounds(edit[0], edit[1], edit[2]))) {
         this.stop('snapshot');

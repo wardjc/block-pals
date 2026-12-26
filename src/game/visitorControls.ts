@@ -8,6 +8,7 @@ import { canCollect } from '../core/placement';
 import type { World } from '../core/world';
 import type { Action as PadAction } from '../input/mapping';
 import { resolveHold, resolveTap } from '../input/tap';
+import { CreatureType, POSITION_SCALE, withinPetReach } from '../net/creatures';
 import type { VisitorSession } from '../net/visitorSession';
 import { Player } from './player';
 
@@ -83,6 +84,16 @@ export class VisitorControls {
     }
   }
 
+  pet(key: number): void {
+    const row = this.session.creatures.find(([type, id]) => id * 8 + type === key);
+    if (!row) return;
+    const [type, id, , , , x, y, z] = row;
+    if (type !== CreatureType.Animal && type !== CreatureType.Dino) return;
+    const p = { x: x / POSITION_SCALE, y: y / POSITION_SCALE, z: z / POSITION_SCALE };
+    if (withinPetReach(this.player.feetCell(), p)) this.session.pet(type, id);
+    else this.walk([Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)], true);
+  }
+
   pad(action: PadAction): void {
     const held = this.selected;
     if (action === 'nextSlot') {
@@ -102,6 +113,18 @@ export class VisitorControls {
       return;
     }
     if (action !== 'place') return;
+    let petKey: number | undefined;
+    let closest = 2.4;
+    for (const [type, id, , , , px, py, pz] of this.session.creatures) {
+      if (type > CreatureType.Dino || Math.abs(py / POSITION_SCALE - y) > 1.5) continue;
+      const dx = px / POSITION_SCALE - this.player.pos.x;
+      const dz = pz / POSITION_SCALE - this.player.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > closest || (d > 0.5 && (dx * Math.sin(h) + dz * Math.cos(h)) / d < 0.3)) continue;
+      closest = d;
+      petKey = id * 8 + type;
+    }
+    if (petKey !== undefined) { this.pet(petKey); return; }
     if (cropOf(this.world.get(...front))) this.session.request('help', front);
     else if (held !== 'hand') {
       if (!isItemId(held)) this.session.request('place', front, held);

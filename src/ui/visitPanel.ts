@@ -50,7 +50,25 @@ export class VisitPanel {
     message.textContent = words;
     message.setAttribute('role', 'status');
     this.card.replaceChildren(heading, message);
+    this.overlay.classList.remove('visit-rest');
     this.overlay.hidden = false;
+  }
+
+  rest(title: string, words: string, portrait?: string): void {
+    this.show(title, words);
+    this.overlay.classList.add('visit-rest');
+    if (portrait) {
+      const picture = document.createElement('img');
+      picture.className = 'visit-rest-picture';
+      picture.src = portrait;
+      picture.alt = '';
+      this.card.prepend(picture);
+    }
+  }
+
+  travelled(scan: () => void, portrait?: string): void {
+    this.rest('Through the arch', 'The other player went through the arch. You can visit again in the next land.', portrait);
+    this.button('Scan code 1', scan);
   }
 
   add(element: HTMLElement): void { this.card.append(element); }
