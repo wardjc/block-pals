@@ -1,7 +1,8 @@
 import { registerSW } from 'virtual:pwa-register';
 import { decidePwaUpdate, shouldHoldPwaLoading, type PwaUpdateContext } from './game/pwaUpdatePolicy';
 
-const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
+/** One small request, so a new version is noticed within minutes while he plays. */
+const UPDATE_INTERVAL_MS = 10 * 60 * 1000;
 const INITIAL_CHECK_MS = 2_000;
 const STARTUP_WAIT_MS = 15_000;
 
