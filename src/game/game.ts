@@ -1,7 +1,6 @@
-import { BlockId, isPlantBlock, yieldOf } from '../core/blocks';
+import { BlockId } from '../core/blocks';
 import { insideWall } from '../core/bounds';
 import { canCraft, craft } from '../core/crafting';
-import { cropOf, yields } from '../core/crops';
 import { Inventory, MAX_STACK } from '../core/inventory';
 import { FIRE_COOLDOWN, GRUMP_LEVEL_RANGE, WEAPON_ORIGIN_Y, WEAPON_REACH, WEAPON_TARGET_Y, becomesFriend, rewardFor, weaponDistance, type RewardEntry as GrumpReward } from '../core/grumpRules';
 import { castVoxelRay, type VoxelHit } from '../render/voxelRay';
@@ -12,7 +11,7 @@ import { homeSpot, isDeep } from '../core/home';
 import { canOpen, chestReward, openChest, type RewardEntry } from '../core/treasure';
 import type { Rect, VillageLayout } from '../core/village';
 
-import { canCollect, canPlace, withinPickReach, withinReach } from '../core/placement';
+import { canCollect, withinPickReach } from '../core/placement';
 import { RECIPES } from '../core/recipes';
 import type { World } from '../core/world';
 import type { Action } from '../input/mapping';
@@ -21,6 +20,7 @@ import type { AnimalKind, Herd } from './animals';
 import type { DinoHerd } from './dinos';
 import { EatState } from './eating';
 import { Farm } from './farm';
+import { digBlock, helpBlock, placeBlock, plantBlock } from './blockActions';
 import type { GrumpKind, GrumpSystem } from './grumps';
 import { Player } from './player';
 
@@ -202,7 +202,7 @@ export class Game {
         return;
       case 'help':
         this.active();
-        if (withinReach(this.player.feetCell(), intent.cell)) this.farm.help(intent.cell);
+        helpBlock(this.farm, this.player.feetCell(), intent.cell);
         return;
       case 'eat':
         this.eat();
@@ -489,36 +489,9 @@ export class Game {
     return true;
   }
 
-  /** The cells directly under the player's and Pip's feet hold them up, so they stay. */
-  private holdsSomeoneUp([x, y, z]: Cell): boolean {
-    const [fx, fy, fz] = this.player.feetCell();
-    if (x === fx && y === fy - 1 && z === fz) return true;
-    return this.occupied().some(([ox, oy, oz]) => x === ox && y === oy - 1 && z === oz);
-  }
-
   private collect(cell: Cell): void {
-    if (!canCollect(this.world, cell) || !withinPickReach(this.world, this.player.feetCell(), cell) || this.holdsSomeoneUp(cell)) return;
-    const here = this.world.get(...cell);
-    // Every drop goes through here. A plant (or ripe apple leaves) is never carried: the farm
-    // gives seeds and harvest items instead, all or nothing.
-    if (isPlantBlock(here) || here === BlockId.AppleLeaves) {
-      const result = this.farm.harvest(cell);
-      if (result.type === 'full') {
-        const info = cropOf(here);
-        this.emit({ type: 'full', id: yields(info?.kind ?? 'apple', info?.stage ?? 3)[0].id });
-      }
-      return;
-    }
-    // Tilled soil gives plain dirt, gem stone one Gem; a closed chest or bedrock gives nothing (and stays).
-    const id = yieldOf(here);
-    if (id === null) return;
-    if (this.inventory.add(id, 1) === 0) {
-      this.emit({ type: 'full', id });
-      return;
-    }
-    this.world.set(...cell, BlockId.Air);
-    this.emit({ type: 'collected', id });
-    if (here === BlockId.GemOre) this.emit({ type: 'gem' });
+    digBlock(this.world, this.farm, this.inventory, this.player.feetCell(), () => this.occupied(), cell,
+      event => this.emit(event));
   }
 
   /**
@@ -543,10 +516,7 @@ export class Game {
 
   private place(cell: Cell): void {
     const id = this.effectiveSelected();
-    if (id === 'hand' || isItemId(id)) return; // items are never placed as blocks
-    if (!withinReach(this.player.feetCell(), cell) || !canPlace(this.world, cell, this.occupied(), id)) return;
-    if (!this.inventory.remove(id, 1)) return;
-    this.world.set(...cell, id);
+    if (id === 'hand' || !placeBlock(this.world, this.inventory, this.player.feetCell(), () => this.occupied(), cell, id)) return;
     this.normaliseSelection();
     this.emit({ type: 'placed', id });
   }
@@ -554,9 +524,7 @@ export class Game {
   /** A quick tap with a seed or sapling selected, on soil in reach: uses one seed. */
   private plant(cell: Cell): void {
     const seed = this.effectiveSelected();
-    if (seed === 'hand' || !isItemId(seed) || ITEMS[seed].kind !== 'seed') return;
-    if (!withinReach(this.player.feetCell(), cell)) return;
-    this.farm.plant(cell, seed, this.occupied());
+    if (seed === 'hand' || !plantBlock(this.farm, this.inventory, this.player.feetCell(), () => this.occupied(), cell, seed)) return;
     this.normaliseSelection();
   }
 

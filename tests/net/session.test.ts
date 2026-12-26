@@ -1,0 +1,201 @@
+import { expect, test, vi } from 'vitest';
+import { BlockId } from '../../src/core/blocks';
+import { ItemId } from '../../src/core/items';
+import { SAVE_KEY, serialise, storeSave } from '../../src/core/save';
+import { World } from '../../src/core/world';
+import { Game } from '../../src/game/game';
+import { HostSession } from '../../src/net/hostSession';
+import { VisitorSession } from '../../src/net/visitorSession';
+import { VisitOffer } from '../../src/net/visitOffer';
+import { memoryPair } from '../../src/net/transport';
+import { VisitorBag } from '../../src/net/visitorBag';
+import { MemoryStorage } from '../../src/net/visitStorage';
+
+function base() {
+  const world = new World(24, 8, 24);
+  world.fillLayer(0, BlockId.Dirt);
+  return world;
+}
+
+function setup(drop?: (data: string) => boolean, build = 'test-build', generate = base, delay = 10) {
+  let time = 1000;
+  const world = base();
+  const game = new Game({ world, spawn: { x: 3.5, y: 1, z: 3.5 } });
+  const offer = new VisitOffer(() => time);
+  const [door, guest] = memoryPair({ delay, drop });
+  const storage = new MemoryStorage();
+  const ledger = new VisitorBag(storage);
+  const host = new HostSession({
+    game, offer, build: 'test-build', land: 'home', seed: 42, gen: 4, spawn: [12, 1, 12], bag: ledger, now: () => time,
+    saveHost: () => storeSave(storage, serialise(game, 42)),
+  });
+  expect(host.accept(door)).toBe(true);
+  const visitor = new VisitorSession({ transport: guest, sessionId: offer.id, build, generate });
+  return { host, visitor, world, game, offer, storage, time: (value: number) => { time = value; } };
+}
+
+test('edits made while a snapshot is in flight are delivered before play starts', async () => {
+  let editedDuringSend = false;
+  const s = setup(wire => {
+    if (!editedDuringSend && JSON.parse(wire).type === 'snapshot-edits') {
+      editedDuringSend = true;
+      s.world.set(14, 1, 12, BlockId.Wood);
+      s.world.set(13, 1, 13, BlockId.Planks);
+    }
+    return false;
+  });
+  try {
+    s.world.set(14, 1, 12, BlockId.Stone);
+    for (let i = 0; i < 2300; i++) s.world.set(i % 24, 3 + Math.floor(i / (24 * 24)), Math.floor(i / 24) % 24, BlockId.Glass);
+    await vi.waitFor(() => expect(s.visitor.state).toBe('ready'));
+    expect(editedDuringSend).toBe(true);
+    expect(s.visitor.world?.buffer).toEqual(s.world.buffer);
+    expect(s.host.accept(memoryPair()[0])).toBe(false);
+  } finally { s.host.close(); }
+});
+
+test('visitor digs, plants, helps and builds independently, and refusals roll back', async () => {
+  const s = setup();
+  try {
+    const { visitor, game, world } = s;
+    world.set(14, 1, 12, BlockId.Wood);
+    world.set(13, 1, 13, BlockId.Wheat3);
+    world.set(13, 1, 14, BlockId.Chest);
+    world.set(16, 1, 12, BlockId.Stone);
+    game.inventory.add(BlockId.Bricks, 2);
+    game.selected = BlockId.Bricks;
+    const events: string[] = [];
+    game.on(event => events.push(event.type));
+    game.update(19);
+    await vi.waitFor(() => expect(visitor.state).toBe('ready'));
+    expect(visitor.request('dig', [14, 1, 12])).toBe(true);
+    expect(visitor.displayBlock([14, 1, 12])).toBe(BlockId.Air);
+    await vi.waitFor(() => expect(visitor.lastResult?.accepted).toBe(true));
+    expect(visitor.bag.count(BlockId.Wood)).toBe(1);
+    s.time(1400);
+    expect(visitor.request('place', [14, 1, 13], BlockId.Wood)).toBe(true);
+    await vi.waitFor(() => expect(world.get(14, 1, 13)).toBe(BlockId.Wood));
+    await vi.waitFor(() => expect(visitor.bag.count(BlockId.Wood)).toBe(0));
+    s.time(1800);
+    expect(visitor.request('dig', [13, 1, 13])).toBe(true);
+    await vi.waitFor(() => expect(visitor.bag.count(ItemId.WheatSeed)).toBeGreaterThan(0));
+    s.time(2200);
+    expect(visitor.request('plant', [13, 1, 13], ItemId.WheatSeed)).toBe(true);
+    await vi.waitFor(() => expect(visitor.world?.get(13, 1, 13)).toBe(BlockId.Wheat0));
+    await vi.waitFor(() => expect(visitor.lastResult?.id).toBe(4));
+    s.time(2600);
+    expect(visitor.request('help', [13, 1, 13])).toBe(true);
+    await vi.waitFor(() => expect(visitor.lastResult?.id).toBe(5));
+    expect(visitor.world?.get(13, 1, 13)).toBe(BlockId.Wheat1);
+    s.time(3000);
+    expect(visitor.move([17, 1, 12], 0)).toBe(true);
+    await vi.waitFor(() => expect(visitor.moveAcknowledged).toBe(1));
+    expect(visitor.feet).toEqual([12, 1, 12]);
+    expect(visitor.request('dig', [16, 1, 12])).toBe(true);
+    expect(visitor.displayBlock([16, 1, 12])).toBe(BlockId.Air);
+    await vi.waitFor(() => expect(visitor.lastResult).toEqual({ id: 6, accepted: false }));
+    expect(visitor.displayBlock([16, 1, 12])).toBe(BlockId.Stone);
+    s.time(3400);
+    expect(visitor.request('open', [13, 1, 14])).toBe(true);
+    await vi.waitFor(() => expect(visitor.lastResult).toEqual({ id: 7, accepted: false }));
+    expect(world.get(13, 1, 14)).toBe(BlockId.Chest);
+    expect(game.player.feetCell()).toEqual([3, 1, 3]);
+    expect(game.inventory.count(BlockId.Bricks)).toBe(2);
+    expect(game.selected).toBe(BlockId.Bricks);
+    game.update(1);
+    expect(events).toEqual(['idle']);
+  } finally { s.host.close(); }
+});
+
+test('a lost snapshot chunk, checksum mismatch and build mismatch fail closed', async () => {
+  for (const [drop, build, generator, reason] of [
+    [(data: string) => JSON.parse(data).type === 'snapshot-edits', 'test-build', base, 'snapshot'],
+    [undefined, 'test-build', () => { const w = base(); w.set(0, 0, 0, BlockId.Glass); return w; }, 'snapshot'],
+    [undefined, 'old-build', base, 'build'],
+  ] as const) {
+    const s = setup(drop, build, generator);
+    try {
+      s.world.set(13, 1, 12, BlockId.Wood);
+      await vi.waitFor(() => expect(s.visitor.failure).toBe(reason));
+      expect(s.visitor.world).toBeNull();
+    } finally { s.host.close(); }
+  }
+});
+
+test('offer lifetime is five minutes and claims cannot be reused', () => {
+  let time = 0;
+  const offer = new VisitOffer(() => time);
+  expect(offer.claim()).toBe(true);
+  expect(offer.claim()).toBe(false);
+  const expiring = new VisitOffer(() => time);
+  time = 300_000;
+  expect(expiring.claim()).toBe(false);
+});
+
+test('a dropped catch-up patch prevents ready even after a correct snapshot', async () => {
+  const s = setup(wire => {
+    const type = JSON.parse(wire).type;
+    if (type === 'snapshot-end') s.world.set(14, 1, 12, BlockId.Glass);
+    return type === 'patch';
+  });
+  try {
+    await vi.waitFor(() => expect(s.visitor.failure).toBe('snapshot'));
+    expect(s.visitor.world).toBeNull();
+  } finally { s.host.close(); }
+});
+
+test('visitor movement uses the shared step rules, and dig bursts are capped', async () => {
+  const s = setup();
+  try {
+    const { visitor, world, game } = s;
+    world.set(12, 1, 13, BlockId.Stone);
+    world.set(12, 2, 13, BlockId.Stone);
+    world.set(14, 1, 11, BlockId.Wood);
+    world.set(14, 1, 12, BlockId.Wood);
+    world.set(14, 1, 13, BlockId.Wood);
+    world.set(14, 1, 14, BlockId.Wood);
+    await vi.waitFor(() => expect(visitor.state).toBe('ready'));
+    expect(visitor.move([12, 1, 13], 0)).toBe(true);
+    await vi.waitFor(() => expect(visitor.moveAcknowledged).toBe(1));
+    expect(visitor.feet).toEqual([12, 1, 12]);
+    expect(visitor.move([13, 1, 12], 1)).toBe(true);
+    await vi.waitFor(() => expect(visitor.moveAcknowledged).toBe(2));
+    expect(s.host.visitor).toEqual({ feet: [13, 1, 12], heading: 1 });
+    for (let i = 0; i < 4; i++) {
+      expect(visitor.request('dig', [14, 1, 11 + i])).toBe(true);
+      await vi.waitFor(() => expect(visitor.lastResult).toEqual({ id: i + 1, accepted: i < 3 }));
+    }
+    expect(world.get(14, 1, 14)).toBe(BlockId.Wood);
+    expect(visitor.bag.count(BlockId.Wood)).toBe(3);
+    expect(game.inventory.count(BlockId.Wood)).toBe(0);
+    visitor.close();
+    expect(game.inventory.count(BlockId.Wood)).toBe(3);
+    expect(JSON.parse(s.storage.getItem(SAVE_KEY)!).inventory[BlockId.Wood]).toBe(3);
+    s.host.close();
+    expect(game.inventory.count(BlockId.Wood)).toBe(3);
+  } finally { s.host.close(); }
+});
+
+test.each(['home', 'sky'] as const)('the default visitor regenerates the real %s world', async land => {
+  const { generateSky } = await import('../../src/core/sky');
+  const { GEN_VERSION, generateWorld } = await import('../../src/core/worldgen');
+  const { SKY_GEN } = await import('../../src/core/bounds');
+  const { settleCell } = await import('../../src/core/pathfind');
+  const seed = 2026;
+  const generated = land === 'home' ? generateWorld(seed) : generateSky(seed);
+  const game = new Game(generated);
+  const [door, guest] = memoryPair();
+  const offer = new VisitOffer();
+  const host = new HostSession({
+    game, offer, build: 'test-build', land, seed, gen: land === 'home' ? GEN_VERSION : SKY_GEN,
+    bag: new VisitorBag(new MemoryStorage()), spawn: settleCell(game.world, game.player.feetCell()),
+  });
+  try {
+    game.world.set(15, 5, 15, BlockId.Bricks);
+    expect(host.accept(door)).toBe(true);
+    const visitor = new VisitorSession({ transport: guest, sessionId: offer.id, build: 'test-build' });
+    await vi.waitFor(() => expect(visitor.state).toBe('ready'), { timeout: 10_000 });
+    expect(visitor.world?.get(15, 5, 15)).toBe(BlockId.Bricks);
+    expect(visitor.world?.buffer.length).toBe(game.world.buffer.length);
+  } finally { host.close(); }
+});

@@ -1,0 +1,270 @@
+import { BlockId } from '../core/blocks';
+import { insideWall } from '../core/bounds';
+import { Inventory } from '../core/inventory';
+import { isStarBlock } from '../core/mythical';
+import { canStep, GENTLE_DROP, isStandable, type Cell } from '../core/pathfind';
+import type { Land } from '../core/skySave';
+import { digBlock, helpBlock, placeBlock, plantBlock } from '../game/blockActions';
+import type { Game } from '../game/game';
+import { chunkEdits, decode, encode, isFeet, worldChecksum, type Bounds, type Edit, type Failure, type Message } from './protocol';
+import { RateLimit } from './rateLimit';
+import type { Transport } from './transport';
+import type { VisitOffer } from './visitOffer';
+import type { VisitorBag } from './visitorBag';
+
+type Options = {
+  game: Game;
+  offer: VisitOffer;
+  build: string;
+  land: Land;
+  seed: number;
+  gen: number;
+  spawn: Cell;
+  bag: VisitorBag;
+  /** Flush the host's current save, including world and bag, before merging on disconnect. */
+  saveHost?: () => boolean;
+  now?: () => number;
+};
+
+const HANDSHAKE_MS = 20_000;
+const SNAPSHOT_MS = 60_000;
+const MAX_REPLIES = 128;
+type Reply = Extract<Message, { type: 'position' }> | Omit<Extract<Message, { type: 'result' }>, 'patches'>;
+type Phase = 'open' | 'joining' | 'snapshot' | 'catch-up' | 'ready' | 'ending' | 'closed';
+
+export class HostSession {
+  private phase: Phase = 'open';
+  private transport?: Transport;
+  private timer?: ReturnType<typeof setTimeout>;
+  private unsubscribe: (() => void)[] = [];
+  private readonly pending = new Map<number, Edit>();
+  private readonly replies: Reply[] = [];
+  private readonly visitorBag = new Inventory();
+  private recording = false;
+  private pumping = false;
+  private patchIndex = 0;
+  private actionId = 0;
+  private moveId = 0;
+  private visitorFeet: Cell;
+  private visitorHeading = 0;
+  private readonly box: Bounds;
+  private readonly inputLimit: RateLimit;
+  private readonly actionLimit: RateLimit;
+  private readonly moveLimit: RateLimit;
+  private readonly travelLimit: RateLimit;
+
+  constructor(private readonly options: Options) {
+    const { game, spawn, now = () => performance.now() } = options;
+    this.visitorFeet = [...spawn];
+    const { sizeX: x, sizeY: y, sizeZ: z } = game.world;
+    this.box = { x, y, z };
+    this.inputLimit = new RateLimit(60, 80, now);
+    this.actionLimit = new RateLimit(5, 3, now);
+    this.moveLimit = new RateLimit(14, 5, now);
+    this.travelLimit = new RateLimit(4, 1.6, now);
+  }
+
+  get state(): Phase { return this.phase; }
+
+  get visitor(): { feet: Cell; heading: number } | null {
+    return this.phase === 'ready' ? { feet: [...this.visitorFeet], heading: this.visitorHeading } : null;
+  }
+
+  accept(transport: Transport): boolean {
+    if (this.phase !== 'open' || !this.options.offer.claim()) return false;
+    this.transport = transport;
+    this.phase = 'joining';
+    this.deadline(HANDSHAKE_MS);
+    this.subscribe(transport.onClose(() => this.close()));
+    this.subscribe(transport.onMessage(wire => this.receive(wire)));
+    return this.state !== 'closed';
+  }
+
+  private subscribe(unsubscribe: () => void): void {
+    if (this.phase === 'closed') unsubscribe();
+    else this.unsubscribe.push(unsubscribe);
+  }
+
+  close(): void {
+    if (this.phase === 'closed') return;
+    this.phase = 'closed';
+    this.options.offer.close();
+    clearTimeout(this.timer);
+    for (const stop of this.unsubscribe.splice(0)) stop();
+    this.pending.clear();
+    this.replies.length = 0;
+    this.transport?.close();
+    if (this.recording && this.options.bag.finish()) {
+      try {
+        if (this.options.saveHost?.() ?? true) this.options.bag.merge(this.options.game.inventory);
+      } catch { /* The ledger still holds anything owed. */ }
+    }
+    this.recording = false;
+  }
+
+  private deadline(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.end('timeout'), ms);
+  }
+
+  private end(reason: Failure): void {
+    if (this.phase === 'ending' || this.phase === 'closed') return;
+    this.phase = 'ending';
+    clearTimeout(this.timer);
+    // Never wait indefinitely on a blocked channel just to deliver a reason.
+    this.timer = setTimeout(() => this.close(), 1000);
+    void this.send({ type: 'end', reason }).finally(() => this.close()).catch(() => {});
+  }
+
+  private async send(message: Message): Promise<void> {
+    if (!this.transport || this.phase === 'closed') throw new Error('Visit closed');
+    await this.transport.send(encode(message, this.box));
+  }
+
+  private receive(wire: string): void {
+    if (this.phase === 'ending' || this.phase === 'closed') return;
+    if (!this.inputLimit.take()) return;
+    const message = decode(wire, this.box);
+    if (!message) return;
+    if (message.type === 'end') { this.close(); return; }
+    if (this.phase === 'joining' && message.type === 'hello') {
+      if (message.session !== this.options.offer.id || this.options.offer.remaining === 0) { this.end('protocol'); return; }
+      if (message.build !== this.options.build) { this.end('build'); return; }
+      if (!this.allowed(this.visitorFeet)) { this.end('snapshot'); return; }
+      if (!this.options.bag.begin()) { this.end('storage'); return; }
+      this.recording = true;
+      this.phase = 'snapshot';
+      this.deadline(SNAPSHOT_MS);
+      void this.snapshot().catch(() => this.end('snapshot'));
+      return;
+    }
+    if (this.phase === 'snapshot' && message.type === 'snapshot-ok' && this.snapshotSent) {
+      this.phase = 'catch-up';
+      this.pump();
+      return;
+    }
+    if (this.phase !== 'ready') return;
+    if (message.type === 'intent') this.act(message);
+    if (message.type === 'move') this.move(message);
+  }
+
+  private snapshotSent = false;
+
+  private async snapshot(): Promise<void> {
+    const { game, build, land, seed, gen } = this.options;
+    const world = game.world;
+    // Capture all three together in one turn. The listener then collects every subsequent
+    // change, including a later write to a cell already present in the snapshot.
+    this.subscribe(world.onChange((x, y, z) => {
+      this.pending.set(x + world.sizeX * (z + y * world.sizeZ), [x, y, z, world.get(x, y, z)]);
+      if (this.phase === 'ready') this.pump();
+    }));
+    const edits = world.edits();
+    const checksum = worldChecksum(world.buffer);
+    await this.send({ type: 'snapshot', build, land, seed, gen, count: edits.length, feet: this.visitorFeet });
+    let index = 0;
+    for (const part of chunkEdits(edits)) {
+      if (this.phase !== 'snapshot') return;
+      await this.send({ type: 'snapshot-edits', index: index++, edits: part });
+    }
+    if (this.phase !== 'snapshot') return;
+    this.snapshotSent = true;
+    await this.send({ type: 'snapshot-end', checksum });
+  }
+
+  private pump(): void {
+    if (this.pumping) return;
+    this.pumping = true;
+    queueMicrotask(() => {
+      void this.flush().catch(() => this.end('closed')).finally(() => {
+        this.pumping = false;
+        if ((this.phase === 'ready' || this.phase === 'catch-up') && (this.pending.size || this.replies.length)) this.pump();
+      });
+    });
+  }
+
+  private async flush(): Promise<void> {
+    while (this.phase === 'catch-up' || this.phase === 'ready') {
+      if (this.pending.size > 0) {
+        const batch = Array.from(this.pending.values());
+        this.pending.clear();
+        for (const edits of chunkEdits(batch)) {
+          if (this.state !== 'catch-up' && this.state !== 'ready') return;
+          await this.send({ type: 'patch', index: this.patchIndex++, edits });
+        }
+        continue;
+      }
+      const reply = this.replies.shift();
+      if (reply) await this.send(reply.type === 'result' ? { ...reply, patches: this.patchIndex } : reply);
+      else if (this.pending.size === 0) {
+        if (this.state === 'catch-up') {
+          this.phase = 'ready';
+          clearTimeout(this.timer);
+          await this.send({ type: 'ready', patches: this.patchIndex });
+          continue;
+        }
+        return;
+      }
+    }
+  }
+
+  private reply(message: Reply): void {
+    if (this.replies.length >= MAX_REPLIES) { this.end('protocol'); return; }
+    this.replies.push(message);
+    this.pump();
+  }
+
+  private allowed(feet: Cell): boolean {
+    const world = this.options.game.world;
+    return isFeet(feet, this.box) && insideWall(world, feet[0], feet[2]) && isStandable(world, feet);
+  }
+
+  private move({ id, feet, heading }: Extract<Message, { type: 'move' }>): void {
+    if (id <= this.moveId) return;
+    this.moveId = id;
+    const from = this.visitorFeet;
+    const distance = Math.hypot(feet[0] - from[0], feet[2] - from[2]);
+    const same = distance === 0 && feet[1] === from[1];
+    if (this.moveLimit.take() && this.allowed(feet) && (same
+      || (distance > 0 && distance <= Math.SQRT2 && canStep(this.options.game.world, from, feet, undefined, GENTLE_DROP)
+        && this.travelLimit.take(distance)))) {
+      this.visitorFeet = feet;
+      this.visitorHeading = heading;
+    }
+    this.reply({ type: 'position', id, feet: this.visitorFeet });
+  }
+
+  private act(message: Extract<Message, { type: 'intent' }>): void {
+    if (message.id <= this.actionId) return;
+    this.actionId = message.id;
+    const bag = this.visitorBag;
+    const revision = bag.revision;
+    const accepted = this.actionLimit.take() && this.apply(message);
+    if (bag.revision !== revision && !this.options.bag.record(bag)) {
+      this.end('storage');
+      return;
+    }
+    this.reply({ type: 'result', id: message.id, accepted, bag: bag.slots().map(id => [id, bag.count(id)]) });
+  }
+
+  private apply({ action, cell, held }: Extract<Message, { type: 'intent' }>): boolean {
+    const { game } = this.options;
+    const { world, farm } = game;
+    const feet = this.visitorFeet;
+    if (!this.allowed(feet)) return false;
+    const occupied = (): Cell[] => {
+      const [gx, gy, gz] = game.player.feetCell();
+      return [...game.occupied(), [gx, gy, gz], [gx, gy + 1, gz], feet, [feet[0], feet[1] + 1, feet[2]]];
+    };
+    const block = world.get(...cell);
+    if (isStarBlock(block) || block === BlockId.StarBlock || block === BlockId.Chest || block === BlockId.ChestOpen
+      || (held !== undefined && (isStarBlock(held) || held === BlockId.StarBlock))) return false;
+    switch (action) {
+      case 'dig': return digBlock(world, farm, this.visitorBag, feet, occupied, cell);
+      case 'place': return held !== undefined && placeBlock(world, this.visitorBag, feet, occupied, cell, held);
+      case 'plant': return held !== undefined && plantBlock(farm, this.visitorBag, feet, occupied, cell, held);
+      case 'help': return helpBlock(farm, feet, cell);
+      case 'open': return false;
+    }
+  }
+}

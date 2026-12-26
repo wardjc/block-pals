@@ -1,0 +1,69 @@
+import { RtcChannel } from './rtcChannel';
+import { decodeSignal, encodeSignal } from './signalling';
+import type { Transport } from './transport';
+import { VisitOffer } from './visitOffer';
+
+type PeerFactory = (configuration: RTCConfiguration) => RTCPeerConnection;
+const browserPeer: PeerFactory = configuration => new RTCPeerConnection(configuration);
+
+export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
+  offer: VisitOffer;
+  code: Promise<string>;
+  acceptAnswer(code: string): Promise<Transport>;
+  close(): void;
+} {
+  const offer = new VisitOffer();
+  const rtc = new RtcChannel(createPeer({ iceServers: [] }), true);
+  let answered = false;
+  const expiry = setTimeout(() => rtc.close(), offer.remaining);
+  rtc.onClose(() => {
+    clearTimeout(expiry);
+    offer.close();
+  });
+  const code = rtc.gather(() => rtc.peer.createOffer()).then(description => encodeSignal(description, offer.id));
+  void code.catch(() => rtc.close());
+  return {
+    offer, code,
+    async acceptAnswer(answerCode) {
+      const answer = decodeSignal(answerCode);
+      if (answered || offer.remaining === 0 || answer?.sessionId !== offer.id || answer.description.type !== 'answer') {
+        throw new Error('Invalid or expired visit answer');
+      }
+      answered = true;
+      clearTimeout(expiry);
+      rtc.startConnectLimit();
+      try {
+        await rtc.untilClosed(async () => {
+          await code;
+          await rtc.peer.setRemoteDescription(answer.description);
+        });
+        return await rtc.connected;
+      } catch (error) {
+        rtc.close();
+        throw error;
+      }
+    },
+    close: () => rtc.close(),
+  };
+}
+
+export function answerVisit(offerCode: string, createPeer: PeerFactory = browserPeer): {
+  sessionId: string;
+  code: Promise<string>;
+  connected: Promise<Transport>;
+  close(): void;
+} {
+  const offer = decodeSignal(offerCode);
+  if (offer?.description.type !== 'offer') throw new Error('Invalid visit offer');
+  const rtc = new RtcChannel(createPeer({ iceServers: [] }), false);
+  const code = rtc.gather(async () => {
+    await rtc.peer.setRemoteDescription(offer.description);
+    return rtc.peer.createAnswer();
+  }).then(description => {
+    const answer = encodeSignal(description, offer.sessionId);
+    rtc.startConnectLimit();
+    return answer;
+  });
+  void code.catch(() => rtc.close());
+  return { sessionId: offer.sessionId, code, connected: rtc.connected, close: () => rtc.close() };
+}

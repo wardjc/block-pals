@@ -19,7 +19,7 @@ export const DEFAULT_MAPPING: ButtonMapping = {
   invertY: false,
 };
 
-const STORAGE_KEY = 'blockpals.pad.v1';
+export const PAD_KEY = 'blockpals.pad.v1';
 const INDEX_FIELDS = ['collect', 'place', 'nextSlot', 'axisX', 'axisY'] as const;
 
 function isMapping(value: unknown): value is ButtonMapping {
@@ -32,7 +32,7 @@ function isMapping(value: unknown): value is ButtonMapping {
 
 export function loadMapping(storage: Storage | null): ButtonMapping {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
+    const raw = storage?.getItem(PAD_KEY);
     const mapping: unknown = raw ? JSON.parse(raw) : null;
     if (isMapping(mapping)) {
       return {
@@ -48,7 +48,7 @@ export function loadMapping(storage: Storage | null): ButtonMapping {
 
 export function saveMapping(storage: Storage | null, m: ButtonMapping): void {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(m));
+    storage?.setItem(PAD_KEY, JSON.stringify(m));
   } catch {
     // The current mapping still works when storage is blocked or full.
   }
