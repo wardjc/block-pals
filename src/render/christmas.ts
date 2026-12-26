@@ -7,12 +7,12 @@ import type { World } from '../core/world';
 
 /**
  * The village Christmas tree: a decoration, never blocks, so it cannot overwrite anything he built and
- * is not part of the saved game. It stands in the square from 1 December to 6 January (tablet clock).
+ * is not part of the saved game. It stands in the square from 1 to 25 December (tablet clock).
  */
 
-/** 1 December to 6 January, by the tablet's own date. */
+/** 1 to 25 December, by the tablet's own date. */
 export function isChristmasTime(now: Date): boolean {
-  return now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+  return now.getMonth() === 11 && now.getDate() <= 25;
 }
 
 /** Cells kept free each way from the trunk, and the height the tree needs. */

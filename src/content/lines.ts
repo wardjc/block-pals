@@ -68,7 +68,7 @@ export type LineKey =
   | 'grumpGift'
   | 'friendMade'
   | 'friendHelps'
-  // Once a visit, near the village Christmas tree (1 December to 6 January).
+  // Once a visit, near the village Christmas tree (1 to 25 December).
   | 'christmasTree'
   // The star arch and the sky islands. archUnlit only while a star is still pale; archReady once all eight shine.
   | 'archUnlit'
