@@ -13,7 +13,7 @@ export default defineConfig({
     hasTouch: true,
   },
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    command: `npm run build -- --mode e2e --outDir dist-e2e && npm run preview -- --outDir dist-e2e --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/block-pals/`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

@@ -7,7 +7,7 @@ const STARTUP_WAIT_MS = 15_000;
 
 export type UpdateState = 'unknown' | 'checking' | 'current' | 'downloading' | 'ready' | 'failed' | 'offline';
 
-export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolean) {
+export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolean, visitActive = () => false) {
   const serviceWorker = navigator.serviceWorker;
   let initialController = serviceWorker?.controller;
   let registration: ServiceWorkerRegistration | undefined;
@@ -49,6 +49,7 @@ export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolea
   }
 
   function considerUpdate(context = updateContext(performance.now())): void {
+    if (visitActive()) return;
     const decision = decidePwaUpdate(forced ? { ...context, starting: true, interacted: false, hidden: false, blockingOverlay: false } : context);
     const waiting = registration?.waiting;
     if (decision === 'apply' && waiting) {

@@ -84,14 +84,31 @@ import { WIZARD_REACH } from './input/tap';
 import { startPwaUpdates } from './pwa';
 import { fillVoiceStore } from './voiceStore';
 import { startOfflineNotice } from './ui/offlineNotice';
+import type { PlayTogether } from './game/playTogether';
+
+const gameLife = new AbortController();
+const gameListener = { signal: gameLife.signal };
+let frameId = 0;
+let playTogether: PlayTogether | undefined;
+let openingVisit = false;
+const visitBusy = (): boolean => openingVisit || (playTogether?.busy ?? false);
 
 let updateUiReady = false;
 const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
   playOverlayOpen() || hud.breakOpen || homeFade.running || (heroPicker.isOpen && interacted)
-));
+), visitBusy);
 
 let storage: Storage | null = null;
 try { storage = window.localStorage; } catch { /* Storage may be blocked. */ }
+// Finish a host's interrupted bag merge before any ordinary autosave can replace the receipt's save.
+if (storage) {
+  try {
+    if (storage.getItem('blockpals.visitor.v1') !== null) {
+      const { VisitorBag } = await import('./net/visitorBag');
+      new VisitorBag(storage).merge();
+    }
+  } catch { /* The ledger will be available again when storage is. */ }
+}
 /** Read before the saves, so a trip made in another tab while this one loads is noticed too. */
 const bootTrips = readLandMark(storage)?.trips ?? null;
 const saved = readSave(storage);
@@ -124,7 +141,7 @@ window.addEventListener('error', e => {
   if (landShown || !e.error) return; // a warning without an error (a resize notice, say) is not a broken start
   landShown = true;
   if (setLand(storage, 'home')) window.location.reload();
-});
+}, gameListener);
 if (skyFail === 'start' && !atHome) throw new Error('skyfail');
 const initial = { ...(loaded ?? generated), sky };
 const { world, spawn, village, tower, towerRoute, towerPad, caves } = initial;
@@ -185,16 +202,20 @@ const wizard = loaded?.wizard ?? newWizardState();
 const landTab = new LandTab(storage, land, bootTrips, () => window.location.reload());
 /** The only way anything here is saved: it knows which land this is, and that no other tab has gone to the other one. */
 const landSave = makeLandSave({ tab: landTab, storage, game, seed, saved, flags, wizard, animals: () => herd.toJSON(), grumps: () => play.saved() });
-const saveGame = landSave.save;
+const saveGame = (): boolean => {
+  if (gameLife.signal.aborted || !landSave.save()) return false;
+  playTogether?.saved();
+  return true;
+};
 // Another tab went through the arch: this one follows it.
-window.addEventListener('storage', e => { if (e.key === LAND_KEY || e.key === null) landTab.check(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') landTab.check(); });
+window.addEventListener('storage', e => { if (e.key === LAND_KEY || e.key === null) landTab.check(); }, gameListener);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') landTab.check(); }, gameListener);
 const autosave = createAutosaveControl(
   () => startAutosaver({ game, storage, write: saveGame, state: () => [flags, wizard, landSave.owed()], onHiddenSave: pwaUpdates.afterHiddenSave }),
   saveGame,
 );
 const usage = new UsageTracker(storage);
-world.onChange((x, y, z) => scene.markSectionDirty(x, y, z));
+const stopSceneChanges = world.onChange((x, y, z) => scene.markSectionDirty(x, y, z));
 
 const storedHero = loadHero(storage);
 let hero = storedHero ?? 'A';
@@ -320,6 +341,7 @@ const peopleCells = (): Cell[] => {
   const [px, py, pz] = pal.feetCell();
   const cells: Cell[] = [[x, y, z], [x, y + 1, z], [px, py, pz], [px, py + 1, pz]];
   for (const v of villagers) cells.push(v.cell, [v.cell[0], v.cell[1] + 1, v.cell[2]]);
+  playTogether?.addVisitorCells(cells);
   if (mossyHatCell) cells.push(mossyHatCell);
   cells.push(...wizardView.cells());
   return cells;
@@ -342,8 +364,8 @@ const tickGrowth = (): void => {
   game.farm.advance(step, pauseFor(step, (x, y, z) => play.system.pausesCell([x, y, z])));
   refreshSadMarks();
 };
-setInterval(tickGrowth, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tickGrowth(); });
+const growthTimer = setInterval(tickGrowth, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tickGrowth(); }, gameListener);
 const burstAt = (cell: Cell, kind: 'water' | 'sun' | 'both' | 'heart' | 'crumb'): void =>
   sparkles.burst({ x: cell[0] + 0.5, y: cell[1] + 0.4, z: cell[2] + 0.5 }, kind);
 game.farm.onEvent(e => {
@@ -473,7 +495,7 @@ const hud = new Hud(document.getElementById('ui')!, stackIcon, {
   onGrownUps: () => {},
   onGrownUpsHold: (down, id) => (down ? grownUps.holdStart(id) : grownUps.holdEnd(id)),
   onHome: () => startHomeLift(),
-});
+}, gameListener);
 
 // The Home lift (7h): the white-gold fade out, the move behind it, the fade back in. Touch or pad.
 const homeFade = new HomeFade(document.getElementById('ui')!);
@@ -698,14 +720,21 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   updates: {
     state: pwaUpdates.state,
     check: pwaUpdates.check,
-    apply: () => { if (autosave.frozen || !saveGame()) return false; pwaUpdates.applyNow(); return true; },
+    apply: () => {
+      if (visitBusy()) return 'Finish the visit before updating.';
+      if (autosave.frozen || !saveGame()) return false;
+      pwaUpdates.applyNow();
+      return true;
+    },
   },
   captureButton: () => pad.captureNextButton(),
   cancelCapture: () => pad.cancelCapture(),
   getMapping: () => loadMapping(storage),
   onMappingSaved: m => { pad = new GamepadInput(m); },
-  stopAutosave: () => autosave.stop(),
-  resumeAutosave: () => autosave.resume(),
+  // A reset or a loaded copy replaces the world next: a visit ends first, so it can never write the old one back.
+  stopAutosave: () => { playTogether?.leave(); autosave.stop(); },
+  resumeAutosave: () => { if (!gameLife.signal.aborted) autosave.resume(); },
+  playTogether: role => void openPlayTogether(role),
   // "Save a copy" never hands out stale progress: write the game now, else copy the live game.
   flushSave: () => !autosave.frozen && saveGame(),
   snapshotSave: landSave.snapshot,
@@ -720,15 +749,63 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
 });
 
 const flushUsage = (): void => usage.flush();
-setInterval(flushUsage, 15_000);
+const usageTimer = setInterval(flushUsage, 15_000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushUsage();
   else {
     last = performance.now();
     viewDistance.pause(2); // the first frames back are not the tablet's real speed
   }
-});
-window.addEventListener('pagehide', flushUsage);
+  playTogether?.visibility();
+}, gameListener);
+window.addEventListener('pagehide', flushUsage, gameListener);
+window.addEventListener('pagehide', () => playTogether?.leave(), gameListener);
+
+async function openPlayTogether(role: 'door' | 'visit'): Promise<void> {
+  if (openingVisit) return;
+  openingVisit = true;
+  try {
+    if (!playTogether) {
+      const [{ PlayTogether }, { VisitCreatures }] = await Promise.all([
+        import('./game/playTogether'), import('./game/visitCreatures'),
+      ]);
+      playTogether = new PlayTogether({
+        game, scene, land, seed, storage, hero: () => hero, portrait: heroPortrait,
+        save: () => !autosave.frozen && saveGame(), retire: retirePersonalGame,
+        creatures: new VisitCreatures(world, herd, game.dinos, play.system, pal),
+        scenery: () => ({
+          stars: starsWon(wizard).reduce((mask, won, i) => won ? mask | (1 << i) : mask, arch.open ? 256 : 0),
+          arch: archCell, tree: treeCell,
+        }),
+      });
+    }
+    grownUps.close();
+    playTogether.start(role);
+  } finally { openingVisit = false; }
+}
+
+function retirePersonalGame(): boolean {
+  if (autosave.frozen || !saveGame()) return false;
+  flushUsage();
+  autosave.stop();
+  gameLife.abort();
+  cancelAnimationFrame(frameId);
+  clearInterval(growthTimer);
+  clearInterval(usageTimer);
+  clearTimeout(voiceFillTimer);
+  clearTimeout(bubbleTimer);
+  stopSceneChanges();
+  cancelPress();
+  voice.stop();
+  grownUps.close();
+  heroPicker.dispose();
+  scene.dispose();
+  document.getElementById('ui')!.replaceChildren();
+  fpsEl?.remove();
+  Reflect.deleteProperty(window, '__debug');
+  Reflect.deleteProperty(window, '__triangles');
+  return true;
+}
 
 // Touches on the canvas (spec §7a, fix round 1): a release before ½ s walks or builds,
 // a press and hold digs. HUD buttons stop propagation, so they never reach here.
@@ -848,30 +925,30 @@ canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* not every pointer can be captured */ }
   pressHit = scene.pick(e.clientX, e.clientY);
   pressEntity = entityAt(e.clientX, e.clientY);
-});
+}, gameListener);
 canvas.addEventListener('pointermove', e => {
   if (hud.blockingOverlayOpen || homeFade.running) { cancelPress(); return; }
   handleGesture(gesture.move(e.pointerId, e.clientX, e.clientY, performance.now()));
-});
+}, gameListener);
 canvas.addEventListener('pointerup', e => {
   if (hud.blockingOverlayOpen || homeFade.running) { cancelPress(e.pointerId); return; }
   handleGesture(gesture.up(e.pointerId, e.clientX, e.clientY, performance.now()));
-});
+}, gameListener);
 // A lost release must never leave a press stuck (the classifier also drops presses over 2 s old).
-canvas.addEventListener('pointercancel', e => cancelPress(e.pointerId));
-canvas.addEventListener('lostpointercapture', e => cancelPress(e.pointerId));
-window.addEventListener('blur', () => cancelPress());
+canvas.addEventListener('pointercancel', e => cancelPress(e.pointerId), gameListener);
+canvas.addEventListener('lostpointercapture', e => cancelPress(e.pointerId), gameListener);
+window.addEventListener('blur', () => cancelPress(), gameListener);
 // A long press must not open a menu or select anything.
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('contextmenu', e => e.preventDefault(), gameListener);
 // Capture phase: HUD buttons stop propagation, but a first tap on them must still unlock audio and greet.
 window.addEventListener('pointerdown', () => {
   if (heroPicker.isOpen) return;
   sfx.unlock(); greetOnce(); tapped = true;
-}, { once: true, capture: true });
+}, { ...gameListener, once: true, capture: true });
 // Clips are fetched on first use; only the greetings are warmed once the first tap has unlocked audio.
 window.addEventListener('pointerdown', () => {
   if (!heroPicker.isOpen) voice.prefetch([...LINES.hello, ...LINES.welcomeBack]);
-}, { once: true, capture: true });
+}, { ...gameListener, once: true, capture: true });
 
 const camDir = { x: 0, z: 1 };
 
@@ -1350,6 +1427,7 @@ function goThroughArch(): void {
   void travel({
     fade: () => new Promise<void>((resolve, reject) => { if (!homeFade.start(() => { homeFade.hold(12); resolve(); })) reject(new Error('busy')); }),
     save: saveGame,
+    beforeLeaving: playTogether?.busy ? () => playTogether!.travel() : undefined,
     mark: () => landTab.leaveFor(atHome ? 'sky' : 'home'),
     reload: () => {
       noteArrival(session);
@@ -1646,14 +1724,16 @@ let usageMs = 0;
 let loadingHidden = false;
 startOfflineNotice(pwaUpdates.state, () => !loadingHidden);
 let loadingReady = false;
+let voiceFillTimer = 0;
 function finishLoading(): boolean {
   if (pwaUpdates.holdLoading()) return false;
   loadingHidden = true;
   // Ask the browser never to clear his world to make room; then keep the voices for playing offline, a little later.
   void navigator.storage?.persist?.().catch(() => false);
   if ('caches' in window && navigator.serviceWorker?.controller) {
-    window.setTimeout(() => void fillVoiceStore({
-      caches, fetch: url => fetch(url), base: import.meta.env.BASE_URL,
+    voiceFillTimer = window.setTimeout(() => void fillVoiceStore({
+      signal: gameLife.signal,
+      caches, fetch: url => fetch(url, gameListener), base: import.meta.env.BASE_URL,
       ready: () => navigator.onLine !== false && document.visibilityState === 'visible',
       wait: ms => new Promise(resolve => window.setTimeout(resolve, ms)),
     }), 20_000);
@@ -1678,24 +1758,27 @@ let prevPlayerX = game.player.pos.x, prevPlayerZ = game.player.pos.z;
 let prevPipX = pal.pos.x, prevPipZ = pal.pos.z;
 let last = performance.now();
 function frame(now: number): void {
+  if (gameLife.signal.aborted) return;
   const rawMs = now - last;
   const dt = Math.min(0.1, rawMs / 1000);
   last = now;
+  playTogether?.frame(now, dt);
 
   if (!loadingHidden && (loadingReady || heroPicker.isOpen) && !finishLoading()) {
-    requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
     return;
   }
 
   if (heroPicker.isOpen) {
     heroPicker.padInput(pad.pollMenu(now));
-    requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
     return;
   }
 
   const { stick, look, pressed } = pad.poll(now);
-  if (grownUps.isOpen) {
+  if (grownUps.isOpen || playTogether?.open) {
     game.player.setStick(0, 0);
+    game.player.setPath(null);
   } else if (wizardScreen.isOpen) {
     game.player.setStick(0, 0);
     wizardScreen.padInput(stick, pressed);
@@ -1816,7 +1899,7 @@ function frame(now: number): void {
     fpsSince = now;
     if (fpsEl) fpsEl.textContent = `${fpsValue} fps`;
   }
-  requestAnimationFrame(frame);
+  frameId = requestAnimationFrame(frame);
 }
 renderHud();
 updateUiReady = true;
@@ -1824,4 +1907,11 @@ if (storedHero === null) heroPicker.open(hero);
 // Show Pip's greeting picture straight away; the voice follows the first tap (mobile needs a gesture).
 if (arrived && !atHome) hud.showBubble(LINE_ICONS.skyHello);
 else hud.showBubble(LINE_ICONS[hadSave ? 'welcomeBack' : 'hello'], 'Hi!');
-requestAnimationFrame(frame);
+frameId = requestAnimationFrame(frame);
+
+const visitRoute = new URL(location.href);
+if (visitRoute.searchParams.has('scan-visit')) {
+  visitRoute.searchParams.delete('scan-visit');
+  history.replaceState(history.state, '', visitRoute);
+  void openPlayTogether('visit');
+}

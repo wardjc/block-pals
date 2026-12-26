@@ -31,6 +31,8 @@ describe('save v3: keys and format', () => {
       'blockpals.save.v3', 'blockpals.save.v3.bad', 'blockpals.save.v3.bad.2', 'blockpals.save.v3.bad.3', 'blockpals.save.v3.bad.4',
       // the sky save, the land marker and the sky's damaged copies (listed in sorted order)
       'blockpals.sky.v1', 'blockpals.sky.v1.bad', 'blockpals.sky.v1.bad.2', 'blockpals.sky.v1.bad.3', 'blockpals.sky.v1.bad.4',
+      // what a visitor left for our player: a fresh start must not begin with it
+      'blockpals.visitor.v1', 'blockpals.visitor.v1.bad',
     ]);
   });
 

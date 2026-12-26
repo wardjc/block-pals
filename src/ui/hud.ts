@@ -70,6 +70,7 @@ export class Hud {
     root: HTMLElement,
     private readonly iconFor: (id: StackId) => string,
     private readonly handlers: HudHandlers,
+    listeners?: AddEventListenerOptions,
   ) {
     this.bar.className = 'hotbar';
     this.guard(this.bar);
@@ -81,7 +82,7 @@ export class Hud {
       e.preventDefault();
     }, { passive: false });
     this.bar.addEventListener('scroll', () => this.updateHints(), { passive: true });
-    window.addEventListener('resize', () => { this.revealSelected(); this.updateHints(); });
+    window.addEventListener('resize', () => { this.revealSelected(); this.updateHints(); }, listeners);
     root.appendChild(this.bar);
 
     const menus = document.createElement('div');
@@ -115,7 +116,7 @@ export class Hud {
     const grownUps = this.button('grownups-hotspot', '', () => handlers.onGrownUps());
     grownUps.setAttribute('aria-label', 'Grown-ups');
     grownUps.addEventListener('pointerdown', e => handlers.onGrownUpsHold?.(true, e.pointerId));
-    for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => handlers.onGrownUpsHold?.(false, (e as PointerEvent).pointerId), true);
+    for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => handlers.onGrownUpsHold?.(false, (e as PointerEvent).pointerId), { ...listeners, capture: true });
     root.appendChild(grownUps);
     this.controls = [this.bar, menus, this.munch, this.home, grownUps];
 

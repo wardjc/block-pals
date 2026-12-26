@@ -15,6 +15,8 @@
     "voice:lines": "node --experimental-strip-types tools/voice/export-lines.ts > tools/voice/lines.json"
   },
   "dependencies": {
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
     "three": "^0.187.0"
   },
   "devDependencies": {

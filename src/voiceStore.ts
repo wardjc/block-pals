@@ -9,6 +9,7 @@ interface Deps {
   /** May a clip be fetched now (online, on screen)? */
   ready: () => boolean;
   wait: (ms: number) => Promise<void>;
+  signal?: AbortSignal;
 }
 
 /** Between clips, so the game stays smooth and the network is shared. */
@@ -37,7 +38,8 @@ export async function fillVoiceStore(d: Deps): Promise<number> {
     let misses = 0;
     for (const url of wanted) {
       if (have.has(url)) continue;
-      while (!d.ready()) await d.wait(PAUSED_MS);
+      while (!d.signal?.aborted && !d.ready()) await d.wait(PAUSED_MS);
+      if (d.signal?.aborted) break;
       let kept = false;
       try {
         // The service worker keeps the clip as it passes through.

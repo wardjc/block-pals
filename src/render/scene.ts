@@ -143,6 +143,7 @@ export class GameScene {
   private readonly shimmerChunks = new Set<string>();
   private readonly frustum = new THREE.Frustum();
   private readonly projScreen = new THREE.Matrix4();
+  private readonly resizeObserver = new ResizeObserver(() => this.resize());
 
   constructor(private readonly host: HTMLElement, private readonly world: World) {
     this.dirty = new DirtySections(world.sizeX, world.sizeY, world.sizeZ);
@@ -214,7 +215,15 @@ export class GameScene {
     // No section is built here: the first followTarget builds what the camera can see, the rest follow lazily.
     this.resize();
     window.addEventListener('resize', this.resize);
-    new ResizeObserver(this.resize).observe(host);
+    this.resizeObserver.observe(host);
+  }
+
+  dispose(): void {
+    window.removeEventListener('resize', this.resize);
+    this.resizeObserver.disconnect();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
   }
 
   private readonly resize = (): void => {

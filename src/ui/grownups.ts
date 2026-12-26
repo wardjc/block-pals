@@ -29,7 +29,7 @@ export interface GrownUpsDeps {
   getMapping(): ButtonMapping;
   onMappingSaved(m: ButtonMapping): void;
   /** The app updating itself: how it is going, look again, and save then switch (false: the save failed, so nothing happens). */
-  updates?: { state(): UpdateState; check(): void; apply(): boolean };
+  updates?: { state(): UpdateState; check(): void; apply(): boolean | string };
   /** Stops autosave so it cannot rewrite the save while resetting. */
   stopAutosave(): void;
   /** Starts autosave again when a load-a-copy is abandoned after autosave was stopped. */
@@ -45,6 +45,7 @@ export interface GrownUpsDeps {
   getViewSetting?(): ViewSetting;
   onViewSettingSaved?(s: ViewSetting): void;
   changeCharacter?: { portrait(): string; open(): void };
+  playTogether?(role: 'door' | 'visit'): void;
   reload?: () => void;
   /** Test seam for the checksum. */
   sha256?: (text: string) => Promise<string>;
@@ -209,7 +210,11 @@ export class GrownUps {
     button.addEventListener('click', () => {
       problem = '';
       if (updates.state() !== 'ready') updates.check();
-      else if (!updates.apply()) problem = 'The game could not be saved first, so it has not updated.';
+      else {
+        const applied = updates.apply();
+        if (typeof applied === 'string') problem = applied;
+        else if (!applied) problem = 'The game could not be saved first, so it has not updated.';
+      }
       refresh();
     });
     row.append(text, button);
@@ -228,6 +233,14 @@ export class GrownUps {
     card.appendChild(el('h2', 'gu-title', 'Grown-ups'));
     card.appendChild(el('p', 'gu-version', `Version: ${__BUILD_DATE_TIME__}`));
     if (this.deps.updates) card.appendChild(this.updateRow(this.deps.updates));
+    if (this.deps.playTogether) {
+      card.append(el('h3', 'gu-sub', 'Play together'));
+      const door = el('button', 'gu-action', 'Open my door');
+      const visit = el('button', 'gu-action', 'Visit');
+      door.onclick = () => this.deps.playTogether?.('door');
+      visit.onclick = () => this.deps.playTogether?.('visit');
+      card.append(door, visit);
+    }
 
     const today = Math.round(usage.minutesOn(localKey(new Date())));
     const todayEl = el('p', 'gu-today', `Today: ${today} minute${today === 1 ? '' : 's'} played`);

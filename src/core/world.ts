@@ -6,7 +6,7 @@ type ChangeListener = (x: number, y: number, z: number) => void;
 export class World {
   private readonly cells: Uint8Array;
   private readonly changedCells = new Map<number, Edit>();
-  private readonly listeners: ChangeListener[] = [];
+  private readonly listeners = new Set<ChangeListener>();
   private dirty = false;
   /** Nesting depth of beginBulk; while above 0, set() writes the cell only. */
   private bulk = 0;
@@ -99,8 +99,10 @@ export class World {
     return -1;
   }
 
-  onChange(cb: ChangeListener): void {
-    this.listeners.push(cb);
+  onChange(cb: ChangeListener): () => void {
+    const listener: ChangeListener = (x, y, z) => cb(x, y, z);
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
   }
 
   /** Latest value per changed cell since clearEdits, including removals. */

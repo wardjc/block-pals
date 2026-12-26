@@ -180,11 +180,11 @@ export class Farm {
 
   // ---------------------------------------------------------------- planting
 
-  plant(cell: Cell, seed: ItemId, occupied: Cell[]): boolean {
+  plant(cell: Cell, seed: ItemId, occupied: Cell[], bag = this.inv): boolean {
     const kind = SEED_FOR_ITEM.get(seed);
-    if (!kind || this.inv.count(seed) < 1 || !canPlant(this.world, cell, occupied)) return false;
+    if (!kind || bag.count(seed) < 1 || !canPlant(this.world, cell, occupied)) return false;
     const [x, y, z] = cell;
-    this.inv.remove(seed, 1);
+    bag.remove(seed, 1);
     const ground = this.world.get(x, y - 1, z);
     if (ground === BlockId.Grass || ground === BlockId.Dirt) this.world.set(x, y - 1, z, BlockId.Farmland);
     if (kind === 'apple') {
@@ -355,15 +355,15 @@ export class Farm {
    * A crop block, a sapling or ripe apple leaves. All or nothing: a yield that would pass 99 is
    * refused and nothing changes. A pull before ripe gives the seed back.
    */
-  harvest(cell: Cell): FarmEvent {
+  harvest(cell: Cell, bag = this.inv): FarmEvent {
     const [x, y, z] = cell;
     const id = this.world.get(x, y, z);
-    if (id === BlockId.AppleLeaves) return this.pickApples(cell);
+    if (id === BlockId.AppleLeaves) return this.pickApples(cell, bag);
     const info = cropOf(id);
     if (!info) return this.emit({ type: 'rest' });
     const got = yields(info.kind, info.stage);
-    if (!this.fits(got)) return this.emit({ type: 'full' });
-    for (const g of got) this.inv.add(g.id, g.n);
+    if (!this.fits(got, bag)) return this.emit({ type: 'full' });
+    for (const g of got) bag.add(g.id, g.n);
     this.world.set(x, y, z, BlockId.Air);
     if (info.kind === 'apple') {
       const t = this.trees.find(o => o.x === x && o.y === y && o.z === z);
@@ -378,14 +378,14 @@ export class Farm {
     return this.emit({ type: 'harvested', cell: [x, y, z], ripe: info.stage >= 3, got });
   }
 
-  private fits(got: Array<{ id: ItemId; n: number }>): boolean {
-    return got.every(g => this.inv.count(g.id) + g.n <= MAX_STACK);
+  private fits(got: Array<{ id: ItemId; n: number }>, bag: Inventory): boolean {
+    return got.every(g => bag.count(g.id) + g.n <= MAX_STACK);
   }
 
-  private pickApples(cell: Cell): FarmEvent {
+  private pickApples(cell: Cell, bag: Inventory): FarmEvent {
     const got = yields('apple', 3);
-    if (!this.fits(got)) return this.emit({ type: 'full' });
-    for (const g of got) this.inv.add(g.id, g.n);
+    if (!this.fits(got, bag)) return this.emit({ type: 'full' });
+    for (const g of got) bag.add(g.id, g.n);
     const tree = this.treeAt(cell);
     if (tree) {
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {

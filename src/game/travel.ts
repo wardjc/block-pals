@@ -6,6 +6,7 @@ export interface TravelDeps {
   /** Saves the land he is leaving. False: he stays. */
   save(): boolean;
   /** Marks the land the next load opens in; from here no save may run. False: he stays. */
+  beforeLeaving?(): Promise<void>;
   mark(): boolean;
   reload(): void;
 }
@@ -19,7 +20,9 @@ export async function travel(d: TravelDeps): Promise<boolean> {
   let left = false;
   try {
     await d.fade();
-    if (d.save() && d.mark()) {
+    if (!d.save()) return false;
+    if (d.beforeLeaving) await d.beforeLeaving();
+    if (d.mark()) {
       left = true;
       d.reload();
     }

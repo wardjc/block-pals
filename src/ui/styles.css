@@ -1201,6 +1201,31 @@ html, body {
   .fact-close { top: 8px; right: 8px; }
 }
 
+.visit-overlay { z-index: 90; }
+.visit-card { text-align: center; align-items: center; }
+.visit-card p { margin: 0 0 12px; }
+.visit-card canvas, .visit-card video {
+  display: block;
+  width: min(78vw, 56dvh, 460px);
+  height: auto;
+  margin: 0 auto 12px;
+  border-radius: 8px;
+}
+.visit-card canvas { image-rendering: pixelated; }
+.visit-picture {
+  position: fixed;
+  /* Under the backpack and hammer: the top left corner belongs to the hidden Grown-ups button and the Home button. */
+  top: calc(124px + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 45;
+  background: #fff6e8;
+  border: 2px solid #76553b;
+  border-radius: 14px;
+  padding: 3px;
+  cursor: pointer;
+}
+.visit-picture img { display: block; width: 42px; height: 42px; object-fit: contain; }
+
 /* Playing offline: for a grown-up, at the start only. A tap puts it away (src/ui/offlineNotice.ts). */
 .offline-notice { position: fixed; z-index: 110; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 12px; max-width: min(72vw, 520px); min-height: 48px; padding: 8px 20px; border: 0; border-radius: 24px; text-align: left; cursor: pointer;
@@ -1208,4 +1233,15 @@ html, body {
 .offline-notice svg { flex: none; }
 @media (max-width: 1000px), (max-height: 500px) {
   .offline-notice { left: calc(12px + env(safe-area-inset-left)); transform: none; max-width: 230px; padding: 6px 14px; gap: 8px; font-size: 14px; }
+}
+
+.visit-overlay.visit-rest { background: rgba(234, 244, 252, 0.92); }
+.visit-rest-picture {
+  display: block;
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: #fff2d7;
 }
