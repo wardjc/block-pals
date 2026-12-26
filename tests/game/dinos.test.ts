@@ -213,11 +213,15 @@ describe('the dinosaur herd', () => {
 });
 
 it('keeps wandering dinosaurs off a town bridge resurfaced with solid blocks', () => {
-  const { world, sky } = fresh(2026);
-  const { bridge } = sky.town;
-  const herd = new DinoHerd(sky, mulberry32(2026));
-  const island = sky.islands.findIndex(i => i.id === bridge.to);
-  const dino = herd.dinos.find(d => d.island === island)!;
+  // The bridge may join an island with no dinosaur, so use the first world where it joins one that has some.
+  const found = Array.from({ length: 30 }, (_, i) => i + 1).map(seed => {
+    const { world, sky } = fresh(seed);
+    const herd = new DinoHerd(sky, mulberry32(seed));
+    const island = sky.islands.findIndex(i => i.id === sky.town.bridge.to);
+    return { world, bridge: sky.town.bridge, herd, dino: herd.dinos.find(d => d.island === island) };
+  }).find(w => w.dino)!;
+  const { world, bridge, herd } = found;
+  const dino = found.dino!;
   const [x, y, z] = bridge.cells.reduce((a, b) =>
     Math.hypot(a[0] - dino.x, a[2] - dino.z) < Math.hypot(b[0] - dino.x, b[2] - dino.z) ? a : b);
   world.set(x, y - 1, z, BlockId.Planks);

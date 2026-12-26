@@ -1,7 +1,7 @@
 import { BlockId } from './blocks';
 import type { Cell3 } from './bounds';
 import { stampHouse, type HouseInfo } from './houses';
-import { findPath, isStandable } from './pathfind';
+import { canStep, isStandable } from './pathfind';
 import type { SkyIsland } from './sky';
 import type { World } from './world';
 
@@ -18,6 +18,8 @@ export interface SkyTown {
 
 const RADIUS = 15;
 const MARGIN = 3;
+/** Feet height on the cloud floor (SKY_GROUND_FEET in sky.ts, which imports this file). */
+const FLOOR_FEET = 2;
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 interface Site {
@@ -28,6 +30,34 @@ interface Site {
   distance: number;
   landing: Cell3;
   island: number;
+}
+
+/**
+ * Steps from the arch to every feet cell he can walk to without going down to the cloud floor, the arch itself being 1 and
+ * 0 meaning no way there (index x + sizeX * (z + sizeZ * y)).
+ * One flood for all the candidate landings: a route search for each took about a second on some worlds.
+ */
+function stepsFrom(world: World, arch: Cell3): Uint16Array {
+  const { sizeX, sizeY, sizeZ } = world;
+  const seen = new Uint16Array(sizeX * sizeY * sizeZ);
+  const at = ([x, y, z]: Cell3): number => x + sizeX * (z + sizeZ * y);
+  const queue: Cell3[] = isStandable(world, arch) ? [arch] : [];
+  if (queue.length > 0) seen[at(arch)] = 1;
+  for (let head = 0; head < queue.length; head++) {
+    const from = queue[head];
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dz === 0) continue;
+        for (let dy = -1; dy <= 1; dy++) {
+          const to: Cell3 = [from[0] + dx, from[1] + dy, from[2] + dz];
+          if (to[1] <= FLOOR_FEET || !world.inBounds(...to) || seen[at(to)] || !isStandable(world, to) || !canStep(world, from, to)) continue;
+          seen[at(to)] = seen[at(from)] + 1;
+          queue.push(to);
+        }
+      }
+    }
+  }
+  return seen;
 }
 
 /** Find a vacant disc with a short, straight bridge to a walkable old island rim. */
@@ -47,7 +77,7 @@ function findSite(
     Math.floor(Math.sqrt(RADIUS ** 2 - (row - RADIUS) ** 2)));
   // Prefer open sky between the town shore and the old islands' dinosaur wandering areas.
   const clearance = islands.map(({ centre: [x, , z], radius }) => ({ x, z, minDist2: (RADIUS + radius * 1.2 + 2) ** 2 }));
-  const unreachable = new Set<number>();
+  const steps = stepsFrom(world, arch);
   let best: Site | undefined;
   let bestScore = Infinity;
   for (let z = RADIUS + MARGIN; z < sizeZ - RADIUS - MARGIN; z++) {
@@ -74,14 +104,14 @@ function findSite(
           for (const side of [0, -1, 1]) {
             const index = middle + side * across;
             const island = islandAt[index];
-            if (island < 0 || unreachable.has(index)) continue;
+            if (island < 0) continue;
             const landing: Cell3 = [bx + dz * side, top[index] + 1, bz + dx * side];
-            if (!isStandable(world, landing) || !findPath(world, arch, landing)) {
-              unreachable.add(index);
-              continue;
-            }
+            const walk = steps[landing[0] + sizeX * (landing[2] + sizeZ * landing[1])];
+            if (walk === 0) continue;
+            // The nearest town on foot from the arch wins: the walk to the bridge, then the bridge itself.
+            if (distance + penalty + walk >= bestScore) continue;
             best = { x, z, dx, dz, distance, landing, island };
-            bestScore = distance + penalty;
+            bestScore = distance + penalty + walk;
             break;
           }
           break;

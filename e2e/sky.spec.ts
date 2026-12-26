@@ -353,7 +353,7 @@ test.describe('the dinosaur town', () => {
   test('a generation 1 save keeps both its built and dug cells on reload', async ({ page }) => {
     test.setTimeout(180_000);
     // These generation 1 edits overlap the new bridge deck for this seed.
-    const edits = [[81, 12, 74, PLANKS], [81, 12, 75, 0]];
+    const edits = [[81, 12, 77, PLANKS], [80, 12, 78, 0]];
     const oldSky = JSON.stringify({ version: 1, gen: 1, seed: 2026, edits, player: { x: 5.5, y: 2, z: 5.5 } });
     await start(page, { [V3]: homeSave(8), [SKY]: oldSky, [LAND]: 'sky' }, 'sky');
     const cells = () => ev(page, (d, e) => e.map(([x, y, z]: Cell) => d.game.world.get(x, y, z)), edits);

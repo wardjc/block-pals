@@ -102,3 +102,20 @@ it('keeps the town and bridge above the cloud floor and inside the edges', () =>
     }
   }
 });
+
+it('leaves the cloud steps clear and stays within an easy walk of the arch, on many worlds', () => {
+  const walks: number[] = [];
+  for (const seed of [2026, ...Array.from({ length: 80 }, (_, i) => i + 500)]) {
+    const { world, sky } = generateSky(seed);
+    expect(findPath(world, sky.stairs.bottom, sky.arch, 200_000), `steps ${seed}`).not.toBeNull();
+    const { cells } = sky.town.bridge;
+    for (let y = sky.stairs.bottom[1]; y <= sky.stairs.top[1] + 3; y++) {
+      for (let z = sky.stairs.top[2]; z <= sky.stairs.bottom[2]; z++) {
+        expect(cells.some(([bx, by, bz]) => bx === sky.stairs.top[0] && by === y && bz === z), `bridge over steps ${seed}`).toBe(false);
+      }
+    }
+    walks.push(findPath(world, sky.arch, sky.town.square, 200_000)!.length);
+  }
+  expect(walks[0]).toBeLessThan(50);
+  expect(Math.max(...walks)).toBeLessThan(150);
+}, 120_000);
