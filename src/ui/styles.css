@@ -979,6 +979,7 @@ html, body {
   .bag-btn, .craft-btn { width: 88px; height: 88px; }
   .munch-btn { top: 103px; right: 12px; }
   .home-btn { top: 104px; left: 12px; width: 88px; height: 88px; }
+  body .update-notice { left: 112px; }
 }
 
 .hero-picker {
@@ -1257,7 +1258,4 @@ html, body {
 @media (max-width: 1000px), (max-height: 500px) {
   .update-notice { left: calc(12px + env(safe-area-inset-left)); top: 106px; transform: none; max-width: 290px; gap: 4px; padding-left: 14px; font-size: 14px; }
   .update-now { padding: 0 12px; }
-}
-@media (max-height: 419px) and (max-width: 551px) {
-  .update-notice { left: 112px; } /* the Home button is in the corner here */
 }
