@@ -1,6 +1,7 @@
 import { BlockId } from '../core/blocks';
 import { insideRect, moveToward, nearestFree, stepWander, type Walker } from './wander';
 import { isStandable, type Cell } from '../core/pathfind';
+import { inSkyTown } from '../core/skyTown';
 import type { SkyLayout } from '../core/sky';
 import type { World } from '../core/world';
 import { DINO_KINDS, DINO_VARIANTS, type DinoKind, type DinoState } from '../render/dinos';
@@ -51,14 +52,15 @@ const REST: [number, number] = [3, 9];
 interface Brain { near: number; target: { x: number; z: number } | null; rest: number; happy: number; cooldown: number; spawn: Cell }
 
 /** One slow step towards a point (false when it cannot be taken). */
-function stepToward(d: Walker, world: World, tx: number, tz: number, speed: number, dt: number): boolean {
-  return moveToward(d, world, () => true, tx, tz, speed, dt) !== 'blocked';
+function stepToward(d: Walker, world: World, allowed: (c: Cell) => boolean, tx: number, tz: number, speed: number, dt: number): boolean {
+  return moveToward(d, world, allowed, tx, tz, speed, dt) !== 'blocked';
 }
 
 export class DinoHerd {
   readonly dinos: Dino[] = [];
   private readonly brains: Brain[] = [];
   private readonly islands: Array<{ cx: number; cz: number; r: number; roam: { x0: number; z0: number; x1: number; z1: number } }>;
+  private readonly town: SkyLayout['town'];
   private readonly clear: SkyLayout['clear'];
   private readonly events: DinoEvent[] = [];
   private readonly occupied = new Set<number>();
@@ -66,6 +68,7 @@ export class DinoHerd {
 
   constructor(layout: SkyLayout, private readonly rng: () => number) {
     this.clear = layout.clear;
+    this.town = layout.town;
     this.islands = layout.islands.map(i => {
       const r = i.radius * 1.12 + 1;
       return { cx: i.centre[0], cz: i.centre[2], r, roam: { x0: Math.floor(i.centre[0] - r), z0: Math.floor(i.centre[2] - r), x1: Math.ceil(i.centre[0] + r), z1: Math.ceil(i.centre[2] + r) } };
@@ -101,6 +104,7 @@ export class DinoHerd {
   private placeOk(world: World, island: number, c: Cell): boolean {
     const isl = this.islands[island];
     if (Math.hypot(c[0] + 0.5 - isl.cx, c[2] + 0.5 - isl.cz) > isl.r) return false;
+    if (inSkyTown(this.town, c)) return false;
     const support = world.get(c[0], c[1] - 1, c[2]);
     if (support === BlockId.Cloud || support === BlockId.CloudFloor) return false;
     const k = this.clear;
@@ -134,7 +138,7 @@ export class DinoHerd {
         // He is pushing into it: step aside, slowly, to the nearest free cell just clear of him.
         const c = nearestFree(world, isl.roam, c2 => free(c2), d.x, d.y, d.z, d);
         if (c) {
-          const r = stepToward(d, world, c[0] + 0.5, c[2] + 0.5, SIDESTEP_SPEED, dt);
+          const r = stepToward(d, world, next => this.placeOk(world, d.island, next), c[0] + 0.5, c[2] + 0.5, SIDESTEP_SPEED, dt);
           if (!r) { d.x = c[0] + 0.5; d.y = c[1]; d.z = c[2] + 0.5; }
         }
         d.state = 'walk';

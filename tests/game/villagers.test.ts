@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DOOR_EMBLEMS, VILLAGER_LINES, VILLAGERS, pickVillagerLine } from '../../src/content/villagers';
+import { DOOR_EMBLEMS, TOWNSFOLK, VILLAGER_LINES, VILLAGERS, pickVillagerLine } from '../../src/content/villagers';
 import { GreetTracker } from '../../src/game/villagers';
+import { generateSky } from '../../src/core/sky';
 import { generateWorld } from '../../src/core/worldgen';
 import { clipKey } from '../../src/audio/voiceKey';
 import { Voice, audioLocked } from '../../src/audio/voice';
@@ -24,7 +25,7 @@ describe('villagers', () => {
   });
 
   it('four British variants per villager, short, with no cheers and no promises', () => {
-    for (const v of VILLAGERS) {
+    for (const v of [...VILLAGERS, ...TOWNSFOLK]) {
       const lines = VILLAGER_LINES[v.id];
       expect(lines).toHaveLength(4);
       expect(new Set(lines).size).toBe(4);
@@ -43,8 +44,8 @@ describe('villagers', () => {
 
   it('every line has a clip key for its own speaker', () => {
     const keys = new Set<string>();
-    for (const v of VILLAGERS) for (const l of VILLAGER_LINES[v.id]) keys.add(clipKey(v.speaker, l));
-    expect(keys.size).toBe(16);
+    for (const v of [...VILLAGERS, ...TOWNSFOLK]) for (const l of VILLAGER_LINES[v.id]) keys.add(clipKey(v.speaker, l));
+    expect(keys.size).toBe(32);
   });
 });
 
@@ -129,7 +130,7 @@ describe('GreetTracker', () => {
 
 describe('villager content helpers', () => {
   it('never repeats the previous variant', () => {
-    for (const v of VILLAGERS) for (const last of VILLAGER_LINES[v.id]) for (let i = 0; i < 20; i++) {
+    for (const v of [...VILLAGERS, ...TOWNSFOLK]) for (const last of VILLAGER_LINES[v.id]) for (let i = 0; i < 20; i++) {
       expect(pickVillagerLine(v.id, last, () => i / 20)).not.toBe(last);
     }
   });
@@ -193,4 +194,19 @@ describe('hello cancelling and locked audio', () => {
     // The caller does not call update at all while locked; once unlocked the greeting is still there.
     expect(g.update(cell, houses, false)).toBe('bramble');
   });
+});
+
+it('each town house greets from its doorstep under the shared tracker rules', () => {
+  const { sky: { town } } = generateSky(2026);
+  const names = ['mossy', 'dot', 'biscuit', 'nan'];
+  for (const [i, { door, stand }] of town.houses.entries()) {
+    const g = new GreetTracker(() => 0, TOWNSFOLK);
+    const doorstep: [number, number, number] = [door[0], door[1], door[2] - Math.sign(stand[2] - door[2])];
+    expect(g.update(town.square, town.houses, false)).toBeNull();
+    expect(g.update(doorstep, town.houses, true)).toBeNull();
+    expect(g.update(doorstep, town.houses, false)).toBe(names[i]);
+    expect(g.update(stand, town.houses, false)).toBeNull();
+    expect(g.update(town.square, town.houses, false)).toBeNull();
+    expect(g.takeCancel()).toBe(true);
+  }
 });

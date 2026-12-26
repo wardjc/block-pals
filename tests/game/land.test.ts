@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
 import { ItemId } from '../../src/core/items';
 import { STAR_BLOCKS } from '../../src/core/mythical';
+import { isStandable } from '../../src/core/pathfind';
+import type { SkySave } from '../../src/core/skySave';
+import gen1Hashes from '../core/skyGen1Hashes.json';
 import { mulberry32 } from '../../src/core/rng';
 import { LAND_KEY, SAVE_KEY, SKY_KEY, readSave, startAutosaver, storeSave, type SaveData } from '../../src/core/save';
 import { readLandMark, setLand } from '../../src/core/skySave';
@@ -64,8 +67,64 @@ describe('openLand', () => {
     expect(o.loaded!.world.edits()).toEqual([]);
     expect(o.loaded!.farm.crops).toEqual([]);
     expect(o.loaded!.offlineMs).toBe(0);
-    expect(store.getItem(SKY_KEY)).not.toBeNull(); // written once before he is let in
+    expect(JSON.parse(store.getItem(SKY_KEY)!)).toMatchObject({ gen: 2 });
   });
+  it('loads generation 1 edits unchanged and settles a player buried by the town nearby', async () => {
+    for (const [seed] of gen1Hashes as [number, string][]) {
+      const generated = generateSky(seed);
+      expect(generated.sky.town, String(seed)).toBeDefined();
+      const [x, y, z] = generated.sky.town.square;
+      const sky: SkySave = {
+        version: 1, gen: 1, seed, savedAt: 1_500_000,
+        player: { x: x + 0.5, y: y - 1, z: z + 0.5 },
+        edits: [[x, y - 2, z, BlockId.Planks], [x + 1, y - 1, z, BlockId.Air],
+          [x + 2, y, z, BlockId.Air], [64, 12, 72, BlockId.WoolRed]],
+      };
+      expect(generated.world.get(x, y - 1, z)).toBe(BlockId.PathStone);
+      store.setItem(LAND_KEY, 'sky');
+      const raw = JSON.stringify(sky, null, 2);
+      store.setItem(SKY_KEY, raw);
+      const o = await open({ generate: async () => generated });
+      expect(o.land, String(seed)).toBe('sky');
+      // The check that this land can save writes back exactly what was stored, generation and place included.
+      expect(JSON.parse(store.getItem(SKY_KEY)!)).toMatchObject({ gen: 1, player: sky.player, edits: sky.edits, savedAt: sky.savedAt });
+      const p = play(o);
+      expect(o.loaded!.offlineMs).toBe(500_000);
+      expect(p.game.world.edits()).toEqual(sky.edits);
+      expect(p.game.world.isDirty()).toBe(false);
+      for (const [ex, ey, ez, id] of sky.edits) expect(p.game.world.get(ex, ey, ez)).toBe(id);
+      const feet = p.game.player.feetCell();
+      expect(isStandable(p.game.world, feet), String(seed)).toBe(true);
+      expect(Math.hypot(feet[0] - x, feet[2] - z)).toBeLessThanOrEqual(2);
+      expect(p.save.save()).toBe(true);
+      expect(JSON.parse(store.getItem(SKY_KEY)!)).toMatchObject({ gen: 2, edits: sky.edits });
+    }
+  });
+
+  it('keeps a higher generation on load and on the next save', async () => {
+    store.setItem(LAND_KEY, 'sky');
+    const raw = JSON.stringify({ version: 1, gen: 3, seed: 1, edits: [], player: { x: 5.5, y: 2, z: 5.5 } }, null, 2);
+    store.setItem(SKY_KEY, raw);
+    const p = play(await open());
+    expect(p.game.player.pos).toEqual({ x: 5.5, y: 2, z: 5.5 });
+    expect(JSON.parse(store.getItem(SKY_KEY)!)).toMatchObject({ gen: 3 });
+    expect(p.save.save()).toBe(true);
+    expect(JSON.parse(store.getItem(SKY_KEY)!)).toMatchObject({ gen: 3 });
+  });
+
+  it('an existing sky that cannot be written is not entered: home opens instead', async () => {
+    store.setItem(LAND_KEY, 'sky');
+    store.setItem(SKY_KEY, JSON.stringify({ version: 1, gen: 1, seed: 1, edits: [], player: { x: 5.5, y: 2, z: 5.5 }, savedAt: 1 }));
+    const real = store.setItem.bind(store);
+    const spy = vi.spyOn(store, 'setItem').mockImplementation((k: string, v: string) => {
+      if (k === SKY_KEY) throw new Error('full');
+      real(k, v);
+    });
+    const o = await open();
+    spy.mockRestore();
+    expect(o.land).toBe('home');
+  });
+
   it('the sky is locked without all eight stars, and the marker is put right', async () => {
     store.setItem(SAVE_KEY, JSON.stringify(homeSave({ wizard: { starBlocks: { ...allStars, [STAR_BLOCKS[7]]: 0 } } })));
     store.setItem(LAND_KEY, 'sky');

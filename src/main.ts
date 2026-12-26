@@ -3,12 +3,14 @@ import { BLOCKS, BlockId } from './core/blocks';
 import type { Cell } from './core/pathfind';
 import { LAND_KEY, SKY_KEY, readSave, startAutosaver } from './core/save';
 import { STAR_BLOCKS } from './core/mythical';
+import { nearSkyTown } from './core/skyTown';
 import { skyOpen, starsWon } from './core/skyGate';
 import { readLandMark, setLand } from './core/skySave';
 import { DinoHerd } from './game/dinos';
 import { LandTab, makeLandSave, mayTravel, LandMoved, openLand } from './game/land';
 import { SkyHome } from './game/skyHome';
 import { ArchWalk, noteArrival, takeArrival, travel, travelAbandoned } from './game/travel';
+import { makeDinoFolk } from './render/dinoFolk';
 import { DinoView } from './render/dinoView';
 import { SkyArch, archFits, archOpenGround, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
 import { generateAsync } from './render/genWorker';
@@ -60,7 +62,7 @@ import { Pal } from './game/pal';
 import { LeadToVillage } from './game/lead';
 import { GreetTracker } from './game/villagers';
 import { DeferredOnce, HELD_KEYS, LockedHold, allowFactSpeech, allowLine, craftSpeech, helperDt, leadPaused, mayGreet, mayPipSpeakQueued, type SpeechContext } from './game/speechPolicy';
-import { DOOR_EMBLEMS, FERN_LINES, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type VillagerId } from './content/villagers';
+import { DOOR_EMBLEMS, FERN_LINES, TOWNSFOLK, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type VillagerId } from './content/villagers';
 import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
 import { HeroPicker } from './ui/heroPicker';
@@ -203,7 +205,9 @@ const pip = makePalModel();
 scene.add(pip);
 
 // Neighbours stand in their houses facing the door, off the door line. They are not solid (like Pip).
-const villagers: Array<{ id: VillagerId; model: ReturnType<typeof makeVillagerModel>; cell: Cell }> = [];
+const villagerDefs = sky ? TOWNSFOLK : VILLAGERS;
+const greetHouses = sky?.town.houses ?? village.houses;
+const villagers: Array<{ model: ReturnType<typeof makeVillagerModel>; cell: Cell }> = [];
 for (const def of VILLAGERS) {
   const house = village.houses.find(h => h.id === def.house);
   if (!house) continue;
@@ -212,7 +216,22 @@ for (const def of VILLAGERS) {
   model.position.set(nx + 0.5, ny, nz + 0.5);
   model.rotation.y = Math.atan2(house.doorInside[0] - nx, house.doorInside[2] - nz);
   scene.add(model);
-  villagers.push({ id: def.id, model, cell: house.npcSpot });
+  villagers.push({ model, cell: house.npcSpot });
+}
+let mossyHatCell: Cell | null = null;
+if (sky) {
+  for (const def of TOWNSFOLK) {
+    const house = sky.town.houses.find(h => h.id === def.house);
+    if (!house) continue;
+    const [x, y, z] = house.stand;
+    const model = makeDinoFolk(def.id);
+    model.position.set(x + 0.5, y, z + 0.5);
+    model.rotation.y = Math.atan2(house.door[0] - x, house.door[2] - z);
+    scene.add(model);
+    villagers.push({ model, cell: house.stand });
+    // Mossy's hat rises just into the third block when it bobs.
+    if (def.id === 'mossy') mossyHatCell = [x, y + 2, z];
+  }
 }
 // A picture sign over every door, floating just in front of the wall.
 for (const house of village.houses) {
@@ -280,8 +299,8 @@ const pal = new Pal(
   sayLine,
 );
 pal.setHasWood(() => game.inventory.count(BlockId.Wood) > 0);
-// Orlo is never talked over: while his line (his goodbye too) is still speaking, Pip holds back.
-pal.setQuiet(() => orloLast && voice.speaking());
+// Pip waits for Orlo at home and for any active voice in the sky.
+pal.setQuiet(() => (orloLast || !atHome) && voice.speaking());
 game.on(e => pal.handle(e));
 // The welcome is marked delivered only when it is admitted; an open break bubble holds it until it closes.
 const welcome = new DeferredOnce();
@@ -299,6 +318,7 @@ const peopleCells = (): Cell[] => {
   const [px, py, pz] = pal.feetCell();
   const cells: Cell[] = [[x, y, z], [x, y + 1, z], [px, py, pz], [px, py + 1, pz]];
   for (const v of villagers) cells.push(v.cell, [v.cell[0], v.cell[1] + 1, v.cell[2]]);
+  if (mossyHatCell) cells.push(mossyHatCell);
   cells.push(...wizardView.cells());
   return cells;
 };
@@ -862,15 +882,20 @@ function padStick(stick: [number, number]): [number, number] {
 }
 
 // Neighbours greet on their own when he walks near; Pip leads him there once (until he has arrived).
-const greet = new GreetTracker();
-const villagerById = Object.fromEntries(VILLAGERS.map(v => [v.id, v])) as Record<VillagerId, (typeof VILLAGERS)[number]>;
+const greet = new GreetTracker(undefined, villagerDefs);
+const villagerById = new Map(villagerDefs.map(def => [def.id, def] as const));
 const lastHello: Partial<Record<VillagerId, string>> = {};
 const warmed = new Set<VillagerId>();
 // Neighbour lookups done once, not per frame.
-const warmZones = VILLAGERS.flatMap(def => {
-  const house = village.houses.find(h => h.id === def.house);
+const warmZones = villagerDefs.flatMap(def => {
+  const house = greetHouses.find(h => h.id === def.house);
   return house ? [{ def, rect: house.greetRect }] : [];
 });
+// Arch trips reload the page. Keep this one-shot for the tab's visit, outside the world saves.
+const TOWN_HELLO_KEY = 'blockpals.townHello';
+let townSaid = false;
+let townWarmed = false;
+try { townSaid = session?.getItem(TOWN_HELLO_KEY) === '1'; } catch { /* Session storage is optional. */ }
 let currentHello: { text: string; speaker: string } | null = null;
 let tapped = false; // the first tap / button unlocks audio
 const feet: Cell = [0, 0, 0]; // reused every frame
@@ -1006,9 +1031,14 @@ function updateVillage(dt: number): void {
   }
   updateUnderground(dt, cell, leadPaused(paused, breakOpen));
   if (paused) return;
+  const locked = isAudioLocked();
+  if (sky && !locked && !townSaid && !townWarmed) {
+    townWarmed = true;
+    voice.prefetch(LINES.townHello);
+  }
   // Warm the clips of a neighbour he is walking towards.
   for (const { def, rect: r } of warmZones) {
-    if (warmed.has(def.id)) continue;
+    if (warmed.has(def.id) || (sky && locked)) continue;
     if (cell[0] >= r.x0 - 12 && cell[0] <= r.x1 + 12 && cell[2] >= r.z0 - 12 && cell[2] <= r.z1 + 12) {
       warmed.add(def.id);
       voice.prefetch(VILLAGER_LINES[def.id], def.speaker);
@@ -1021,10 +1051,9 @@ function updateVillage(dt: number): void {
   }
   // Audio locked or suspended: hold hellos and Pip's queued line (the first tap resumes it, then they play
   // as clips). Held more than 30 s, they are dropped quietly and no cooldown is used up.
-  const locked = isAudioLocked();
   if (lockedHold.update(dt, locked)) {
     pendingPip = null;
-    greet.skipCurrent(cell, village.houses);
+    greet.skipCurrent(cell, greetHouses);
     visit.skipCurrent();
   }
   const speech: SpeechContext = {
@@ -1078,9 +1107,15 @@ function updateVillage(dt: number): void {
     }
     return;
   }
-  const hello = greet.update(cell, village.houses, !mayGreet(speech));
+  if (sky && !townSaid && mayGreet(speech) && nearSkyTown(sky.town, cell)) {
+    sayLine('townHello');
+    townSaid = true;
+    try { session?.setItem(TOWN_HELLO_KEY, '1'); } catch { /* Session storage is optional. */ }
+    return;
+  }
+  const hello = greet.update(cell, greetHouses, !mayGreet(speech));
   if (hello) {
-    const def = villagerById[hello];
+    const def = villagerById.get(hello)!;
     let text = pickVillagerLine(hello, lastHello[hello]);
     let icon: string | ItemId = def.icon;
     let word: string | undefined = 'Hi!';

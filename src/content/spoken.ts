@@ -1,6 +1,6 @@
 import { factLines } from './facts.ts';
 import { LINES } from './lines.ts';
-import { FERN_LINES, VILLAGERS, VILLAGER_LINES } from './villagers.ts';
+import { FERN_LINES, TOWNSFOLK, VILLAGERS, VILLAGER_LINES } from './villagers.ts';
 import { WIZARD_LINES, wizardPartTexts, wizardQuestionTexts } from './wizard.ts';
 
 /**
@@ -9,7 +9,7 @@ import { WIZARD_LINES, wizardPartTexts, wizardQuestionTexts } from './wizard.ts'
  */
 export function spokenLines(): Record<string, string[]> {
   const out: Record<string, string[]> = { pip: [...new Set([...Object.values(LINES).flat(), ...factLines()])] };
-  for (const v of VILLAGERS) {
+  for (const v of [...VILLAGERS, ...TOWNSFOLK]) {
     const own = [...(out[v.speaker] ?? []), ...VILLAGER_LINES[v.id]];
     if (v.id === 'fern') own.push(...FERN_LINES.seedGift, ...FERN_LINES.moreSeeds);
     out[v.speaker] = [...new Set(own)];

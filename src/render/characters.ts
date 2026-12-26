@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { VillagerId } from '../content/villagers';
+import type { HomeVillagerId } from '../content/villagers';
 import type { HouseInfo } from '../core/houses';
 import { ItemId } from '../core/items';
 import { itemIcons, symbolIcon } from '../ui/icons';
@@ -351,12 +351,12 @@ export function mergeStatic(root: THREE.Object3D, pivots: THREE.Object3D[]): voi
 }
 
 /** A villager as separate boxes, before merging (kept for tests that check the parts fit together). */
-export function makeVillagerParts(id: VillagerId): THREE.Group {
+export function makeVillagerParts(id: HomeVillagerId): THREE.Group {
   return { bramble, pebble, fern, willow }[id]();
 }
 
 /** A neighbour: feet at y = 0, faces +z, about 1.9 blocks tall like the player. Boxes only, bright colours. */
-export function makeVillagerModel(id: VillagerId): THREE.Group {
+export function makeVillagerModel(id: HomeVillagerId): THREE.Group {
   const g = makeVillagerParts(id);
   // Static boxes become one mesh per animatable part (body, head, and Bramble's hat): about 3 draw calls, not ~40.
   const head = g.userData.head as THREE.Object3D;

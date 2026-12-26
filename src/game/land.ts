@@ -5,6 +5,8 @@ import {
 } from '../core/save';
 import type { SavedGrumps } from '../core/grumpSave';
 import type { Inventory } from '../core/inventory';
+import { isStandable, settleCell, type Cell } from '../core/pathfind';
+import { inSkyTown } from '../core/skyTown';
 import type { SkyLayout } from '../core/sky';
 import { skyOpen, type StarWins } from '../core/skyGate';
 import { readLand, readLandMark, readSky, setLand, skyNeedsRetry, skyUsable, storeSky, type Land, type SkySave } from '../core/skySave';
@@ -95,9 +97,15 @@ async function openSky(
   // The home save's bag, flags and wizard with the sky's own edits, plants and place. The home animals and grumps stay at home.
   const { animals: _a, grumps: _g, friends: _f, grumpStats: _s, crops: _c, trees: _t, savedAt: _at, ...shared } = home;
   const loaded = applySave({ ...shared, edits: sky.edits, player: sky.player, crops: sky.crops, trees: sky.trees, savedAt: sky.savedAt }, now(), generated);
+  const savedFeet: Cell = [Math.floor(sky.player.x), Math.floor(sky.player.y), Math.floor(sky.player.z)];
+  if (sky.gen < SKY_GEN && inSkyTown(generated.sky.town, savedFeet) && !isStandable(loaded.world, savedFeet)) {
+    const [x, y, z] = settleCell(loaded.world, generated.sky.town.square);
+    loaded.spawn = { x: x + 0.5, y, z: z + 0.5 };
+  }
   // Making the islands takes seconds. If he travelled in another tab meanwhile, this bag is old and must not be written.
   if (moved()) throw new LandMoved();
-  // Written once before he is let in, so he is never in a land that cannot save.
+  // Written once before he is let in, so he is never in a land that cannot save. It is what was stored (its own gen and
+  // place too), so if the page closes now, the next load still moves him clear of a newly built town.
   if (!storeSky(storage, sky, home, loaded.inventory)) throw new Error('the sky could not be saved');
   return { land: 'sky', seed, generated, loaded, sky: generated.sky };
 }

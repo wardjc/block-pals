@@ -1,4 +1,4 @@
-import { VILLAGERS, type VillagerId } from '../content/villagers';
+import { VILLAGERS, type VillagerDef, type VillagerId } from '../content/villagers';
 import type { HouseInfo } from '../core/houses';
 import type { Cell } from '../core/pathfind';
 
@@ -8,6 +8,8 @@ export const GREET_COOLDOWN_MS = 60_000;
 export const GREET_GAP_MS = 8_000;
 /** Walking away cancels a hello only while it can still be speaking. */
 export const GREET_SPEAK_MS = 8_000;
+
+type GreetHouse = Pick<HouseInfo, 'id' | 'greetRect' | 'groundY'>;
 
 /**
  * Decides when a neighbour says hello. Pure: no audio, no DOM. The caller passes `busy` (a voice
@@ -22,22 +24,25 @@ export class GreetTracker {
   private active: { id: VillagerId; at: number } | null = null;
   private cancel = false;
 
-  constructor(private readonly now: () => number = () => performance.now()) {}
+  constructor(
+    private readonly now: () => number = () => performance.now(),
+    private readonly villagers: readonly VillagerDef[] = VILLAGERS,
+  ) {}
 
-  private zonesFor: HouseInfo[] | null = null;
-  private zones: Array<{ id: VillagerId; house: HouseInfo }> = [];
+  private zonesFor: readonly GreetHouse[] | null = null;
+  private zones: Array<{ id: VillagerId; house: GreetHouse }> = [];
 
-  private static inZone(house: HouseInfo, c: Cell): boolean {
+  private static inZone(house: GreetHouse, c: Cell): boolean {
     const r = house.greetRect;
     return c[0] >= r.x0 && c[0] <= r.x1 && c[2] >= r.z0 && c[2] <= r.z1 && Math.abs(c[1] - house.groundY) <= 8;
   }
 
   /** Call every frame. Returns the villager to greet, or null. No allocation after the first call per house list. */
-  update(playerCell: Cell, houses: HouseInfo[], busy: boolean): VillagerId | null {
+  update(playerCell: Cell, houses: readonly GreetHouse[], busy: boolean): VillagerId | null {
     if (this.zonesFor !== houses) { // the house list is fixed for a world: look each villager's house up once
       this.zonesFor = houses;
       this.zones = [];
-      for (const v of VILLAGERS) {
+      for (const v of this.villagers) {
         const house = houses.find(h => h.id === v.house);
         if (house) this.zones.push({ id: v.id, house });
       }
@@ -49,7 +54,7 @@ export class GreetTracker {
       const activeId = this.active.id;
       if (t - this.active.at >= GREET_SPEAK_MS) this.active = null;
       else {
-        let zone: HouseInfo | undefined;
+        let zone: GreetHouse | undefined;
         for (const z of this.zones) if (z.id === activeId) zone = z.house;
         if (!zone || !GreetTracker.inZone(zone, playerCell)) {
           this.cancel = true;
@@ -79,8 +84,8 @@ export class GreetTracker {
    * Gives up on the hellos he is standing in the zone of right now (they were held too long): no
    * hello until he leaves and comes back, and the once-a-minute cooldown is NOT used up.
    */
-  skipCurrent(playerCell: Cell, houses: HouseInfo[]): void {
-    for (const v of VILLAGERS) {
+  skipCurrent(playerCell: Cell, houses: readonly GreetHouse[]): void {
+    for (const v of this.villagers) {
       const house = houses.find(h => h.id === v.house);
       if (house && GreetTracker.inZone(house, playerCell)) this.visited.add(v.id);
     }
