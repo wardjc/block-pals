@@ -82,6 +82,7 @@ import { WizardScreen } from './ui/wizard';
 import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type EntityType } from './input/entityPick';
 import { WIZARD_REACH } from './input/tap';
 import { startPwaUpdates } from './pwa';
+import { fillVoiceStore } from './voiceStore';
 
 let updateUiReady = false;
 const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
@@ -693,6 +694,11 @@ let pad = new GamepadInput(loadMapping(storage));
 const grownUps = new GrownUps(document.getElementById('ui')!, {
   usage,
   storage,
+  updates: {
+    state: pwaUpdates.state,
+    check: pwaUpdates.check,
+    apply: () => { if (autosave.frozen || !saveGame()) return false; pwaUpdates.applyNow(); return true; },
+  },
   captureButton: () => pad.captureNextButton(),
   cancelCapture: () => pad.cancelCapture(),
   getMapping: () => loadMapping(storage),
@@ -1641,6 +1647,15 @@ let loadingReady = false;
 function finishLoading(): boolean {
   if (pwaUpdates.holdLoading()) return false;
   loadingHidden = true;
+  // Ask the browser never to clear his world to make room; then keep the voices for playing offline, a little later.
+  void navigator.storage?.persist?.().catch(() => false);
+  if ('caches' in window && navigator.serviceWorker?.controller) {
+    window.setTimeout(() => void fillVoiceStore({
+      caches, fetch: url => fetch(url), base: import.meta.env.BASE_URL,
+      ready: () => navigator.onLine !== false && document.visibilityState === 'visible',
+      wait: ms => new Promise(resolve => window.setTimeout(resolve, ms)),
+    }), 20_000);
+  }
   const el = document.getElementById('loading');
   if (el) {
     el.classList.add('done');

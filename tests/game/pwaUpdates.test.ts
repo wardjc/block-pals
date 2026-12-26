@@ -191,4 +191,27 @@ describe('PWA update registration', () => {
     app.repeatControllerChange();
     expect(app.reload).not.toHaveBeenCalled();
   });
+
+  it('tells grown-ups how the update is going, and switches when they ask even after play has begun', async () => {
+    const app = setUp();
+    expect(app.updates.state()).toBe('checking');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.updates.state()).toBe('current');
+    app.beginInstall();
+    expect(app.updates.state()).toBe('downloading');
+    app.window.dispatchEvent(new Event('pointerdown'));
+    app.install();
+    expect(app.updates.state()).toBe('ready');
+    expect(app.updateSW).not.toHaveBeenCalled();
+    app.updates.applyNow();
+    expect(app.updateSW).toHaveBeenCalledTimes(1);
+    app.activate();
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when it could not check', async () => {
+    const app = setUp({ check: Promise.reject(new Error('no network')) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.updates.state()).toBe('offline');
+  });
 });

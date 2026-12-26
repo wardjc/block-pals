@@ -5,6 +5,8 @@ const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_CHECK_MS = 2_000;
 const STARTUP_WAIT_MS = 15_000;
 
+export type UpdateState = 'unknown' | 'checking' | 'current' | 'downloading' | 'ready' | 'failed' | 'offline';
+
 export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolean) {
   const serviceWorker = navigator.serviceWorker;
   let initialController = serviceWorker?.controller;
@@ -14,6 +16,10 @@ export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolea
   let interacted = false;
   let hiddenSaveSucceeded = false;
   let reloading = false;
+  let forced = false; // a grown-up pressed "Update now" and the game has been saved
+  let checks = 0;
+  let check: 'unknown' | 'ok' | 'failed' = 'unknown';
+  let installFailed = false;
   const initialCheckDeadline = performance.now() + INITIAL_CHECK_MS;
   let initialCheckPending = Boolean(initialController);
   let startupDeadline: number | undefined;
@@ -43,7 +49,7 @@ export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolea
   }
 
   function considerUpdate(context = updateContext(performance.now())): void {
-    const decision = decidePwaUpdate(context);
+    const decision = decidePwaUpdate(forced ? { ...context, starting: true, interacted: false, hidden: false, blockingOverlay: false } : context);
     const waiting = registration?.waiting;
     if (decision === 'apply' && waiting) {
       requestedWorker = waiting;
@@ -61,14 +67,29 @@ export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolea
 
   function checkForUpdate(): Promise<unknown> | undefined {
     considerUpdate();
+    if (!registration) return undefined;
+    checks++;
     // A failed check is normal offline. The next wake or interval will check again.
-    return registration?.update().catch(() => {});
+    return registration.update().then(() => { check = 'ok'; }, () => { check = 'failed'; }).finally(() => { checks--; });
+  }
+
+  /** An install that ends as redundant without ever waiting has failed (usually no room on the tablet). */
+  function watchInstall(worker: ServiceWorker | null | undefined): void {
+    if (!worker?.addEventListener) return;
+    let installed = false;
+    installFailed = false;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') installed = true;
+      if (worker.state === 'redundant' && !installed) installFailed = true;
+    });
   }
 
   const updateSW = registerSW({
     immediate: true,
     onRegisteredSW: (_url, registered) => {
       registration = registered;
+      watchInstall(registered?.installing);
+      registered?.addEventListener?.('updatefound', () => watchInstall(registered.installing));
       initialCheckPending = !!registered?.active && performance.now() < initialCheckDeadline;
       void checkForUpdate()?.then(() => { initialCheckPending = false; });
     },
@@ -106,6 +127,19 @@ export function startPwaUpdates(blockingOverlay: (interacted: boolean) => boolea
       if (requestedWorker === registration?.waiting) requestedWorker = null;
       return false;
     },
+    /** For the grown-ups' menu. */
+    state: (): UpdateState => {
+      const { status } = updateContext(performance.now());
+      if (status === 'waiting' || status === 'controlling') return 'ready';
+      if (status !== 'current') return 'downloading';
+      if (navigator.onLine === false) return 'offline';
+      if (checks > 0) return 'checking';
+      if (installFailed) return 'failed';
+      return check === 'ok' ? 'current' : check === 'failed' ? 'offline' : 'unknown';
+    },
+    check: (): void => { void checkForUpdate(); },
+    /** Switches to a downloaded update now. Call only once the game is saved. */
+    applyNow: (): void => { forced = true; requestedWorker = null; considerUpdate(); },
     afterHiddenSave: () => {
       hiddenSaveSucceeded = true;
       considerUpdate();
