@@ -11,10 +11,10 @@ function flat(): World {
 }
 
 describe('the village Christmas tree', () => {
-  test('is up from 1 December to 6 January only', () => {
+  test('is up from 1 to 25 December only', () => {
     const on = (y: number, m: number, d: number): boolean => isChristmasTime(new Date(y, m - 1, d, 12));
-    expect([on(2026, 11, 30), on(2026, 12, 1), on(2026, 12, 25), on(2027, 1, 6), on(2027, 1, 7), on(2027, 7, 1)])
-      .toEqual([false, true, true, true, false, false]);
+    expect([on(2026, 11, 30), on(2026, 12, 1), on(2026, 12, 25), on(2026, 12, 26), on(2027, 1, 6), on(2027, 12, 1)])
+      .toEqual([false, true, true, false, false, true]);
   });
 
   test('stands in the middle of an empty square', () => {
