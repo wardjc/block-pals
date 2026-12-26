@@ -1,3 +1,4 @@
+import type { UpdateState } from '../pwa';
 import { checkSum, HoldGate, makeSum } from '../core/gate';
 import { ALL_SAVE_KEYS } from '../core/save';
 import { transferResetKeys } from '../core/saveTransfer';
@@ -9,6 +10,16 @@ import { saveViewSetting } from '../render/viewSetting';
 
 const VIEW_LABELS: Record<ViewSetting, string> = { auto: 'Auto', near: 'Near', medium: 'Medium', far: 'Far' };
 
+const UPDATE_TEXT: Record<UpdateState, string> = {
+  unknown: 'Updates have not been checked yet.',
+  checking: 'Checking for updates…',
+  current: 'This is the newest version.',
+  downloading: 'Downloading an update. Keep the game open for a minute.',
+  ready: 'An update is ready.',
+  failed: 'An update could not be stored. The tablet may be low on space: free some up in its settings, then try again. Do not clear this app\'s data, as that deletes the saved world.',
+  offline: 'Could not check. Is the tablet online?',
+};
+
 export interface GrownUpsDeps {
   usage: UsageTracker;
   storage: Storage | null;
@@ -17,6 +28,8 @@ export interface GrownUpsDeps {
   cancelCapture(): void;
   getMapping(): ButtonMapping;
   onMappingSaved(m: ButtonMapping): void;
+  /** The app updating itself: how it is going, look again, and save then switch (false: the save failed, so nothing happens). */
+  updates?: { state(): UpdateState; check(): void; apply(): boolean };
   /** Stops autosave so it cannot rewrite the save while resetting. */
   stopAutosave(): void;
   /** Starts autosave again when a load-a-copy is abandoned after autosave was stopped. */
@@ -181,6 +194,31 @@ export class GrownUps {
     this.overlay.append(card, x);
   }
 
+  /** One line saying whether the game is up to date, and a button when there is something to do about it. */
+  private updateRow(updates: NonNullable<GrownUpsDeps['updates']>): HTMLElement {
+    const row = el('div', 'gu-update');
+    const text = el('span', 'gu-update-text');
+    const button = el('button', 'gu-opt');
+    let problem = '';
+    const refresh = (): void => {
+      const state = updates.state();
+      text.textContent = problem || UPDATE_TEXT[state];
+      button.textContent = state === 'ready' ? 'Update now' : 'Check for updates';
+      button.hidden = state === 'checking' || state === 'downloading';
+    };
+    button.addEventListener('click', () => {
+      problem = '';
+      if (updates.state() !== 'ready') updates.check();
+      else if (!updates.apply()) problem = 'The game could not be saved first, so it has not updated.';
+      refresh();
+    });
+    row.append(text, button);
+    updates.check();
+    refresh();
+    const timer = window.setInterval(() => { if (row.isConnected) refresh(); else window.clearInterval(timer); }, 500);
+    return row;
+  }
+
   private showPanel(note = ''): void {
     const token = ++this.session;
     this.stopGateTimer();
@@ -189,6 +227,7 @@ export class GrownUps {
     const card = el('div', 'gu-card gu-panel');
     card.appendChild(el('h2', 'gu-title', 'Grown-ups'));
     card.appendChild(el('p', 'gu-version', `Version: ${__BUILD_DATE_TIME__}`));
+    if (this.deps.updates) card.appendChild(this.updateRow(this.deps.updates));
 
     const today = Math.round(usage.minutesOn(localKey(new Date())));
     const todayEl = el('p', 'gu-today', `Today: ${today} minute${today === 1 ? '' : 's'} played`);

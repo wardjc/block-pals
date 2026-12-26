@@ -26,7 +26,17 @@ export default defineConfig({
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,png,svg,ogg,json}'],
+        importScripts: ['sw-room.js'],
+        globIgnores: ['sw-room.js'],
+        // An update installs all or nothing, so it holds only what the game needs to start. The voice clips (over 10 MB)
+        // once made it fail for good on a tablet short of space. They have their own cache, filled as they are heard and
+        // topped up in the background (src/voiceStore.ts); until then the tablet's own voice stands in when offline.
+        globPatterns: ['**/*.{js,css,html,png,svg,json}'],
+        runtimeCaching: [{
+          urlPattern: /\/voice\/[^/]+\/[^/]+\.ogg$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'block-pals-voice', cacheableResponse: { statuses: [200] } },
+        }],
         navigateFallback: '/block-pals/index.html',
       },
       manifest: {
