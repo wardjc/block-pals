@@ -1,4 +1,19 @@
 {
+ "bramble/250cea9715a9": {
+  "file": "bramble/250cea9715a9.ogg",
+  "text": "Welcome! My favourite place is the kitchen.",
+  "duration": 3.32
+ },
+ "bramble/36e6a67e09e1": {
+  "file": "bramble/36e6a67e09e1.ogg",
+  "text": "Hello there! A wooden spoon is my favourite tool.",
+  "duration": 3.81
+ },
+ "bramble/46b61bc8e5cf": {
+  "file": "bramble/46b61bc8e5cf.ogg",
+  "text": "Hello, friend. I love to stir a big pot.",
+  "duration": 3.69
+ },
  "bramble/542c322fbed8": {
   "file": "bramble/542c322fbed8.ogg",
   "text": "Hello, friend. You can come in.",
@@ -13,6 +28,11 @@
   "file": "bramble/a8f9f14e1145.ogg",
   "text": "Hello, neighbour! Welcome to my bakery.",
   "duration": 3.0
+ },
+ "bramble/aee11818538a": {
+  "file": "bramble/aee11818538a.ogg",
+  "text": "Hello, neighbour! I am Biscuit the cook.",
+  "duration": 2.95
  },
  "bramble/fca2e606075b": {
   "file": "bramble/fca2e606075b.ogg",
@@ -29,6 +49,11 @@
   "text": "Some seeds for you. Have a go!",
   "duration": 2.85
  },
+ "fern/549d1fa275f5": {
+  "file": "fern/549d1fa275f5.ogg",
+  "text": "Welcome, neighbour. Gardens are my favourite places.",
+  "duration": 3.94
+ },
  "fern/609f2c8cdf38": {
   "file": "fern/609f2c8cdf38.ogg",
   "text": "More seeds for your garden, neighbour.",
@@ -43,6 +68,16 @@
   "file": "fern/738fce88dea8.ogg",
   "text": "Here are some seeds for your garden.",
   "duration": 2.11
+ },
+ "fern/873de2d11542": {
+  "file": "fern/873de2d11542.ogg",
+  "text": "Hello, neighbour! I am Mossy the gardener.",
+  "duration": 3.32
+ },
+ "fern/97a17eb78a1f": {
+  "file": "fern/97a17eb78a1f.ogg",
+  "text": "Hello, friend. I like growing things.",
+  "duration": 3.31
  },
  "fern/9ec2ec242444": {
   "file": "fern/9ec2ec242444.ogg",
@@ -79,20 +114,45 @@
   "text": "Here are some more seeds for you.",
   "duration": 1.91
  },
+ "fern/fc1473ca55bb": {
+  "file": "fern/fc1473ca55bb.ogg",
+  "text": "Hello there! I like a bit of green.",
+  "duration": 3.01
+ },
  "granny/2be6078b4bc4": {
   "file": "granny/2be6078b4bc4.ogg",
   "text": "Hello, dear. I like to knit.",
   "duration": 3.5
+ },
+ "granny/3ab832166341": {
+  "file": "granny/3ab832166341.ogg",
+  "text": "Hello, dear. I am Nan Fern-Tail.",
+  "duration": 4.03
+ },
+ "granny/72a013b9b6a1": {
+  "file": "granny/72a013b9b6a1.ogg",
+  "text": "Hello there, dear. I do like a cosy shawl.",
+  "duration": 4.38
  },
  "granny/7c0ced57d577": {
   "file": "granny/7c0ced57d577.ogg",
   "text": "Hello, dear. I am Granny Willow.",
   "duration": 3.93
  },
+ "granny/878e0dba40cd": {
+  "file": "granny/878e0dba40cd.ogg",
+  "text": "Hello, neighbour. I like a spot of knitting.",
+  "duration": 4.2
+ },
  "granny/9c422d2ca282": {
   "file": "granny/9c422d2ca282.ogg",
   "text": "I knit all my own scarves, dear.",
   "duration": 2.54
+ },
+ "granny/e988845c2349": {
+  "file": "granny/e988845c2349.ogg",
+  "text": "Welcome, dear. Make yourself at home.",
+  "duration": 3.99
  },
  "granny/ecb160beb0e8": {
   "file": "granny/ecb160beb0e8.ogg",
@@ -104,15 +164,35 @@
   "text": "Welcome to my shop, friend.",
   "duration": 1.96
  },
+ "pebble/580dd1359b6b": {
+  "file": "pebble/580dd1359b6b.ogg",
+  "text": "Hello, neighbour! I am Dot the painter.",
+  "duration": 3.51
+ },
  "pebble/802e90ad85f3": {
   "file": "pebble/802e90ad85f3.ogg",
   "text": "Shiny stones are my favourite thing in the world.",
   "duration": 2.9
  },
+ "pebble/8ab15cdeb79a": {
+  "file": "pebble/8ab15cdeb79a.ogg",
+  "text": "Welcome, friend. I love to paint.",
+  "duration": 3.39
+ },
+ "pebble/a980fa9a81c7": {
+  "file": "pebble/a980fa9a81c7.ogg",
+  "text": "Hello! A dab of colour makes me smile.",
+  "duration": 3.44
+ },
  "pebble/bf123ce8dd30": {
   "file": "pebble/bf123ce8dd30.ogg",
   "text": "Hello there, friend. My moustache says hello too.",
   "duration": 4.2
+ },
+ "pebble/ea2c19c3dcdf": {
+  "file": "pebble/ea2c19c3dcdf.ogg",
+  "text": "Hello there! I like mixing my own colours.",
+  "duration": 3.55
  },
  "pebble/fc574ac93258": {
   "file": "pebble/fc574ac93258.ogg",
@@ -479,6 +559,11 @@
   "text": "Apple. Apple trees grow pretty blossom. Bees visit the flowers, and later the flowers become apples.",
   "duration": 7.1
  },
+ "pip/37ef0e47a59b": {
+  "file": "pip/37ef0e47a59b.ogg",
+  "text": "There is a little dinosaur town near here.",
+  "duration": 2.46
+ },
  "pip/37f9ebf92c2e": {
   "file": "pip/37f9ebf92c2e.ogg",
   "text": "Honey star. Orlo's magic makes this. It is make-believe, and it is the colour of golden honey.",
@@ -593,6 +678,11 @@
   "file": "pip/473ef4c43738.ogg",
   "text": "Seeds like soil. Shall we plant some?",
   "duration": 2.97
+ },
+ "pip/481111ebfc59": {
+  "file": "pip/481111ebfc59.ogg",
+  "text": "The dinosaur town is nearby.",
+  "duration": 1.93
  },
  "pip/48ac4ea6f6a7": {
   "file": "pip/48ac4ea6f6a7.ogg",
@@ -1274,6 +1364,11 @@
   "text": "Back up top again. What a lovely trip!",
   "duration": 3.03
  },
+ "pip/b66508cdbdd2": {
+  "file": "pip/b66508cdbdd2.ogg",
+  "text": "We are close to the dinosaur town.",
+  "duration": 2.07
+ },
  "pip/b6bafb261c3c": {
   "file": "pip/b6bafb261c3c.ogg",
   "text": "Up we come! It is lovely up here.",
@@ -1423,6 +1518,11 @@
   "file": "pip/d387fd658afd.ogg",
   "text": "Such a cosy old hideout. We can build here.",
   "duration": 3.61
+ },
+ "pip/d42f7c50faba": {
+  "file": "pip/d42f7c50faba.ogg",
+  "text": "Fancy a stroll around the dinosaur town?",
+  "duration": 2.6
  },
  "pip/d44c764c662c": {
   "file": "pip/d44c764c662c.ogg",

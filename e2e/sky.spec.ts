@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { clipKey } from '../src/audio/voiceKey';
 import { LINES } from '../src/content/lines';
 import { STAR_BLOCKS } from '../src/core/mythical';
-import { frames, gotoGame, URL, type Cell } from './helpers';
+import { frames, gotoGame, URL, walkTo, type Cell } from './helpers';
 
 // The sky islands (spec 2026-12-22): the star arch, the trip there and back, and what is saved where.
 const V3 = 'blockpals.save.v3', SKY = 'blockpals.sky.v1', LAND = 'blockpals.land.v1';
@@ -319,4 +319,49 @@ test.describe('the Home button in the sky', () => {
       for (const o of others) expect(home.l < o.r && home.r > o.l && home.t < o.b && home.b > o.t, `covers ${o.sel}`).toBe(false);
     });
   }
+});
+
+test.describe('the dinosaur town', () => {
+  test('he walks from the arch across the bridge and into a house, where Mossy greets him', async ({ page }) => {
+    test.setTimeout(240_000);
+    await start(page, { [V3]: homeSave(8), [LAND]: 'sky' }, 'sky');
+    await page.mouse.click(640, 380);
+    await ev(page, d => d.resumeAudio());
+    const town = await ev<{ square: Cell; bridge: { cells: Cell[] }; houses: { door: Cell; stand: Cell }[] }>(
+      page, d => d.sky().town,
+    );
+    const { door, stand } = town.houses[0];
+    const townLines = () => ev(page, d => d.pipSaid().filter((k: string) => k === 'townHello').length);
+    expect(await townLines()).toBe(0);
+    await walkTo(page, town.bridge.cells[Math.floor(town.bridge.cells.length / 2)], 0.45, 90_000);
+    await expect.poll(townLines, { timeout: 15_000 }).toBe(1);
+    await walkTo(page, town.square, 0.45);
+    await Promise.all([
+      walkTo(page, [door[0], door[1], stand[2] - Math.sign(stand[2] - door[2])], 0.45),
+      expect(page.locator('.bubble:not([hidden]) .bubble-picture')).toHaveText('🌿', { timeout: 25_000 }),
+    ]);
+    for (const cell of [stand, [stand[0], stand[1] + 2, stand[2]]]) {
+      await ev(page, (d, target) => { d.selectStack(8); d.game.applyIntent({ kind: 'place', cell: target }); }, cell);
+      expect(await ev(page, (d, target) => d.game.world.get(...target), cell)).toBe(0);
+    }
+    expect(await ev(page, d => d.game.inventory.count(8))).toBe(5);
+    await walkTo(page, stand, 0.45);
+    await walkTo(page, town.square, 0.45);
+    expect(await townLines()).toBe(1);
+  });
+
+  test('a generation 1 save keeps both its built and dug cells on reload', async ({ page }) => {
+    test.setTimeout(180_000);
+    // These generation 1 edits overlap the new bridge deck for this seed.
+    const edits = [[81, 12, 77, PLANKS], [80, 12, 78, 0]];
+    const oldSky = JSON.stringify({ version: 1, gen: 1, seed: 2026, edits, player: { x: 5.5, y: 2, z: 5.5 } });
+    await start(page, { [V3]: homeSave(8), [SKY]: oldSky, [LAND]: 'sky' }, 'sky');
+    const cells = () => ev(page, (d, e) => e.map(([x, y, z]: Cell) => d.game.world.get(x, y, z)), edits);
+    expect(await cells()).toEqual([PLANKS, 0]);
+    await ev(page, d => d.saveNow());
+    expect(await json(page, SKY)).toMatchObject({ version: 1, gen: 2, edits: expect.arrayContaining(edits) });
+    await page.reload();
+    await inLand(page, 'sky');
+    expect(await cells()).toEqual([PLANKS, 0]);
+  });
 });
