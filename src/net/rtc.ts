@@ -1,3 +1,4 @@
+import { connectHint, type ConnectHint } from './connectHint';
 import { RtcChannel } from './rtcChannel';
 import { decodeSignal, encodeSignal } from './signalling';
 import type { Transport } from './transport';
@@ -10,17 +11,23 @@ export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
   offer: VisitOffer;
   code: Promise<string>;
   acceptAnswer(code: string): Promise<Transport>;
+  /** After a failed connection: the likeliest reason. */
+  hint(): ConnectHint;
   close(): void;
 } {
   const offer = new VisitOffer();
   const rtc = new RtcChannel(createPeer({ iceServers: [] }), true);
   let answered = false;
+  let local = '', remote = '';
   const expiry = setTimeout(() => rtc.close(), offer.remaining);
   rtc.onClose(() => {
     clearTimeout(expiry);
     offer.close();
   });
-  const code = rtc.gather(() => rtc.peer.createOffer()).then(description => encodeSignal(description, offer.id));
+  const code = rtc.gather(() => rtc.peer.createOffer()).then(description => {
+    local = description.sdp ?? '';
+    return encodeSignal(description, offer.id);
+  });
   void code.catch(() => rtc.close());
   return {
     offer, code,
@@ -30,6 +37,7 @@ export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
         throw new Error('Invalid or expired visit answer');
       }
       answered = true;
+      remote = answer.description.sdp ?? '';
       clearTimeout(expiry);
       rtc.startConnectLimit();
       try {
@@ -43,6 +51,7 @@ export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
         throw error;
       }
     },
+    hint: () => connectHint(local, remote),
     close: () => rtc.close(),
   };
 }
@@ -51,20 +60,24 @@ export function answerVisit(offerCode: string, createPeer: PeerFactory = browser
   sessionId: string;
   code: Promise<string>;
   connected: Promise<Transport>;
+  hint(): ConnectHint;
   close(): void;
 } {
   const offer = decodeSignal(offerCode);
   if (offer?.description.type !== 'offer') throw new Error('Invalid visit offer');
   const rtc = new RtcChannel(createPeer({ iceServers: [] }), false);
+  let local = '';
   const code = rtc.gather(async () => {
     await rtc.peer.setRemoteDescription(offer.description);
     return rtc.peer.createAnswer();
   }).then(description => {
+    local = description.sdp ?? '';
     const answer = encodeSignal(description, offer.sessionId);
     // The host still has to scan this code, so wait as long as the door can stay open.
     rtc.startConnectLimit(OFFER_LIFETIME_MS);
     return answer;
   });
   void code.catch(() => rtc.close());
-  return { sessionId: offer.sessionId, code, connected: rtc.connected, close: () => rtc.close() };
+  return { sessionId: offer.sessionId, code, connected: rtc.connected,
+    hint: () => connectHint(local, offer.description.sdp ?? ''), close: () => rtc.close() };
 }

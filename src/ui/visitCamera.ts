@@ -6,6 +6,18 @@ type DetectorClass = new (options: { formats: string[] }) => Detector;
 /** Without a size many cameras give 640 x 480, too coarse to read a code from another screen. */
 const SIZE = { width: { ideal: 1280 }, height: { ideal: 720 } };
 
+/**
+ * Runs a task with the camera on. Browsers put a device's real address in a code only once the camera is allowed (some only
+ * while it runs); the pictures are not looked at. Undefined: the camera could not open.
+ */
+export async function withCamera<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T | undefined> {
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+  catch { return undefined; }
+  try { return signal.aborted ? undefined : await task(); }
+  finally { stream.getTracks().forEach(track => track.stop()); }
+}
+
 export function scanVisitCode(
   video: HTMLVideoElement, facingMode: 'user' | 'environment', signal: AbortSignal,
   read: (code: string) => void, failed: () => void,
