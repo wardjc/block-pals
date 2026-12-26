@@ -13,8 +13,8 @@ import { generateAsync } from '../render/genWorker';
 import type { GameScene } from '../render/scene';
 import type { HeroId } from '../render/variants';
 import { VisitCharacter } from '../render/visitCharacter';
-import { scanVisitCode } from '../ui/visitCamera';
-import { VISIT_WORDS, VisitPanel, visitFailure } from '../ui/visitPanel';
+import { scanVisitCode, withCamera } from '../ui/visitCamera';
+import { connectWords, VISIT_WORDS, VisitPanel, visitFailure } from '../ui/visitPanel';
 import type { Pose } from '../net/protocol';
 import type { VisitCreatures } from './visitCreatures';
 import type { Game } from './game';
@@ -157,14 +157,25 @@ export class PlayTogether {
     });
   }
 
+  /** Makes a code while the camera is on, so that it holds an address the other device can find. */
+  private addressed<T>(signal: AbortSignal, task: () => Promise<T>): Promise<T | undefined> {
+    return testCodes ? task() : withCamera(signal, task);
+  }
+
   private async door(signal: AbortSignal): Promise<void> {
-    this.waiting('Open my door', 'Getting code 1 ready…');
+    this.waiting('Open my door', 'Getting code 1 ready. Please allow the camera.');
     try {
-      const door = openVisitDoor();
+      const opened = await this.addressed(signal, async () => {
+        const door = openVisitDoor();
+        try { return { door, code: await door.code }; }
+        catch (error) { door.close(); throw error; }
+      });
+      if (signal.aborted) { opened?.door.close(); return; }
+      if (!opened) { this.problem(VISIT_WORDS.camera); return; }
+      const { door, code } = opened;
       const close = () => { clearTimeout(expiry); door.close(); };
       const expiry = window.setTimeout(() => this.problem(VISIT_WORDS.code), door.offer.remaining);
       signal.addEventListener('abort', close, { once: true });
-      const code = await door.code;
       await this.showCode('Code 1', 'Let the other device scan this code first.', code, signal, () => {
         this.scanner('Scan code 2', 'Point the camera at code 2 on the other device.', answer => {
           void (async () => {
@@ -189,7 +200,7 @@ export class PlayTogether {
             this.host = host;
             signal.removeEventListener('abort', close);
             signal.addEventListener('abort', () => host.close(), { once: true });
-          })().catch(() => { if (!signal.aborted) this.problem(VISIT_WORDS.connect); });
+          })().catch(() => { if (!signal.aborted) this.problem(connectWords(door.hint())); });
         });
       });
     } catch {
@@ -201,12 +212,20 @@ export class PlayTogether {
     if (decodeSignal(code)?.description.type !== 'offer') { this.problem(VISIT_WORDS.code); return; }
     try {
       this.waiting('Visit', 'Getting code 2 ready…');
-      const answer = answerVisit(code);
+      const opened = await this.addressed(signal, async () => {
+        const answer = answerVisit(code);
+        try { return { answer, reply: await answer.code }; }
+        catch (error) { answer.close(); throw error; }
+      });
+      if (signal.aborted) { opened?.answer.close(); return; }
+      if (!opened) { this.problem(VISIT_WORDS.camera); return; }
+      const { answer, reply } = opened;
       const close = () => answer.close();
       signal.addEventListener('abort', close, { once: true });
-      const connected = answer.connected;
-      await this.showCode('Code 2', 'Let the other device scan this code.', await answer.code, signal);
+      const connected = answer.connected.catch(() => null);
+      await this.showCode('Code 2', 'Let the other device scan this code.', reply, signal);
       const transport = await connected;
+      if (!transport) { if (!signal.aborted) this.problem(connectWords(answer.hint())); return; }
       if (signal.aborted) return;
       this.waiting('Visit', 'Opening the other world…');
       let layout: GeneratedWorld | undefined;

@@ -1,3 +1,4 @@
+import type { ConnectHint } from '../net/connectHint';
 import type { Failure } from '../net/protocol';
 
 export const VISIT_WORDS = {
@@ -6,6 +7,13 @@ export const VISIT_WORDS = {
   connect: 'The two devices could not connect. Check they are on the same Wi-Fi and try again.',
   save: 'This game could not be saved. Try again before visiting.',
 };
+
+const HINTS: Record<ConnectHint, string> = {
+  hidden: 'One device kept its address private, so they could not find each other. Allow the camera on both devices, then try again.',
+  apart: 'The two devices seem to be on different networks. Put both on the same Wi-Fi (not mobile data), then try again.',
+  blocked: 'Both devices are on the same network, but it is not letting them talk to each other. Guest Wi-Fi often does this. Try the main Wi-Fi, or a phone’s hotspot.',
+};
+export const connectWords = (hint: ConnectHint): string => HINTS[hint];
 
 export function visitFailure(reason: Failure | null): string {
   switch (reason) {
