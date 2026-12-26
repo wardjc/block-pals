@@ -2,6 +2,7 @@ import { BlockId } from './blocks';
 import { EMPTY_CAVES } from './caves';
 import { SKY_WORLD, type Cell3 } from './bounds';
 import { mulberry32, valueNoise2D } from './rng';
+import { stampSkyTown, type SkyTown } from './skyTown';
 import { emptyTower } from './tower';
 import type { VillageLayout } from './village';
 import { World } from './world';
@@ -16,6 +17,7 @@ import type { GeneratedWorld } from './worldgen';
 export interface SkyIsland { id: string; centre: Cell3; radius: number }
 export interface SkyBridge { from: string; to: string; cells: Cell3[] }
 export interface SkyLayout {
+  town: SkyTown;
   /** Feet cell in front of the return arch (the arch is drawn there, facing +z). */
   arch: Cell3;
   /** The main island first; centre is a standable feet cell. */
@@ -418,15 +420,19 @@ export function generateSky(seed: number): GeneratedWorld & { sky: SkyLayout } {
     for (let n = 0; n < 4; n++) placeCluster(isle, k, false);
   });
 
+  const arch: Cell3 = [MAIN.cx, MAIN.top + 1, MAIN.cz - 1];
+  const islands = isles.map((isle, k) => ({ id: isle.id, centre: centres[k], radius: isle.r }));
+  const town = stampSkyTown(world, top, islandAt, islands, arch);
   world.endBulk();
   const spawnCell: Cell3 = [MAIN.cx, MAIN.top + 1, MAIN.cz + 6];
   const sky: SkyLayout = {
-    arch: [MAIN.cx, MAIN.top + 1, MAIN.cz - 1],
-    islands: isles.map((isle, k) => ({ id: isle.id, centre: centres[k], radius: isle.r })),
+    arch,
+    islands,
     dinoSpawns: spawns,
     bridges: bridges.map((br, k) => ({ from: isles[br.a].id, to: isles[br.b].id, cells: deckCells[k] })),
     stairs,
     clear,
+    town,
   };
   const none = { x0: 0, z0: 0, x1: 0, z1: 0 };
   return {
