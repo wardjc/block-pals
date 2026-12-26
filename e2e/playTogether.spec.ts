@@ -1,10 +1,12 @@
-import { expect, test, type Page, type CDPSession } from '@playwright/test';
+import { expect as baseExpect, test, type Page, type CDPSession } from '@playwright/test';
 import { BlockId } from '../src/core/blocks';
 import { STAR_BLOCKS } from '../src/core/mythical';
 import { CreatureType, type Creature } from '../src/net/creatures';
 import { HERO_KEY } from '../src/render/heroSetting';
 import { frames, gotoGame, URL, type Cell, type FarmDbg } from './helpers';
 
+/** Two games at once on a computer with no graphics card: a restart alone can take ten seconds. */
+const expect = baseExpect.configure({ timeout: 45_000 });
 const V3 = 'blockpals.save.v3';
 const LEDGER = 'blockpals.visitor.v1';
 const url = URL + '&playtogether-test';
@@ -192,6 +194,11 @@ for (const land of ['home', 'sky'] as const) {
       const guest = await guestContext.newPage();
       await guest.addInitScript(() => {
         window.visitPad = { button: -1, forward: false };
+        if (sessionStorage.getItem('watch-visit-writes') === 'yes') {
+          // The visit is over and this is the very start of the visitor's own game: what did the visit leave behind?
+          sessionStorage.setItem('at-return', JSON.stringify({ ...localStorage }));
+          sessionStorage.setItem('watch-visit-writes', 'no');
+        }
         Object.defineProperty(navigator, 'getGamepads', {
           value: () => [{
             connected: true, index: 0, mapping: 'standard',
@@ -295,7 +302,7 @@ for (const land of ['home', 'sky'] as const) {
         await guest.getByRole('button', { name: 'Back to my world' }).click();
       }
       await expect.poll(() => guest.evaluate(() => !!window.__debug)).toBe(true);
-      expect(await storage(guest)).toEqual(personal);
+      expect(JSON.parse((await guest.evaluate(() => sessionStorage.getItem('at-return')))!)).toEqual(personal);
       expect(await guest.evaluate(() => sessionStorage.getItem('visit-writes'))).toBeNull();
 
       await expect(host.getByRole('button', { name: 'Visit options' })).toBeHidden();
