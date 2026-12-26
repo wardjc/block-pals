@@ -83,6 +83,7 @@ import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type E
 import { WIZARD_REACH } from './input/tap';
 import { startPwaUpdates } from './pwa';
 import { fillVoiceStore } from './voiceStore';
+import { startOfflineNotice } from './ui/offlineNotice';
 import type { PlayTogether } from './game/playTogether';
 
 const gameLife = new AbortController();
@@ -1707,6 +1708,7 @@ if (debugOn) {
 let usageMs = 0;
 /** The loading picture covers the first world frame or character picker until startup is ready. */
 let loadingHidden = false;
+startOfflineNotice(pwaUpdates.state, () => !loadingHidden);
 let loadingReady = false;
 let voiceFillTimer = 0;
 function finishLoading(): boolean {

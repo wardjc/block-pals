@@ -17,7 +17,7 @@ const UPDATE_TEXT: Record<UpdateState, string> = {
   downloading: 'Downloading an update. Keep the game open for a minute.',
   ready: 'An update is ready.',
   failed: 'An update could not be stored. The tablet may be low on space: free some up in its settings, then try again. Do not clear this app\'s data, as that deletes the saved world.',
-  offline: 'Could not check. Is the tablet online?',
+  offline: 'Playing offline, so updates can’t be checked. Connect to Wi-Fi to get the newest version.',
 };
 
 export interface GrownUpsDeps {
