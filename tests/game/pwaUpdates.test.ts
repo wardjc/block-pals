@@ -73,7 +73,7 @@ describe('PWA update registration', () => {
     registerSW.mockReset();
   });
 
-  it('checks at registration, on each return to visible, and hourly', () => {
+  it('checks at registration, on each return to visible, and every ten minutes', () => {
     const app = setUp();
     expect(app.check).toHaveBeenCalledTimes(1);
     app.hide();
@@ -82,7 +82,7 @@ describe('PWA update registration', () => {
     app.hide();
     app.show();
     expect(app.check).toHaveBeenCalledTimes(3);
-    vi.advanceTimersByTime(60 * 60 * 1000);
+    vi.advanceTimersByTime(10 * 60 * 1000);
     expect(app.check).toHaveBeenCalledTimes(4);
   });
 

@@ -84,6 +84,7 @@ import { WIZARD_REACH } from './input/tap';
 import { startPwaUpdates } from './pwa';
 import { fillVoiceStore } from './voiceStore';
 import { startOfflineNotice } from './ui/offlineNotice';
+import { startUpdateNotice } from './ui/updateNotice';
 import type { PlayTogether } from './game/playTogether';
 
 const gameLife = new AbortController();
@@ -714,18 +715,19 @@ const heroPicker = new HeroPicker(
 );
 
 let pad = new GamepadInput(loadMapping(storage));
+function updateNow(): boolean | string {
+  if (visitBusy()) return 'Finish the visit before updating.';
+  if (autosave.frozen || !saveGame()) return false;
+  pwaUpdates.applyNow();
+  return true;
+}
 const grownUps = new GrownUps(document.getElementById('ui')!, {
   usage,
   storage,
   updates: {
     state: pwaUpdates.state,
     check: pwaUpdates.check,
-    apply: () => {
-      if (visitBusy()) return 'Finish the visit before updating.';
-      if (autosave.frozen || !saveGame()) return false;
-      pwaUpdates.applyNow();
-      return true;
-    },
+    apply: updateNow,
   },
   captureButton: () => pad.captureNextButton(),
   cancelCapture: () => pad.cancelCapture(),
@@ -1723,6 +1725,10 @@ let usageMs = 0;
 /** The loading picture covers the first world frame or character picker until startup is ready. */
 let loadingHidden = false;
 startOfflineNotice(pwaUpdates.state, () => !loadingHidden);
+startUpdateNotice({
+  state: pwaUpdates.state, apply: updateNow,
+  busy: () => !loadingHidden || visitBusy() || heroPicker.isOpen || playOverlayOpen() || hud.breakOpen || homeFade.running,
+});
 let loadingReady = false;
 let voiceFillTimer = 0;
 function finishLoading(): boolean {
