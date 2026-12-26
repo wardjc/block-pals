@@ -3,6 +3,9 @@ import { readQr } from '../net/qr';
 type Detector = { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> };
 type DetectorClass = new (options: { formats: string[] }) => Detector;
 
+/** Without a size many cameras give 640 x 480, too coarse to read a code from another screen. */
+const SIZE = { width: { ideal: 1280 }, height: { ideal: 720 } };
+
 export function scanVisitCode(
   video: HTMLVideoElement, facingMode: 'user' | 'environment', signal: AbortSignal,
   read: (code: string) => void, failed: () => void,
@@ -19,7 +22,7 @@ export function scanVisitCode(
   signal.addEventListener('abort', stop, { once: true });
 
   async function start(): Promise<void> {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, ...SIZE }, audio: false });
     if (signal.aborted) { stop(); return; }
     video.srcObject = stream;
     await video.play();
@@ -38,7 +41,7 @@ export function scanVisitCode(
           catch { detector = undefined; }
         }
         if (!detector && context) {
-          const scale = Math.min(1, 900 / Math.max(video.videoWidth, video.videoHeight));
+          const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
           canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
           canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
           context.drawImage(video, 0, 0, canvas.width, canvas.height);

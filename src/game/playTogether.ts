@@ -60,6 +60,8 @@ export class PlayTogether {
   private attempt?: AbortController;
   private scan?: AbortController;
   private host?: HostSession;
+  /** A finished visit whose items could not be stored yet. */
+  private debtor?: HostSession;
   private visiting = false;
   private shown = false;
   private readonly drawPose: Pose = { x: 0, y: 0, z: 0, heading: 0, hero: 'A' };
@@ -183,8 +185,8 @@ export class PlayTogether {
               pet: (type, id, feet) => this.o.creatures.pet(type, id, feet),
               scenery: this.o.scenery, hidden: () => document.hidden,
             });
+            if (!host.accept(transport)) { host.close(); this.problem(VISIT_WORDS.code); return; }
             this.host = host;
-            if (!host.accept(transport)) { this.problem(VISIT_WORDS.code); return; }
             signal.removeEventListener('abort', close);
             signal.addEventListener('abort', () => host.close(), { once: true });
           })().catch(() => { if (!signal.aborted) this.problem(VISIT_WORDS.connect); });
@@ -264,6 +266,7 @@ export class PlayTogether {
     if (!host) return;
     if (host.state === 'closed') {
       this.host = undefined;
+      if (host.owing) this.debtor = host;
       const shown = this.shown;
       this.shown = false;
       this.lastBadge = undefined;
@@ -303,6 +306,13 @@ export class PlayTogether {
     const { pos, visualY, heading } = this.o.game.player;
     return { x: pos.x, y: visualY, z: pos.z, heading, hero: this.o.hero() };
   };
+
+  /** After each save of our player's world (see HostSession.saved). */
+  saved(): void {
+    this.host?.saved();
+    this.debtor?.saved();
+    if (!this.debtor?.owing) this.debtor = undefined;
+  }
 
   visibility(): void { this.host?.visibility(); }
 

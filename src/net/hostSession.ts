@@ -36,6 +36,10 @@ type Options = {
 const HANDSHAKE_MS = 20_000;
 const SNAPSHOT_MS = 60_000;
 const MAX_REPLIES = 128;
+/** Nothing a visitor may send is longer. Anything bigger is dropped before it is read. */
+const MAX_INPUT = 512;
+/** How far aside a visitor may step out of a cell that has filled up (as Player.recover does). */
+const FREE_RADIUS = 3;
 type Reply = Extract<Message, { type: 'position' }> | Omit<Extract<Message, { type: 'result' }>, 'patches'>;
 type Phase = 'open' | 'joining' | 'snapshot' | 'catch-up' | 'ready' | 'ending' | 'closed';
 
@@ -52,6 +56,9 @@ export class HostSession {
   private readonly replies: Reply[] = [];
   private readonly visitorBag = new Inventory();
   private recording = false;
+  private recorded = 0;
+  /** Items the visitor left that could not be written down yet: tried again after each save. */
+  private owes = false;
   private pumping = false;
   private patchIndex = 0;
   private actionId = 0;
@@ -111,6 +118,24 @@ export class HostSession {
     void this.send({ type: 'hidden', hidden: this.options.hidden?.() ?? false }).catch(() => this.linkLost());
   }
 
+  /**
+   * Call after each save of the host's world. The visitor's bag is written down only then: if the browser dies, the world
+   * and the bag go back to the same moment, so nothing is doubled or lost.
+   */
+  saved(): void {
+    if (this.phase === 'closed') {
+      if (this.owes) this.owes = !this.options.bag.merge(this.options.game.inventory);
+      return;
+    }
+    const { revision } = this.visitorBag;
+    if (!this.recording || revision === this.recorded) return;
+    if (this.options.bag.record(this.visitorBag)) this.recorded = revision;
+    else void this.end('storage');
+  }
+
+  /** Still holding items that are written nowhere. */
+  get owing(): boolean { return this.owes; }
+
   leave(): void { void this.end('closed'); }
   travel(): Promise<void> { return this.end('travel'); }
 
@@ -150,12 +175,16 @@ export class HostSession {
     this.pending.clear();
     this.replies.length = 0;
     this.transport?.close();
-    if (this.recording && this.options.bag.finish()) {
+    if (this.recording) {
+      const { bag, saveHost, game } = this.options;
+      let merged = false;
       try {
-        if (this.options.saveHost?.() ?? true) this.options.bag.merge(this.options.game.inventory);
+        if (!bag.record(this.visitorBag)) bag.finish(); // the ledger keeps the newest bag in memory for later
+        merged = (saveHost?.() ?? true) && bag.merge(game.inventory);
       } catch { /* The ledger still holds anything owed. */ }
+      this.recording = false;
+      this.owes = !merged;
     }
-    this.recording = false;
   }
 
   private deadline(ms: number): void {
@@ -187,7 +216,7 @@ export class HostSession {
   }
 
   private receive(wire: string): void {
-    if (!this.inputLimit.take()) return;
+    if (wire.length > MAX_INPUT || !this.inputLimit.take()) return;
     if (this.phase === 'ending' && this.travelAcknowledged) {
       if (wire.length <= 32 && decode(wire)?.type === 'travel-ok') this.travelAcknowledged();
       return;
@@ -297,7 +326,7 @@ export class HostSession {
     const from = this.visitorFeet;
     const distance = Math.hypot(feet[0] - from[0], feet[2] - from[2]);
     const same = distance === 0 && feet[1] === from[1];
-    if (!this.visitorHidden && this.moveLimit.take() && this.allowed(feet) && (same
+    if (!this.visitorHidden && this.moveLimit.take() && this.allowed(feet) && (same || this.freeing(from, feet)
       || (distance > 0 && distance <= Math.SQRT2 && canStep(this.options.game.world, from, feet, undefined, GENTLE_DROP)
         && this.travelLimit.take(distance)))) {
       this.visitorFeet = feet;
@@ -309,18 +338,18 @@ export class HostSession {
     this.reply({ type: 'position', id, feet: this.visitorFeet });
   }
 
+  /** A tree grew, or our player built, where the visitor stood: let them step out, or nothing would ever work again. */
+  private freeing(from: Cell, to: Cell): boolean {
+    return Math.max(Math.abs(to[0] - from[0]), Math.abs(to[2] - from[2])) <= FREE_RADIUS && !this.allowed(from);
+  }
+
   private act(message: Extract<Message, { type: 'intent' | 'pet' }>): void {
     if (message.id <= this.actionId) return;
     this.actionId = message.id;
     const bag = this.visitorBag;
-    const revision = bag.revision;
     const accepted = !this.visitorHidden && this.actionLimit.take() && (message.type === 'intent'
       ? this.apply(message) : this.allowed(this.visitorFeet)
         && (this.options.pet?.(message.creature, message.target, this.visitorFeet) ?? false));
-    if (bag.revision !== revision && !this.options.bag.record(bag)) {
-      this.end('storage');
-      return;
-    }
     this.reply({ type: 'result', id: message.id, accepted, bag: bag.slots().map(id => [id, bag.count(id)]) });
   }
 

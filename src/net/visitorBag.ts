@@ -1,8 +1,8 @@
 import { Inventory } from '../core/inventory';
 import { isStackId, type StackId } from '../core/items';
-import { inspectSave, SAVE_KEY } from '../core/save';
+import { BAD_VISITOR_KEY, inspectSave, SAVE_KEY, VISITOR_KEY } from '../core/save';
 
-export const VISITOR_KEY = 'blockpals.visitor.v1';
+export { VISITOR_KEY };
 
 type Counts = Record<number, number>;
 type Merge = { before: Counts; after: Counts; left: Counts };
@@ -148,14 +148,17 @@ export class VisitorBag {
   private read(): Journal {
     const raw = this.storage.getItem(VISITOR_KEY);
     if (raw === null) return { owed: {}, active: {} };
-    if (raw.length > 32_000) throw new Error('Visitor journal is too large');
-    const value = JSON.parse(raw);
+    let value: unknown = null;
+    try { if (raw.length <= 32_000) value = JSON.parse(raw); } catch { /* unreadable: set aside below */ }
     if (!isObject(value) || !validCounts(value.owed) || !validCounts(value.active)
       || (value.merge !== undefined && (!isObject(value.merge) || !validCounts(value.merge.before)
         || !validCounts(value.merge.after) || !validCounts(value.merge.left)))) {
-      throw new Error('Invalid visitor journal');
+      // Never readable again: keep it aside rather than refuse every visit from now on.
+      this.storage.setItem(BAD_VISITOR_KEY, raw);
+      this.storage.removeItem(VISITOR_KEY);
+      return { owed: {}, active: {} };
     }
-    return value as Journal;
+    return value as unknown as Journal;
   }
 
   private write(journal: Journal): void {

@@ -35,12 +35,13 @@ A second person on their own device, on the same home Wi-Fi, walks, digs and bui
   The visitor's screen may show it early and puts it back if refused. All input from the wire is validated and rate
   limited; malformed messages are dropped and never throw. The host's tablet must stay smooth.
 - **The visitor's bag.** Starts empty and is kept by the host. What the visitor digs goes in it; when the visitor leaves
-  or drops out, everything goes into our player's bag, so nothing is lost. It is stored under its own key
+  or drops out, everything goes into our player's bag, so nothing is lost. It is written down together with each save of
+  the world, so a crash takes both back to the same moment. It is stored under its own key
   `blockpals.visitor.v1` until merged, exactly once, even across a crash. What does not fit stays there for next time.
 - **Chests, wizard, Stars, crafting, eating and rewards** belong to our player only. A visitor's tap on them does nothing.
 - **Creatures.** The host moves the animals, dinosaurs, grumps, friends and Pip and sends positions about 8 times a second;
   the visitor only draws them. The visitor may pet animals and dinosaurs.
-- **Being apart.** Menus on either device never pause the other player. If the host's page is hidden, the visitor sees a
+- **Being apart.** Menus on either device never pause the other player (creatures stand still while our player has one open). If the host's page is hidden, the visitor sees a
   resting picture until it returns. A short Wi-Fi drop is given 30 seconds to recover by itself; after that the visit ends
   and joining again needs two new scans. Our player just carries on.
 - **Travelling through the arch** reloads the host's page, so it ends the visit. The visitor gets a kind screen that leads

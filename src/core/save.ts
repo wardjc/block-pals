@@ -42,10 +42,13 @@ export const LAND_KEY = 'blockpals.land.v1';
 /** Raw copy of a damaged sky payload, kept before anything replaces it; never overwritten (spares: .2 to .4). */
 export const BAD_SKY_KEY = 'blockpals.sky.v1.bad';
 export const spares = (key: string): string[] => [key, `${key}.2`, `${key}.3`, `${key}.4`];
+/** What a visitor dug and our player is still owed (src/net/visitorBag.ts), and an unreadable one kept aside. */
+export const VISITOR_KEY = 'blockpals.visitor.v1';
+export const BAD_VISITOR_KEY = `${VISITOR_KEY}.bad`;
 /** Every key a reset has to clear. */
 export const ALL_SAVE_KEYS: readonly string[] = [
   SAVE_KEY, V2_SAVE_KEY, LEGACY_SAVE_KEY, BACKUP_V2_KEY, BACKUP_KEY, ...spares(BAD_V3_KEY), ...spares(BAD_V2_KEY),
-  SKY_KEY, LAND_KEY, ...spares(BAD_SKY_KEY),
+  SKY_KEY, LAND_KEY, ...spares(BAD_SKY_KEY), VISITOR_KEY, BAD_VISITOR_KEY,
 ];
 
 /** Where meadow cell (0, 0, 0) sits in a v3 world. Written always; a v3 save is never shifted again. */

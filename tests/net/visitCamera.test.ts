@@ -39,7 +39,9 @@ test('closing or swapping while permission is pending stops any late stream', as
   const getUserMedia = vi.fn().mockReturnValue(permission);
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
   scanVisitCode(video, 'user', life.signal, read, failed);
-  expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: 'user' }, audio: false });
+  expect(getUserMedia).toHaveBeenCalledWith({
+    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+  });
   life.abort();
   allow(stream);
   await vi.waitFor(() => expect(track.stop).toHaveBeenCalledTimes(1));

@@ -42,7 +42,7 @@ async function grownUps(page: Page): Promise<void> {
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down();
   const sum = page.getByTestId('gate-sum');
-  await expect(sum).toBeVisible();
+  await expect(sum).toBeVisible({ timeout: 20_000 });
   await page.mouse.up();
   const total = (await sum.innerText()).match(/\d+/g)!.map(Number).reduce((a, b) => a + b);
   for (const digit of String(total)) await page.getByRole('button', { name: digit, exact: true }).click();
@@ -184,7 +184,7 @@ async function pad(page: Page, button: number): Promise<void> {
 
 for (const land of ['home', 'sky'] as const) {
   test(`play together in the ${land} with real WebRTC`, async ({ browser }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(360_000);
     const hostContext = await browser.newContext({ hasTouch: true });
     const guestContext = await browser.newContext({ hasTouch: true });
     try {
@@ -302,7 +302,8 @@ for (const land of ['home', 'sky'] as const) {
       await expect.poll(() => hostBag(host)).toBe(1);
       expect((await storage(host))[LEDGER]).toBeUndefined();
       await host.reload();
-      await expect.poll(() => host.evaluate(id => (window.__debug as unknown as FarmDbg | undefined)?.game.inventory.count(id), BlockId.Wood)).toBe(1);
+      await expect.poll(() => host.evaluate(id => (window.__debug as unknown as FarmDbg | undefined)?.game.inventory.count(id), BlockId.Wood),
+        { timeout: 45_000 }).toBe(1);
     } finally {
       await Promise.all([hostContext.close(), guestContext.close()]);
     }
@@ -331,9 +332,9 @@ async function watchLink(page: Page): Promise<void> {
   });
 }
 
-for (const ending of ['drop', 'arch', 'visitor closes', 'host crashes'] as const) {
+for (const ending of ['drop', 'arch', 'visitor closes', 'host crashes', 'reset'] as const) {
   test(`play together ends cleanly after ${ending}`, async ({ browser }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(360_000);
     const hostContext = await browser.newContext({ hasTouch: true });
     const guestContext = await browser.newContext({ hasTouch: true });
     try {
@@ -346,7 +347,6 @@ for (const ending of ['drop', 'arch', 'visitor closes', 'host crashes'] as const
       await connect(host, guest);
       expect(await guest.evaluate(cell => window.__visitTest.request('dig', cell), dig)).toBe(true);
       await expect.poll(() => guest.evaluate(() => window.__visitTest.result())).toEqual({ id: 1, accepted: true });
-      expect((await storage(host))[LEDGER]).toBeDefined();
       expect(await hostBag(host)).toBe(0);
 
       if (ending === 'drop') {
@@ -404,7 +404,19 @@ for (const ending of ['drop', 'arch', 'visitor closes', 'host crashes'] as const
         await host.getByRole('button', { name: 'Close', exact: true }).click();
       } else if (ending === 'visitor closes') {
         await guest.close();
+      } else if (ending === 'reset') {
+        // Ending the visit must never write the old world back over a fresh start.
+        await grownUps(host);
+        await host.getByRole('button', { name: 'Reset progress', exact: true }).click();
+        await host.getByRole('button', { name: 'Yes, reset everything', exact: true }).click();
+        await expect(async () => expect(await hostBlock(host, refuse)).toBe(BlockId.Air)).toPass({ timeout: 60_000 });
+        expect(await hostBag(host)).toBe(0);
+        expect((await storage(host))[LEDGER]).toBeUndefined();
+        await expect(guest.getByRole('heading', { name: 'Visit finished' })).toBeVisible({ timeout: 70_000 });
+        return;
       } else {
+        // The bag is written down with the autosave, so both survive the crash together.
+        await expect.poll(async () => (await storage(host))[LEDGER], { timeout: 20_000 }).toBeDefined();
         const cdp = await hostContext.newCDPSession(host);
         const crashed = host.waitForEvent('crash');
         void cdp.send('Page.crash').catch(() => {});

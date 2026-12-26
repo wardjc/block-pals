@@ -202,7 +202,11 @@ const wizard = loaded?.wizard ?? newWizardState();
 const landTab = new LandTab(storage, land, bootTrips, () => window.location.reload());
 /** The only way anything here is saved: it knows which land this is, and that no other tab has gone to the other one. */
 const landSave = makeLandSave({ tab: landTab, storage, game, seed, saved, flags, wizard, animals: () => herd.toJSON(), grumps: () => play.saved() });
-const saveGame = (): boolean => !gameLife.signal.aborted && landSave.save();
+const saveGame = (): boolean => {
+  if (gameLife.signal.aborted || !landSave.save()) return false;
+  playTogether?.saved();
+  return true;
+};
 // Another tab went through the arch: this one follows it.
 window.addEventListener('storage', e => { if (e.key === LAND_KEY || e.key === null) landTab.check(); }, gameListener);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') landTab.check(); }, gameListener);
@@ -727,7 +731,8 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   cancelCapture: () => pad.cancelCapture(),
   getMapping: () => loadMapping(storage),
   onMappingSaved: m => { pad = new GamepadInput(m); },
-  stopAutosave: () => autosave.stop(),
+  // A reset or a loaded copy replaces the world next: a visit ends first, so it can never write the old one back.
+  stopAutosave: () => { playTogether?.leave(); autosave.stop(); },
   resumeAutosave: () => { if (!gameLife.signal.aborted) autosave.resume(); },
   playTogether: role => void openPlayTogether(role),
   // "Save a copy" never hands out stale progress: write the game now, else copy the live game.
@@ -766,7 +771,7 @@ async function openPlayTogether(role: 'door' | 'visit'): Promise<void> {
       ]);
       playTogether = new PlayTogether({
         game, scene, land, seed, storage, hero: () => hero, portrait: heroPortrait,
-        save: saveGame, retire: retirePersonalGame,
+        save: () => !autosave.frozen && saveGame(), retire: retirePersonalGame,
         creatures: new VisitCreatures(world, herd, game.dinos, play.system, pal),
         scenery: () => ({
           stars: starsWon(wizard).reduce((mask, won, i) => won ? mask | (1 << i) : mask, arch.open ? 256 : 0),
@@ -781,6 +786,7 @@ async function openPlayTogether(role: 'door' | 'visit'): Promise<void> {
 
 function retirePersonalGame(): boolean {
   if (autosave.frozen || !saveGame()) return false;
+  flushUsage();
   autosave.stop();
   gameLife.abort();
   cancelAnimationFrame(frameId);
