@@ -24,6 +24,12 @@ export const CLEAN_MAX_WRONG = 2;
 export type HintLevel = 0 | 1 | 2 | 3;
 export type PickResult = 'right' | 'wrong' | 'already' | 'placed';
 
+type TilePuzzle = Extract<Puzzle, { kind: 'spell' | 'order' }>;
+
+/** The tiles wanted, in order, for the games built tile by tile; null for the rest. */
+const sequenceOf = (p: Puzzle): readonly string[] | null =>
+  p.kind === 'spell' ? [...p.word] : p.kind === 'order' ? p.words : null;
+
 const emptyBasket = (): Record<Thing, number> => ({ apple: 0, carrot: 0, potato: 0, wheat: 0, egg: 0 });
 
 export class PuzzleSession<P extends Puzzle = Puzzle> {
@@ -70,17 +76,18 @@ export class PuzzleSession<P extends Puzzle = Puzzle> {
   pick(option: number): PickResult {
     if (this.solved || this.puzzle.kind === 'count') return 'already';
     if (!Number.isInteger(option) || option < 0 || option >= this.puzzle.options.length) return 'wrong';
-    if (this.puzzle.kind === 'spell' && this.letters.includes(option)) return 'already';
-    const right = this.puzzle.kind === 'spell'
-      ? this.puzzle.options[option] === this.puzzle.word[this.letters.length]
-      : option === this.puzzle.answer;
+    if (sequenceOf(this.puzzle) && this.letters.includes(option)) return 'already';
+    const sequence = sequenceOf(this.puzzle);
+    const right = sequence
+      ? this.puzzle.options[option] === sequence[this.letters.length]
+      : 'answer' in this.puzzle && option === this.puzzle.answer;
     if (right) {
-      if (this.puzzle.kind === 'spell') {
+      if (sequence) {
         this.letters.push(option);
         this.faded.clear();
         this.tried.clear();
         this.quiet = 0;
-        if (this.letters.length < this.puzzle.word.length) {
+        if (this.letters.length < sequence.length) {
           if (this.level >= 2) this.fadeOne();
           return 'placed';
         }
@@ -99,11 +106,12 @@ export class PuzzleSession<P extends Puzzle = Puzzle> {
     return 'wrong';
   }
 
-  /** The next usable tile avoids pointing to two identical letters at once. */
+  /** Spelling and word order: the next usable tile, so only one of two identical tiles is pointed at. */
   nextLetter(): number {
-    const p = this.puzzle;
-    if (p.kind !== 'spell') return -1;
-    return p.options.findIndex((letter, i) => !this.letters.includes(i) && letter === p.word[this.letters.length]);
+    const sequence = sequenceOf(this.puzzle);
+    if (!sequence) return -1;
+    const options = (this.puzzle as TilePuzzle).options;
+    return options.findIndex((tile, i) => !this.letters.includes(i) && tile === sequence[this.letters.length]);
   }
 
   toggleCounter(i: number): void {
@@ -176,11 +184,13 @@ export class PuzzleSession<P extends Puzzle = Puzzle> {
     this.fadeClock = 0;
     if (this.puzzle.kind === 'count') return;
     const p = this.puzzle;
-    if (p.kind === 'spell') {
-      const unused = p.options.length - this.letters.length - this.faded.size;
+    const sequence = sequenceOf(p);
+    if (sequence) {
+      const tiles = (p as TilePuzzle).options;
+      const unused = tiles.length - this.letters.length - this.faded.size;
       if (unused <= MIN_CARDS_SHOWING) return;
-      const needed = p.word[this.letters.length];
-      const wrong = p.options.findIndex((letter, i) => letter !== needed && !this.letters.includes(i) && !this.faded.has(i));
+      const needed = sequence[this.letters.length];
+      const wrong = tiles.findIndex((tile, i) => tile !== needed && !this.letters.includes(i) && !this.faded.has(i));
       if (wrong >= 0) this.faded.add(wrong);
       return;
     }
@@ -203,8 +213,9 @@ export class PuzzleSession<P extends Puzzle = Puzzle> {
   /** Hint 3: Orlo lights the answer and the puzzle completes itself. */
   private finishForHim(): void {
     if (this.puzzle.kind === 'count') for (const t of THINGS) this.basket[t] = this.wants[t];
-    if (this.puzzle.kind === 'spell') {
-      while (this.letters.length < this.puzzle.word.length) {
+    const sequence = sequenceOf(this.puzzle);
+    if (sequence) {
+      while (this.letters.length < sequence.length) {
         const next = this.nextLetter();
         if (next < 0) break;
         this.letters.push(next);

@@ -202,7 +202,7 @@ export function countSentence(p: Puzzle): string[] {
 
 const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 
-function numberQuestionPart(n: number): string {
+export function numberQuestionPart(n: number): string {
   if (n === 0) return 'zero';
   if (n <= 20) return NUMBER_WORDS[n - 1];
   if (n === 100) return 'one hundred';

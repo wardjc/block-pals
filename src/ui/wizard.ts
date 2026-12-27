@@ -6,7 +6,7 @@ import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
 import { PuzzleSession, type HintLevel } from '../game/puzzleSession';
 import {
-  WIZARD_STOCK, buy, canBuy, claimGift, puzzleReward, recordSolve, type Bag, type WizardStock, type WizardState,
+  WIZARD_STOCK, buy, canBuy, claimGift, puzzleReward, recordSolve, trackClean, type Bag, type WizardStock, type WizardState,
 } from '../game/wizardTrade';
 import { itemIcons } from './icons';
 import { svgPicture } from './picture';
@@ -111,7 +111,7 @@ export class WizardScreen {
   private tab_: Tab = 'trade';
   private sessionNow: PuzzleSession | null = null;
   private track: PuzzleTrack | null = null;
-  private readonly recent: Record<PuzzleTrack, Puzzle[]> = { everyday: [], star: [] };
+  private readonly recent: Record<PuzzleTrack, Puzzle[]> = { everyday: [], star: [], dino: [] };
   private shownHint: HintLevel = 0;
   private nudged = false;
   private nextIn = 0;
@@ -330,7 +330,7 @@ export class WizardScreen {
     const track = this.track;
     if (!track) return;
     const w = this.deps.state();
-    const level = levelFor(track === 'star' ? w.star?.clean ?? 0 : w.clean);
+    const level = levelFor(trackClean(w, track));
     const [last, beforeLast] = this.recent[track];
     this.play(makeTrackPuzzle(track, level, this.deps.rng, last, beforeLast));
   }
@@ -542,7 +542,7 @@ export class WizardScreen {
       }
       return face;
     });
-    card.appendChild(this.answerCards(s, faces, p.kind === 'spell' ? s.nextLetter() : p.answer));
+    card.appendChild(this.answerCards(s, faces, 'answer' in p ? p.answer : s.nextLetter()));
   }
 
   private wordPicture(p: Picture): HTMLElement {

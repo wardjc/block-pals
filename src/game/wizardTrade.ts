@@ -1,3 +1,4 @@
+import { BONES_MAX, DINO_BLOCKS, DINO_PRIZE_BLOCKS } from '../core/dino';
 import { MAX_STACK } from '../core/inventory';
 import { ItemId } from '../core/items';
 import type { PuzzleTrack } from '../core/puzzles';
@@ -49,6 +50,12 @@ export interface WizardState {
   star?: { solved: number; clean: number };
   /** Lifetime prizes per block. Placing a block changes the bag, not this count. */
   starBlocks?: Record<number, number>;
+  /** Professor Fossil's games: their own solves. */
+  dino?: { solved: number; clean: number };
+  /** Fossil bones won, 0..18. Only ever rises. */
+  bones?: number;
+  /** Lifetime prizes per dinosaur block. */
+  dinoBlocks?: Record<number, number>;
 }
 
 export const newWizardState = (): WizardState => ({
@@ -114,7 +121,8 @@ export function rewardKind(held: (id: number) => number, stock: WizardStock = WI
 /** A solved puzzle gives 1 block, the wizard's choice. If every stack is full there is no block (the wizard still cheers). */
 export function puzzleReward(
   inv: Bag, stock: WizardStock = WIZARD_STOCK, track: PuzzleTrack = 'everyday', wizard?: WizardState,
-): { kind: number; n: 1 } | null {
+): { kind: number; n: number } | null {
+  if (track === 'dino') return wizard ? dinoReward(inv, wizard, stock).block : null;
   const prizes = track === 'star' ? { ...stock, order: STAR_BLOCKS } : stock;
   // A Star game gives the kind he has won least (never a full stack), so eight wins light the whole arch.
   const kind = track === 'star' && wizard
@@ -128,6 +136,30 @@ export function puzzleReward(
   return { kind, n: 1 };
 }
 
+export interface DinoReward {
+  /** The bone just won (the new total, 1..18), or null once all the skeletons are whole. */
+  bone: number | null;
+  /** The blocks that went into the bag, or null if every dinosaur stack is full. */
+  block: { kind: number; n: number } | null;
+}
+
+/** Every dinosaur solve: one bone, and 2 of the dinosaur block he holds fewest of. */
+export function dinoReward(inv: Bag, wizard: WizardState, stock: WizardStock = WIZARD_STOCK): DinoReward {
+  const have = safeCount(wizard.bones ?? 0);
+  const bone = have < BONES_MAX ? have + 1 : null;
+  if (bone !== null) wizard.bones = bone;
+  const kind = rewardKind(id => inv.count(id), { ...stock, order: DINO_BLOCKS });
+  const n = kind === null ? 0 : inv.add(kind, DINO_PRIZE_BLOCKS);
+  if (kind === null || n === 0) return { bone, block: null };
+  const counts = wizard.dinoBlocks ??= {};
+  counts[kind] = safeCount(counts[kind] ?? 0) + n;
+  return { bone, block: { kind, n } };
+}
+
+/** Clean solves on a track: what its level comes from. */
+export const trackClean = (w: WizardState, track: PuzzleTrack): number =>
+  safeCount(track === 'everyday' ? w.clean : w[track]?.clean ?? 0);
+
 /** A counter from the save, or 0 if it is damaged. */
 function safeCount(n: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -135,7 +167,7 @@ function safeCount(n: number): number {
 
 /** A solve always counts; a clean one also counts towards the level (which comes from `clean`, so it only rises). */
 export function recordSolve(w: WizardState, session: { clean(): boolean }, track: PuzzleTrack = 'everyday'): void {
-  const progress = track === 'star' ? (w.star ??= { solved: 0, clean: 0 }) : w;
+  const progress = track === 'everyday' ? w : (w[track] ??= { solved: 0, clean: 0 });
   progress.solved = safeCount(progress.solved) + 1;
   progress.clean = safeCount(progress.clean) + (session.clean() ? 1 : 0);
 }

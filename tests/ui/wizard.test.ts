@@ -58,7 +58,7 @@ function solve(screen: WizardScreen): void {
   const s = screen.session!;
   const p = s.puzzle;
   if (p.kind === 'count') for (const w of p.wants) for (let i = 0; i < w.n; i++) screen.add(w.thing);
-  else if (p.kind === 'spell') { while (!s.solved) screen.pick(s.nextLetter()); }
+  else if (p.kind === 'spell' || p.kind === 'order') { while (!s.solved) screen.pick(s.nextLetter()); }
   else screen.pick(p.answer);
 }
 

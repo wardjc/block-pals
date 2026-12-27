@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS, BlockId } from '../core/blocks';
+import { DINO_TILES, isDinoTile, paintDinoTile, type DinoTile } from './dinoTiles';
 import { STAR_TILES, isStarTile, paintStarTile, type StarTile } from './starTiles';
 import type { Face } from './mesher';
 import { CAVE_TILES, paintCave, type CaveTile } from './caveTiles';
@@ -21,7 +22,7 @@ export type TileName =
   | 'carrot0' | 'carrot1' | 'carrot2' | 'carrot3'
   | 'potato0' | 'potato1' | 'potato2' | 'potato3'
   | MythicalTile
-  | CaveTile | StarTile | 'skyCloud' | 'skyFloor' | 'diamond';
+  | CaveTile | StarTile | 'skyCloud' | 'skyFloor' | 'diamond' | DinoTile;
 
 export const TILE_NAMES: TileName[] = [
   'grassTop', 'grassSide', 'dirt', 'stone', 'woodSide', 'woodTop', 'leaves',
@@ -36,6 +37,8 @@ export const TILE_NAMES: TileName[] = [
   ...STAR_TILES,
   // The sky land (appended: existing tile positions never move).
   'skyCloud', 'skyFloor', 'diamond',
+  // Professor Fossil's blocks (appended likewise).
+  ...DINO_TILES,
 ];
 const ROWS = Math.ceil(TILE_NAMES.length / COLS);
 export const ATLAS_COLS = COLS;
@@ -166,6 +169,10 @@ function drawTile(ctx: CanvasRenderingContext2D, name: TileName): void {
   }
   if (isCaveTile(name)) {
     paintCave(name, ctx);
+    return;
+  }
+  if (isDinoTile(name)) {
+    paintDinoTile(name, ctx);
     return;
   }
   if (isStarTile(name)) {
@@ -503,6 +510,10 @@ export function tileFor(id: BlockId, face: Face): TileName {
     case BlockId.Cloud: return 'skyCloud';
     case BlockId.CloudFloor: return 'skyFloor';
     case BlockId.Diamond: return 'diamond';
+    case BlockId.Amber: return 'amber';
+    case BlockId.FossilStone: return 'fossilStone';
+    case BlockId.SpeckledShell: return 'speckledShell';
+    case BlockId.FernBlock: return 'fernBlock';
     case BlockId.GemOre: return 'gemOre';
     case BlockId.MossyBricks: return 'mossyBricks';
     case BlockId.Chest: return face === 'top' || face === 'bottom' ? 'chestTop' : 'chestSide';

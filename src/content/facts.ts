@@ -71,6 +71,10 @@ export const FACTS: Readonly<Record<string, Fact>> = {
   'water squirter': { name: 'Water squirter', fact: 'A squirter pushes water out through a tiny hole, so it shoots a long way. Only squirt things that like it!' },
   'gem': { name: 'Gem', fact: 'Many gems form deep underground over millions of years. People polish them until they sparkle.' },
   'cloud': { name: 'Cloud', fact: 'This cloud is make-believe, so you can walk on it. Many real clouds are made of tiny drops of water.' },
+  'amber': { name: 'Amber', fact: 'Amber is sticky tree sap that went hard over millions of years. It glows like honey.' },
+  'fossil stone': { name: 'Fossil stone', fact: 'A fossil is the shape of a very old plant or animal left in rock.' },
+  'speckled shell': { name: 'Speckled shell', fact: 'Many bird eggs have speckles on the shell. The spots can help them to hide.' },
+  'fern block': { name: 'Fern block', fact: 'Ferns are very old plants. Ferns grew on Earth when dinosaurs were about.' },
   'Diamond': { name: 'Diamond', fact: 'Most diamonds formed deep under the ground, long, long ago. Volcanoes carried them up near the top.' },
 };
 

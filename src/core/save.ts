@@ -2,6 +2,7 @@ import type { CropRec, TreeRec } from '../game/farm';
 import type { Game } from '../game/game';
 import type { WizardState } from '../game/wizardTrade';
 import { BLOCKS, BlockId, isCarriable } from './blocks';
+import { BONES_MAX, DINO_BLOCKS } from './dino';
 import { LEGACY_WORLD, ORIGIN, V2_WORLD, WORLD } from './bounds';
 import { GrowthClock, STAGE_MS, TREE_STAGE_MS } from './growth';
 import { Inventory, MAX_STACK } from './inventory';
@@ -73,6 +74,9 @@ export interface SavedWizard {
 interface SavedWizardV3 extends SavedWizard {
   star?: WizardState['star'];
   starBlocks?: WizardState['starBlocks'];
+  dino?: WizardState['dino'];
+  bones?: number;
+  dinoBlocks?: WizardState['dinoBlocks'];
 }
 
 export interface SaveFlags {
@@ -371,20 +375,39 @@ function cleanWizard(value: unknown, starGames = true): SavedWizardV3 | undefine
     const hints = value.hints.filter((h, i, all): h is string => typeof h === 'string' && WIZARD_HINT_NAMES.includes(h) && all.indexOf(h) === i);
     if (hints.length > 0) out.hints = hints;
   }
-  if (starGames && isRecord(value.star)) {
-    const clean = count(value.star.clean) ?? 0;
-    const solved = Math.max(clean, count(value.star.solved) ?? 0);
-    if (solved > 0) out.star = { clean, solved };
-  }
-  if (starGames && isRecord(value.starBlocks)) {
-    const blocks: Record<number, number> = {};
-    for (const id of STAR_BLOCKS) {
-      const n = count(value.starBlocks[id]);
-      if (n) blocks[id] = n;
-    }
-    if (Object.keys(blocks).length > 0) out.starBlocks = blocks;
-  }
+  if (!starGames) return out;
+  const star = cleanTrack(value.star, count);
+  if (star) out.star = star;
+  const starBlocks = cleanPrizes(value.starBlocks, STAR_BLOCKS, count);
+  if (starBlocks) out.starBlocks = starBlocks;
+  const dino = cleanTrack(value.dino, count);
+  if (dino) out.dino = dino;
+  const bones = count(value.bones);
+  if (bones) out.bones = Math.min(BONES_MAX, bones);
+  const dinoBlocks = cleanPrizes(value.dinoBlocks, DINO_BLOCKS, count);
+  if (dinoBlocks) out.dinoBlocks = dinoBlocks;
   return out;
+}
+
+type Count = (v: unknown) => number | undefined;
+
+/** A later track's counters; absent when damaged or nothing has been solved. */
+function cleanTrack(value: unknown, count: Count): { clean: number; solved: number } | undefined {
+  if (!isRecord(value)) return undefined;
+  const clean = count(value.clean) ?? 0;
+  const solved = Math.max(clean, count(value.solved) ?? 0);
+  return solved > 0 ? { clean, solved } : undefined;
+}
+
+/** Lifetime prizes, known blocks only; absent when there are none. */
+function cleanPrizes(value: unknown, ids: readonly number[], count: Count): Record<number, number> | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: Record<number, number> = {};
+  for (const id of ids) {
+    const n = count(value[id]);
+    if (n) out[id] = n;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** The full state from a cleaned (partial) saved object. A dropped `solved` is never less than the clean solves kept. */
@@ -400,6 +423,9 @@ function wizardState(saved: SavedWizardV3 | undefined): WizardState {
   w.hints = [...(saved.hints ?? [])];
   if (saved.star) w.star = { ...saved.star };
   if (saved.starBlocks) w.starBlocks = { ...saved.starBlocks };
+  if (saved.dino) w.dino = { ...saved.dino };
+  if (saved.bones) w.bones = saved.bones;
+  if (saved.dinoBlocks) w.dinoBlocks = { ...saved.dinoBlocks };
   return w;
 }
 
@@ -410,6 +436,9 @@ function toSaved(w: WizardState): SavedWizardV3 {
   if (w.hints.length > 0) out.hints = [...w.hints];
   if (w.star) out.star = { ...w.star };
   if (w.starBlocks) out.starBlocks = { ...w.starBlocks };
+  if (w.dino) out.dino = { ...w.dino };
+  if (w.bones) out.bones = w.bones;
+  if (w.dinoBlocks) out.dinoBlocks = { ...w.dinoBlocks };
   return out;
 }
 
@@ -442,15 +471,29 @@ function mergeWizard(next: WizardState, prev: WizardState): WizardState {
     bought: Math.max(next.bought, prev.bought),
     hints: [...next.hints, ...prev.hints.filter(h => !next.hints.includes(h))],
   };
-  if (next.star || prev.star) merged.star = {
-    solved: Math.max(next.star?.solved ?? 0, prev.star?.solved ?? 0),
-    clean: Math.max(next.star?.clean ?? 0, prev.star?.clean ?? 0),
-  };
-  for (const id of STAR_BLOCKS) {
-    const n = Math.max(next.starBlocks?.[id] ?? 0, prev.starBlocks?.[id] ?? 0);
-    if (n > 0) (merged.starBlocks ??= {})[id] = n;
+  for (const key of ['star', 'dino'] as const) {
+    if (next[key] || prev[key]) merged[key] = {
+      solved: Math.max(next[key]?.solved ?? 0, prev[key]?.solved ?? 0),
+      clean: Math.max(next[key]?.clean ?? 0, prev[key]?.clean ?? 0),
+    };
   }
+  const bones = Math.max(next.bones ?? 0, prev.bones ?? 0);
+  if (bones > 0) merged.bones = bones;
+  const starBlocks = mergePrizes(STAR_BLOCKS, next.starBlocks, prev.starBlocks);
+  if (starBlocks) merged.starBlocks = starBlocks;
+  const dinoBlocks = mergePrizes(DINO_BLOCKS, next.dinoBlocks, prev.dinoBlocks);
+  if (dinoBlocks) merged.dinoBlocks = dinoBlocks;
   return merged;
+}
+
+/** The larger lifetime count of each prize. */
+function mergePrizes(ids: readonly number[], a: Record<number, number> = {}, b: Record<number, number> = {}): Record<number, number> | undefined {
+  const out: Record<number, number> = {};
+  for (const id of ids) {
+    const n = Math.max(a[id] ?? 0, b[id] ?? 0);
+    if (n > 0) out[id] = n;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
