@@ -5,6 +5,7 @@ export const VISIT_WORDS = {
   code: 'That code did not fit, or it has run out. Open a new door and try again.',
   camera: 'The camera could not open. A grown-up can check the camera permission and try again.',
   connect: 'The two devices could not connect. Check they are on the same Wi-Fi and try again.',
+  network: 'This browser is not allowed to reach other devices on the Wi-Fi. Allow “Local network” for this game in the browser’s site settings, then try again.',
   save: 'This game could not be saved. Try again before visiting.',
 };
 
@@ -60,6 +61,12 @@ export class VisitPanel {
     this.card.replaceChildren(heading, message);
     this.overlay.classList.remove('visit-rest');
     this.overlay.hidden = false;
+  }
+
+  /** Changes the words of the open message. */
+  say(words: string): void {
+    const message = this.card.querySelector('[role="status"]');
+    if (message) message.textContent = words;
   }
 
   rest(title: string, words: string, portrait?: string): void {

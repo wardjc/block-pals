@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { openVisitDoor, answerVisit } from '../../src/net/rtc';
+import { LISTEN_MS, openVisitDoor, answerVisit } from '../../src/net/rtc';
 import { encodeSignal } from '../../src/net/signalling';
 import { sample } from './sdpSamples';
 
@@ -41,6 +41,9 @@ class Peer extends EventTarget {
     this.iceGatheringState = 'complete';
     this.dispatchEvent(new Event('icegatheringstatechange'));
   }
+  tried: RTCIceCandidateInit[] = [];
+  async addIceCandidate(candidate: RTCIceCandidateInit) { this.tried.push(candidate); }
+  async getStats() { return new Map(); }
   close() { this.connectionState = 'closed'; }
 }
 
@@ -171,4 +174,28 @@ test('a new link that stays failed is given up', async () => {
     await ended;
     expect(peer.connectionState).toBe('closed');
   } finally { rtc.close(); vi.useRealTimers(); }
+});
+
+test('a waiting visitor outlasts a failed link, keeps trying the same device, and stops once it is closed', async () => {
+  vi.useFakeTimers();
+  const { peer, peerFactory } = adapter();
+  const visitor = answerVisit(encodeSignal(sample(), '1'.repeat(32)), peerFactory);
+  const ended = expect(visitor.connected).rejects.toThrow(/closed/);
+  try {
+    await vi.advanceTimersByTimeAsync(1);
+    peer.gathered('answer');
+    await visitor.code;
+    peer.connectionState = 'failed';
+    peer.dispatchEvent(new Event('connectionstatechange'));
+    await vi.advanceTimersByTimeAsync(LISTEN_MS * 15);
+    expect(peer.connectionState).toBe('failed');
+    expect(peer.tried).toHaveLength(15);
+    const address = /^a=candidate:\S+ 1 udp \d+ (\S+) /m.exec(sample().sdp!)![1];
+    expect(peer.tried.every(({ candidate }) => candidate!.split(' ')[4] === address)).toBe(true);
+    expect(new Set(peer.tried.map(({ candidate }) => candidate)).size).toBe(15);
+    visitor.close();
+    await ended;
+    await vi.advanceTimersByTimeAsync(LISTEN_MS * 3);
+    expect(peer.tried).toHaveLength(15);
+  } finally { visitor.close(); vi.useRealTimers(); }
 });
