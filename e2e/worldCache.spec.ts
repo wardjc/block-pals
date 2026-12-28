@@ -25,7 +25,8 @@ test('the second start uses the kept world, with what he built still on top', as
   }, BRICKS);
   const first = await read();
   expect(first.kept).toBe(false);
-  await page.waitForFunction(() => new Promise<boolean>(res => {
+  // expect.poll waits for the answer itself (waitForFunction would take the promise for a yes).
+  await expect.poll(() => page.evaluate(() => new Promise<boolean>(res => {
     const q = indexedDB.open('blockpals-world', 1);
     q.onupgradeneeded = () => q.result.createObjectStore('world');
     q.onsuccess = () => {
@@ -33,7 +34,7 @@ test('the second start uses the kept world, with what he built still on top', as
       g.onsuccess = () => { q.result.close(); res(g.result !== undefined); };
     };
     q.onerror = () => res(false);
-  }), null, { timeout: 40_000, polling: 1000 });
+  })), { timeout: 40_000, intervals: [1000] }).toBe(true);
 
   await ready(page);
   const second = await read();
