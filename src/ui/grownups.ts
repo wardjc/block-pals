@@ -7,9 +7,12 @@ import { saveMapping, type ButtonMapping } from '../input/mapping';
 import { createTransferSection } from './transferSection';
 import { VIEW_SETTINGS, type ViewSetting } from '../render/viewDistance';
 import { saveViewSetting } from '../render/viewSetting';
+import { MUSIC_SETTINGS, saveMusicSetting, type MusicSetting } from '../audio/musicSetting';
 import { SPEED_PLACES, type SpeedPlace, type SpeedReport } from '../game/speedLog';
 
 const VIEW_LABELS: Record<ViewSetting, string> = { auto: 'Auto', near: 'Near', medium: 'Medium', far: 'Far' };
+
+const MUSIC_LABELS: Record<MusicSetting, string> = { off: 'Off', quiet: 'Quiet', normal: 'Normal' };
 
 const PLACE_LABELS: Record<SpeedPlace, string> = { home: 'Home', islands: 'Sky islands', town: 'Dinosaur town' };
 
@@ -47,6 +50,9 @@ export interface GrownUpsDeps {
   /** The grown-ups' "View distance" choice (stored by the panel under blockpals.view.v1). */
   getViewSetting?(): ViewSetting;
   onViewSettingSaved?(s: ViewSetting): void;
+  /** The grown-ups' "Music" choice (stored by the panel under blockpals.music.v1). */
+  getMusicSetting?(): MusicSetting;
+  onMusicSettingSaved?(s: MusicSetting): void;
   changeCharacter?: { portrait(): string; open(): void };
   playTogether?(role: 'door' | 'visit'): void;
   /** How smoothly the last half minute of play ran in each place, and the size of the picture drawn. */
@@ -301,6 +307,32 @@ export class GrownUps {
     }
     card.appendChild(sel);
     mark();
+
+    card.appendChild(el('h3', 'gu-sub', 'Music'));
+    card.appendChild(el('p', 'gu-note', 'Gentle background music, quieter still while anyone is talking'));
+    const tunes = el('div', 'gu-options gu-music');
+    const markMusic = (): void => {
+      const current = this.deps.getMusicSetting?.() ?? 'quiet';
+      tunes.querySelectorAll('button').forEach(b => {
+        const on = b.dataset.music === current;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    };
+    for (const m of MUSIC_SETTINGS) {
+      const label = MUSIC_LABELS[m];
+      const b = el('button', 'gu-opt', label);
+      b.dataset.music = m;
+      b.setAttribute('aria-label', `Music: ${label}`);
+      b.addEventListener('click', () => {
+        saveMusicSetting(this.deps.storage, m);
+        this.deps.onMusicSettingSaved?.(m);
+        markMusic();
+      });
+      tunes.appendChild(b);
+    }
+    card.appendChild(tunes);
+    markMusic();
 
     card.appendChild(el('h3', 'gu-sub', 'View distance'));
     card.appendChild(el('p', 'gu-note', 'How far he can see (Auto adjusts to the tablet)'));

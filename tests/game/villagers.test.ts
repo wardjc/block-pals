@@ -57,6 +57,16 @@ describe('favourites (data only)', () => {
 });
 
 describe('GreetTracker', () => {
+  it('knows who has said hello: a skipped hello is still waiting', () => {
+    const g = new GreetTracker(() => 100_000);
+    expect(g.hasGreeted('bramble')).toBe(false);
+    g.skipCurrent(inside('bakery'), houses);
+    expect(g.hasGreeted('bramble')).toBe(false);
+    expect(g.update(inside('shop'), houses, false)).toBe('pebble');
+    expect(g.hasGreeted('pebble')).toBe(true);
+    expect(g.hasGreeted('bramble')).toBe(false);
+  });
+
   const make = () => {
     let t = 0;
     return { g: new GreetTracker(() => t), set: (v: number) => { t = v; } };

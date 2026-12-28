@@ -1,3 +1,4 @@
+import { COMPANION_LINES } from './companions.ts';
 import { DINO_NUMBER_MAX, FOSSIL_LINES, dinoPhraseTexts } from './dinoWords.ts';
 import { factLines } from './facts.ts';
 import { LINES } from './lines.ts';
@@ -10,7 +11,7 @@ import { WIZARD_LINES, numberQuestionPart, wizardPartTexts, wizardQuestionTexts 
  * The voice exporter and the clip tests both read this, so a new line cannot be forgotten.
  */
 export function spokenLines(): Record<string, string[]> {
-  const out: Record<string, string[]> = { pip: [...new Set([...Object.values(LINES).flat(), ...factLines(), ...NEWS.map(n => n.line)])] };
+  const out: Record<string, string[]> = { pip: [...new Set([...Object.values(LINES).flat(), ...factLines(), ...NEWS.map(n => n.line), ...Object.values(COMPANION_LINES).map(c => c.line)])] };
   for (const v of [...VILLAGERS, ...TOWNSFOLK]) {
     const own = [...(out[v.speaker] ?? []), ...VILLAGER_LINES[v.id]];
     if (v.id === 'fern') own.push(...FERN_LINES.seedGift, ...FERN_LINES.moreSeeds);

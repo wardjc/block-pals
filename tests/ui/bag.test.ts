@@ -131,3 +131,24 @@ describe('the change-character picture', () => {
     expect(select).not.toHaveBeenCalled();
   });
 });
+
+describe('the change-companion picture', () => {
+  test('sits beside his own picture, shows the current companion and opens the choices', () => {
+    const hero = vi.fn();
+    const companion = vi.fn();
+    const tray = new BagTray(document.body, {
+      stacks: () => [], iconFor: () => '', select: () => {}, onOpenChange: () => {},
+      hero: { portrait: () => 'data:,hero', change: hero },
+      companion: { portrait: () => 'data:,friend', change: companion },
+    });
+    tray.open();
+    const button = [...document.querySelectorAll<HTMLButtonElement>('.bag-companion')].at(-1)!;
+    expect(button.getAttribute('aria-label')).toBe('Change companion');
+    expect(button.querySelector('img')!.getAttribute('src')).toBe('data:,friend');
+    tray.padMove(1);
+    tray.padSelect();
+    expect(companion).toHaveBeenCalledTimes(1);
+    expect(hero).not.toHaveBeenCalled();
+    expect(tray.isOpen).toBe(false);
+  });
+});

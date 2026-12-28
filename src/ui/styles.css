@@ -548,6 +548,8 @@ html, body {
 .gu-speed small { font-size: 13px; color: #445; }
 .gu-view { gap: 12px; }
 .gu-view .gu-opt { flex: 1 1 88px; min-width: 88px; min-height: 88px; }
+.gu-music { gap: 12px; }
+.gu-music .gu-opt { flex: 1 1 88px; }
 .gu-action { display: block; margin: 12px 8px 0 0; min-height: 88px; padding: 0 24px; border: 0; border-radius: 12px; background: #e6ebf5; font-size: 16px; cursor: pointer; }
 .gu-confirm .gu-action { display: inline-block; }
 .gu-danger { background: #f3c3be; }
@@ -1156,6 +1158,15 @@ html, body {
 .bag-hero { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 88px; height: 88px; padding: 4px; border: 4px solid #5a3018; border-radius: 22px; background: #ffe2a8; cursor: pointer; }
 .bag-hero img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .bag-hero.focus, .bag-hero:focus-visible { outline: 5px solid #fff3c4; }
+/* His companion's picture, right beside his own. */
+.bag-companion { position: absolute; left: 108px; top: 50%; transform: translateY(-50%); width: 88px; height: 88px; padding: 4px; border: 4px solid #5a3018; border-radius: 22px; background: #d8f0c0; cursor: pointer; }
+.bag-companion img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.bag-companion.focus, .bag-companion:focus-visible { outline: 5px solid #fff3c4; }
+
+/* Five pictures: three, then two centred below. */
+.companion-picker .hero-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.companion-picker .hero-card { grid-column: span 2; }
+.companion-picker .hero-card:nth-child(4) { grid-column: 2 / span 2; }
 
 /* "Find out": a magnifying glass in the backpack's header opens a big picture card with the name and a fact. */
 .bag-find { position: absolute; right: 100px; top: 50%; transform: translateY(-50%); width: 88px; height: 88px; padding: 6px; border: 4px solid #5a3018; border-radius: 22px; background: #bfe8ff; cursor: pointer; }
@@ -1218,7 +1229,13 @@ html, body {
 }
 @media (max-width: 480px) {
   .bag-header .backpack-picture { display: none; }
-  .bag-find { right: auto; left: 50%; transform: translate(-50%, -50%); }
+  /* Four full-size buttons do not fit one narrow row: two rows, two at each end. */
+  .bag-header { min-height: 188px; }
+  .bag-header .bag-hero, .bag-header .bag-companion, .bag-header .bag-find, .bag-header .bag-close { transform: none; }
+  .bag-header .bag-hero { left: 0; top: 2px; }
+  .bag-header .bag-companion { left: 0; top: 96px; }
+  .bag-header .bag-close { top: 2px; }
+  .bag-header .bag-find { right: 0; top: 96px; }
   .fact-card { padding: 14px 10px 14px; gap: 10px; }
   .fact-pic-wrap { width: 130px; height: 130px; }
   .fact-pic { width: 100px; height: 100px; }
