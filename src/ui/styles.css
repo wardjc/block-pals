@@ -1382,6 +1382,8 @@ html, body {
 .shop-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; width: 150px; min-height: 160px; padding: 10px 4px; border: 6px solid transparent; border-radius: 26px; background: #fffdf4; box-shadow: 0 6px 0 #d8c79a; }
 .shop-card.picked { border-color: #ff9d00; background: #fff3c4; }
 .shop-goods { display: flex; align-items: center; justify-content: center; gap: 6px; }
+/* On a card the number sits under the picture, so ten dots have room. */
+.shop-card .shop-goods { flex-direction: column; gap: 4px; }
 .shop-pic { display: block; width: 68px; height: 68px; pointer-events: none; }
 img.shop-pic { image-rendering: pixelated; }
 .shop-pic > svg { width: 100%; height: 100%; }
@@ -1411,7 +1413,9 @@ img.shop-pic { image-rendering: pixelated; }
   .shop-close { top: 8px; right: 8px; width: 88px; height: 88px; }
   .shop-grid { gap: 8px; }
   .shop-card { width: 106px; min-height: 126px; padding: 6px 2px; gap: 4px; }
-  .shop-card .shop-pic { width: 52px; height: 52px; }
+  .shop-card .shop-pic { width: 48px; height: 48px; }
+  .shop-card .wiz-digit { font-size: 26px; }
+  .shop-card .wiz-dots i { width: 8px; height: 8px; }
   .shop-bar { min-height: 108px; gap: 8px; padding: 8px; }
   .shop-bar .shop-pic { width: 44px; height: 44px; }
   .shop-bar .shop-arrow { display: none; }

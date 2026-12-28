@@ -16,20 +16,35 @@ const dbg = <T>(page: Page, fn: (d: ShopDbg, a: string) => T, arg = ''): Promise
     [fn.toString(), arg] as const) as Promise<T>;
 const bag = (page: Page) => dbg(page, d => Object.fromEntries(d.bag().map(s => [s.id, s.count])));
 
-/** Stands him inside the shopkeeper's house, two or so blocks off, and taps the shopkeeper. */
-async function visit(page: Page, shop: string, house: string): Promise<void> {
-  const inside: Cell = await dbg(page, (d, h) => d.village().houses.find(o => o.id === h)!.doorInside, house);
-  await page.evaluate(([x, y, z, s]) => {
+/** Turns the camera to the shopkeeper and gives the screen point of their middle, checked to pick them. */
+async function lookAt(page: Page, shop: string): Promise<{ x: number; y: number }> {
+  await page.evaluate(s => {
     const d = window.__debug as unknown as ShopDbg;
-    d.teleport((x as number) + 0.5, y as number, (z as number) + 0.5);
-    const at = d.shop().position(s as string);
-    d.setCamera(Math.atan2(at.x - ((x as number) + 0.5), at.z - ((z as number) + 0.5)), 0.5);
-  }, [...inside, shop] as const);
+    const at = d.shop().position(s), me = d.playerPos();
+    d.setCamera(Math.atan2(at.x - me.x, at.z - me.z), 0.5);
+  }, shop);
   await frames(page, 30);
   const p = (await dbg(page, (d, s) => d.shop().screenOf(s), shop))!;
   expect(await dbg(page, (d, a) => { const [x, y] = a.split(','); return d.entityAt(Number(x), Number(y)); }, `${p.x},${p.y}`))
     .toEqual({ type: 'shop', id: shop === 'bramble' ? 0 : 1 });
-  await page.touchscreen.tap(p.x, p.y);
+  return p;
+}
+
+/** From the doorway a tap walks him over; a tap from close opens the shop. */
+async function visit(page: Page, shop: string, house: string): Promise<void> {
+  const inside: Cell = await dbg(page, (d, h) => d.village().houses.find(o => o.id === h)!.doorInside, house);
+  await page.evaluate(([x, y, z]) => (window.__debug as unknown as ShopDbg).teleport(x + 0.5, y, z + 0.5), inside);
+  const far = await lookAt(page, shop);
+  await page.touchscreen.tap(far.x, far.y);
+  await expect.poll(() => page.evaluate(s => {
+    const d = window.__debug as unknown as ShopDbg;
+    const at = d.shop().position(s), me = d.playerPos();
+    return Math.hypot(at.x - me.x, at.z - me.z);
+  }, shop), { timeout: 30_000 }).toBeLessThan(2.6);
+  expect(await dbg(page, d => d.shop().isOpen)).toBe(false);
+  await page.waitForTimeout(600); // he has stopped, and the tap debounce has passed
+  const near = await lookAt(page, shop);
+  await page.touchscreen.tap(near.x, near.y);
   await expect.poll(() => dbg(page, d => d.shop().isOpen)).toBe(true);
   await page.waitForTimeout(500); // past the opening tap's own click
 }
@@ -40,6 +55,7 @@ async function tapEl(page: Page, selector: string): Promise<void> {
 }
 
 test('sell, buy, reload: the bag is just as it was', async ({ page }) => {
+  test.setTimeout(150_000); // two walks and a reload on a slow machine
   await ready(page);
   await dbg(page, d => { d.giveItem(108, 2); d.giveItem(2, 25); });
 
@@ -69,6 +85,7 @@ test('sell, buy, reload: the bag is just as it was', async ({ page }) => {
 
   const before = await bag(page);
   await page.reload();
-  await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug);
-  await expect.poll(() => bag(page)).toEqual(before);
+  await page.waitForFunction(() => !!(window as unknown as { __debug?: unknown }).__debug, undefined, { timeout: 40_000 });
+  await frames(page, 10);
+  await expect.poll(() => bag(page), { timeout: 30_000 }).toEqual(before);
 });
