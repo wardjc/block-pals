@@ -1229,11 +1229,13 @@ html, body {
 }
 @media (max-width: 480px) {
   .bag-header .backpack-picture { display: none; }
-  /* Four buttons share a narrow header: smaller, two at each end. */
-  .bag-header .bag-hero, .bag-header .bag-companion, .bag-header .bag-find, .bag-header .bag-close { width: 64px; height: 64px; }
-  .bag-header .bag-hero { left: 0; }
-  .bag-header .bag-companion { left: 68px; }
-  .bag-header .bag-find { right: 68px; }
+  /* Four full-size buttons do not fit one narrow row: two rows, two at each end. */
+  .bag-header { min-height: 188px; }
+  .bag-header .bag-hero, .bag-header .bag-companion, .bag-header .bag-find, .bag-header .bag-close { transform: none; }
+  .bag-header .bag-hero { left: 0; top: 2px; }
+  .bag-header .bag-companion { left: 0; top: 96px; }
+  .bag-header .bag-close { top: 2px; }
+  .bag-header .bag-find { right: 0; top: 96px; }
   .fact-card { padding: 14px 10px 14px; gap: 10px; }
   .fact-pic-wrap { width: 130px; height: 130px; }
   .fact-pic { width: 100px; height: 100px; }

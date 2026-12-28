@@ -1,23 +1,98 @@
 {
+ "bramble/1793a53c8bdf": {
+  "file": "bramble/1793a53c8bdf.ogg",
+  "text": "You need five more coins for that.",
+  "duration": 2.18
+ },
+ "bramble/22448f051dfd": {
+  "file": "bramble/22448f051dfd.ogg",
+  "text": "Cake costs six coins.",
+  "duration": 2.03
+ },
  "bramble/250cea9715a9": {
   "file": "bramble/250cea9715a9.ogg",
   "text": "Welcome! My favourite place is the kitchen.",
   "duration": 3.32
+ },
+ "bramble/2c5ce82b0345": {
+  "file": "bramble/2c5ce82b0345.ogg",
+  "text": "What would you like from my bakery?",
+  "duration": 1.79
+ },
+ "bramble/2ddd2a6c565d": {
+  "file": "bramble/2ddd2a6c565d.ogg",
+  "text": "You need three more coins for that.",
+  "duration": 2.05
  },
  "bramble/36e6a67e09e1": {
   "file": "bramble/36e6a67e09e1.ogg",
   "text": "Hello there! A wooden spoon is my favourite tool.",
   "duration": 3.81
  },
+ "bramble/378cd4f2efa3": {
+  "file": "bramble/378cd4f2efa3.ogg",
+  "text": "A biscuit costs three coins.",
+  "duration": 2.09
+ },
+ "bramble/37ec65fb36a5": {
+  "file": "bramble/37ec65fb36a5.ogg",
+  "text": "Here are three coins, just for you, neighbour.",
+  "duration": 2.82
+ },
+ "bramble/3962bf5f96f7": {
+  "file": "bramble/3962bf5f96f7.ogg",
+  "text": "I pay one coin for an apple.",
+  "duration": 1.92
+ },
  "bramble/46b61bc8e5cf": {
   "file": "bramble/46b61bc8e5cf.ogg",
   "text": "Hello, friend. I love to stir a big pot.",
   "duration": 3.69
  },
+ "bramble/4765d89fedc1": {
+  "file": "bramble/4765d89fedc1.ogg",
+  "text": "You need six more coins for that.",
+  "duration": 2.01
+ },
  "bramble/542c322fbed8": {
   "file": "bramble/542c322fbed8.ogg",
   "text": "Hello, friend. You can come in.",
   "duration": 2.9
+ },
+ "bramble/5490da0242c2": {
+  "file": "bramble/5490da0242c2.ogg",
+  "text": "You need two more coins for that.",
+  "duration": 1.83
+ },
+ "bramble/779c97c73f7b": {
+  "file": "bramble/779c97c73f7b.ogg",
+  "text": "I pay one coin for a carrot.",
+  "duration": 2.07
+ },
+ "bramble/7949b8a69c61": {
+  "file": "bramble/7949b8a69c61.ogg",
+  "text": "Bread costs two coins.",
+  "duration": 1.77
+ },
+ "bramble/8031ec934280": {
+  "file": "bramble/8031ec934280.ogg",
+  "text": "You have plenty of those already, neighbour.",
+  "duration": 2.41
+ },
+ "bramble/8062f39131fb": {
+  "file": "bramble/8062f39131fb.ogg",
+  "text": "You have lots of coins. Spend some first.",
+  "duration": 3.33
+ },
+ "bramble/859b652ef376": {
+  "file": "bramble/859b652ef376.ogg",
+  "text": "I pay two coins for an egg.",
+  "duration": 1.96
+ },
+ "bramble/9adc59991835": {
+  "file": "bramble/9adc59991835.ogg",
+  "text": "My bakery is a shop now. Come and see.",
+  "duration": 3.31
  },
  "bramble/a25c54fd91ff": {
   "file": "bramble/a25c54fd91ff.ogg",
@@ -29,15 +104,60 @@
   "text": "Hello, neighbour! Welcome to my bakery.",
   "duration": 3.0
  },
+ "bramble/a91df34973cb": {
+  "file": "bramble/a91df34973cb.ogg",
+  "text": "What food have you got for me?",
+  "duration": 1.79
+ },
  "bramble/aee11818538a": {
   "file": "bramble/aee11818538a.ogg",
   "text": "Hello, neighbour! I am Biscuit the cook.",
   "duration": 2.95
  },
+ "bramble/c0efd0e851d1": {
+  "file": "bramble/c0efd0e851d1.ogg",
+  "text": "Here you are. Enjoy it, neighbour.",
+  "duration": 2.69
+ },
+ "bramble/ce293ca18d9a": {
+  "file": "bramble/ce293ca18d9a.ogg",
+  "text": "Bring me food from your farm, and I will pay.",
+  "duration": 2.82
+ },
+ "bramble/dd12b2593a84": {
+  "file": "bramble/dd12b2593a84.ogg",
+  "text": "Thank you, neighbour. Here are your coins.",
+  "duration": 2.99
+ },
+ "bramble/e3083b3432a9": {
+  "file": "bramble/e3083b3432a9.ogg",
+  "text": "You need one more coin for that.",
+  "duration": 1.81
+ },
+ "bramble/f10b3f5b9df1": {
+  "file": "bramble/f10b3f5b9df1.ogg",
+  "text": "I pay two coins for milk.",
+  "duration": 1.79
+ },
+ "bramble/f143a82921cb": {
+  "file": "bramble/f143a82921cb.ogg",
+  "text": "I pay one coin for wheat.",
+  "duration": 1.83
+ },
+ "bramble/fb93f1768469": {
+  "file": "bramble/fb93f1768469.ogg",
+  "text": "You need four more coins for that.",
+  "duration": 2.01
+ },
  "bramble/fca2e606075b": {
   "file": "bramble/fca2e606075b.ogg",
   "text": "My floury hat wobbles when I laugh!",
   "duration": 2.43
+ },
+ "bramble/ff7759887e4e": {
+  "file": "bramble/ff7759887e4e.ogg",
+  "text": "I pay one coin for a potato.",
+  "duration": 2.41
  },
  "fern/1d515d6e5fb8": {
   "file": "fern/1d515d6e5fb8.ogg",
@@ -1509,15 +1629,100 @@
   "text": "Hello, dear. Come in and sit down.",
   "duration": 3.95
  },
+ "pebble/09787713d262": {
+  "file": "pebble/09787713d262.ogg",
+  "text": "Here you are, friend. Happy building.",
+  "duration": 3.42
+ },
+ "pebble/0d36366cf634": {
+  "file": "pebble/0d36366cf634.ogg",
+  "text": "I pay one coin for ten stone blocks.",
+  "duration": 2.47
+ },
+ "pebble/1793a53c8bdf": {
+  "file": "pebble/1793a53c8bdf.ogg",
+  "text": "You need five more coins for that.",
+  "duration": 2.24
+ },
+ "pebble/1c68cba11c49": {
+  "file": "pebble/1c68cba11c49.ogg",
+  "text": "Bring me ten spare blocks, and I will pay.",
+  "duration": 2.6
+ },
+ "pebble/1cb45faee9aa": {
+  "file": "pebble/1cb45faee9aa.ogg",
+  "text": "I pay one coin for ten planks.",
+  "duration": 2.18
+ },
  "pebble/1d250cb420f1": {
   "file": "pebble/1d250cb420f1.ogg",
   "text": "Welcome to my shop, friend.",
   "duration": 1.96
  },
+ "pebble/21243b917042": {
+  "file": "pebble/21243b917042.ogg",
+  "text": "Four glass blocks cost two coins.",
+  "duration": 2.33
+ },
+ "pebble/29853af5d676": {
+  "file": "pebble/29853af5d676.ogg",
+  "text": "Four white wool blocks cost three coins.",
+  "duration": 2.54
+ },
+ "pebble/2ddd2a6c565d": {
+  "file": "pebble/2ddd2a6c565d.ogg",
+  "text": "You need three more coins for that.",
+  "duration": 2.22
+ },
+ "pebble/2fbebdeadd5e": {
+  "file": "pebble/2fbebdeadd5e.ogg",
+  "text": "My shop is open now. Come and see, friend.",
+  "duration": 3.97
+ },
+ "pebble/41145b9ce88a": {
+  "file": "pebble/41145b9ce88a.ogg",
+  "text": "Your coins are full up. Spend some first, friend.",
+  "duration": 4.08
+ },
+ "pebble/43642c221586": {
+  "file": "pebble/43642c221586.ogg",
+  "text": "Four blue wool blocks cost four coins.",
+  "duration": 2.5
+ },
+ "pebble/4765d89fedc1": {
+  "file": "pebble/4765d89fedc1.ogg",
+  "text": "You need six more coins for that.",
+  "duration": 2.15
+ },
+ "pebble/5490da0242c2": {
+  "file": "pebble/5490da0242c2.ogg",
+  "text": "You need two more coins for that.",
+  "duration": 2.05
+ },
+ "pebble/560b2e097c6b": {
+  "file": "pebble/560b2e097c6b.ogg",
+  "text": "Four lamps cost six coins.",
+  "duration": 2.15
+ },
  "pebble/580dd1359b6b": {
   "file": "pebble/580dd1359b6b.ogg",
   "text": "Hello, neighbour! I am Dot the painter.",
   "duration": 3.51
+ },
+ "pebble/5cb1251e024b": {
+  "file": "pebble/5cb1251e024b.ogg",
+  "text": "Which blocks would you like, friend?",
+  "duration": 2.07
+ },
+ "pebble/68cb3860f5e5": {
+  "file": "pebble/68cb3860f5e5.ogg",
+  "text": "Have you any spare blocks for me?",
+  "duration": 1.98
+ },
+ "pebble/719ce3eca222": {
+  "file": "pebble/719ce3eca222.ogg",
+  "text": "I pay one coin for ten dirt blocks.",
+  "duration": 2.43
  },
  "pebble/802e90ad85f3": {
   "file": "pebble/802e90ad85f3.ogg",
@@ -1529,25 +1734,70 @@
   "text": "Welcome, friend. I love to paint.",
   "duration": 3.39
  },
+ "pebble/8f79ff024872": {
+  "file": "pebble/8f79ff024872.ogg",
+  "text": "I pay one coin for ten sand blocks.",
+  "duration": 2.47
+ },
  "pebble/a980fa9a81c7": {
   "file": "pebble/a980fa9a81c7.ogg",
   "text": "Hello! A dab of colour makes me smile.",
   "duration": 3.44
+ },
+ "pebble/bdf050869d73": {
+  "file": "pebble/bdf050869d73.ogg",
+  "text": "Four brick blocks cost four coins.",
+  "duration": 2.28
  },
  "pebble/bf123ce8dd30": {
   "file": "pebble/bf123ce8dd30.ogg",
   "text": "Hello there, friend. My moustache says hello too.",
   "duration": 4.2
  },
+ "pebble/c137c610c5d1": {
+  "file": "pebble/c137c610c5d1.ogg",
+  "text": "Four red wool blocks cost four coins.",
+  "duration": 2.54
+ },
+ "pebble/d4c81ac222fd": {
+  "file": "pebble/d4c81ac222fd.ogg",
+  "text": "You have plenty of those already, friend.",
+  "duration": 2.56
+ },
+ "pebble/d6f916ba28c8": {
+  "file": "pebble/d6f916ba28c8.ogg",
+  "text": "Four yellow wool blocks cost four coins.",
+  "duration": 2.58
+ },
+ "pebble/e3083b3432a9": {
+  "file": "pebble/e3083b3432a9.ogg",
+  "text": "You need one more coin for that.",
+  "duration": 2.09
+ },
+ "pebble/e55dc6276dc3": {
+  "file": "pebble/e55dc6276dc3.ogg",
+  "text": "Thank you, friend. Here is your coin.",
+  "duration": 3.56
+ },
  "pebble/ea2c19c3dcdf": {
   "file": "pebble/ea2c19c3dcdf.ogg",
   "text": "Hello there! I like mixing my own colours.",
   "duration": 3.55
  },
+ "pebble/fb93f1768469": {
+  "file": "pebble/fb93f1768469.ogg",
+  "text": "You need four more coins for that.",
+  "duration": 2.18
+ },
  "pebble/fc574ac93258": {
   "file": "pebble/fc574ac93258.ogg",
   "text": "Hello, neighbour! I am Captain Pebble.",
   "duration": 3.4
+ },
+ "pebble/fd45ae0306df": {
+  "file": "pebble/fd45ae0306df.ogg",
+  "text": "I pay one coin for ten wood blocks.",
+  "duration": 2.41
  },
  "pip/008ca767302a": {
   "file": "pip/008ca767302a.ogg",
@@ -1753,6 +2003,11 @@
   "file": "pip/208b785f7661.ogg",
   "text": "Diamond. Most diamonds formed deep under the ground, long, long ago. Volcanoes carried them up near the top.",
   "duration": 7.32
+ },
+ "pip/20ad42b39117": {
+  "file": "pip/20ad42b39117.ogg",
+  "text": "Coin. Coins are small pieces of metal used to buy things. People have used coins for thousands of years.",
+  "duration": 7.24
  },
  "pip/22058c646fd9": {
   "file": "pip/22058c646fd9.ogg",
@@ -1979,6 +2234,11 @@
   "text": "Look, someone small and sulky has wobbled onto the farm.",
   "duration": 3.16
  },
+ "pip/3f594576448c": {
+  "file": "pip/3f594576448c.ogg",
+  "text": "Lovely bread! Thank you for sharing.",
+  "duration": 2.75
+ },
  "pip/402babc2e8f1": {
   "file": "pip/402babc2e8f1.ogg",
   "text": "Shall we get some wood? Let's find a tree!",
@@ -1998,6 +2258,11 @@
   "file": "pip/41b819d836ec.ogg",
   "text": "There's a sulky one by the plants.",
   "duration": 1.83
+ },
+ "pip/41de33f55b23": {
+  "file": "pip/41de33f55b23.ogg",
+  "text": "Crunch! What a good biscuit!",
+  "duration": 2.24
  },
  "pip/426bb2ca9951": {
   "file": "pip/426bb2ca9951.ogg",
@@ -2154,6 +2419,11 @@
   "text": "Shall we plant our seeds?",
   "duration": 1.57
  },
+ "pip/5a4a7ffd57b2": {
+  "file": "pip/5a4a7ffd57b2.ogg",
+  "text": "That bread was lovely and soft!",
+  "duration": 1.75
+ },
  "pip/5b06065e2651": {
   "file": "pip/5b06065e2651.ogg",
   "text": "Time for a little rest! Wiggle your toes!",
@@ -2168,6 +2438,11 @@
   "file": "pip/5c1138a6e6a9.ogg",
   "text": "Look what was in the chest.",
   "duration": 1.59
+ },
+ "pip/5dbf137f4c5e": {
+  "file": "pip/5dbf137f4c5e.ogg",
+  "text": "Biscuit. Biscuits are small flat bakes. They go crisp as they cool down.",
+  "duration": 5.53
  },
  "pip/5dd34dbe6357": {
   "file": "pip/5dd34dbe6357.ogg",
@@ -2188,6 +2463,11 @@
   "file": "pip/5f476bd09843.ogg",
   "text": "Lamp. A lamp makes light so we can see in the dark. Many lamps use electricity.",
   "duration": 6.01
+ },
+ "pip/5f4ecc4ff0d2": {
+  "file": "pip/5f4ecc4ff0d2.ogg",
+  "text": "Bread. Bread is made from flour and water, then baked. Yeast makes tiny bubbles that help it rise.",
+  "duration": 6.9
  },
  "pip/5fac825f4e43": {
   "file": "pip/5fac825f4e43.ogg",
@@ -2289,6 +2569,11 @@
   "text": "What a bright, sparkly cave!",
   "duration": 1.57
  },
+ "pip/6fa4192898a0": {
+  "file": "pip/6fa4192898a0.ogg",
+  "text": "Cake. Cake is often made with flour, eggs, butter and sugar. The mixture goes soft and fluffy in the oven.",
+  "duration": 7.06
+ },
  "pip/6faf1635185f": {
   "file": "pip/6faf1635185f.ogg",
   "text": "Stone. Stone is rock. Many rocks form when melted rock cools down and goes hard.",
@@ -2349,6 +2634,11 @@
   "text": "Shall we go and meet our neighbours?",
   "duration": 1.95
  },
+ "pip/7963505e2adb": {
+  "file": "pip/7963505e2adb.ogg",
+  "text": "That cake looked very tasty!",
+  "duration": 1.73
+ },
  "pip/796c0027e53f": {
   "file": "pip/796c0027e53f.ogg",
   "text": "It wants to stay and be your friend.",
@@ -2373,6 +2663,11 @@
   "file": "pip/7b9cb9bae287.ogg",
   "text": "This little dinosaur is happy to meet you!",
   "duration": 2.44
+ },
+ "pip/7bfed8303e1a": {
+  "file": "pip/7bfed8303e1a.ogg",
+  "text": "What a good bit of bread!",
+  "duration": 1.43
  },
  "pip/7c58b97cf8f2": {
   "file": "pip/7c58b97cf8f2.ogg",
@@ -2424,6 +2719,11 @@
   "text": "Wow, lots of those! Let's build with them.",
   "duration": 3.11
  },
+ "pip/84cf5148619a": {
+  "file": "pip/84cf5148619a.ogg",
+  "text": "That was a crunchy biscuit!",
+  "duration": 1.59
+ },
  "pip/84ed015f46cf": {
   "file": "pip/84ed015f46cf.ogg",
   "text": "A gem! Well spotted.",
@@ -2448,6 +2748,11 @@
   "file": "pip/8b60ffde4469.ogg",
   "text": "Trees have wood. Shall we look for one?",
   "duration": 2.95
+ },
+ "pip/8bfa9fd5041c": {
+  "file": "pip/8bfa9fd5041c.ogg",
+  "text": "A biscuit is a lovely little treat!",
+  "duration": 2.15
  },
  "pip/8c247861b9c5": {
   "file": "pip/8c247861b9c5.ogg",
@@ -2899,6 +3204,11 @@
   "text": "I wonder what is under the ground. Let's dig!",
   "duration": 3.21
  },
+ "pip/d0ed82ec8f19": {
+  "file": "pip/d0ed82ec8f19.ogg",
+  "text": "Fresh bread is so tasty!",
+  "duration": 1.63
+ },
  "pip/d13d421f42c2": {
   "file": "pip/d13d421f42c2.ogg",
   "text": "So many things glow here. How pretty!",
@@ -2918,6 +3228,11 @@
   "file": "pip/d387fd658afd.ogg",
   "text": "Such a cosy old hideout. We can build here.",
   "duration": 3.61
+ },
+ "pip/d39a2a085ce5": {
+  "file": "pip/d39a2a085ce5.ogg",
+  "text": "A slice of cake, how lovely!",
+  "duration": 1.71
  },
  "pip/d42f7c50faba": {
   "file": "pip/d42f7c50faba.ogg",
@@ -3004,6 +3319,11 @@
   "text": "That's a bit tricky. Shall we go round?",
   "duration": 3.07
  },
+ "pip/e359d23869b2": {
+  "file": "pip/e359d23869b2.ogg",
+  "text": "What a sweet treat that was!",
+  "duration": 1.63
+ },
  "pip/e3b8f607be8b": {
   "file": "pip/e3b8f607be8b.ogg",
   "text": "A plant is ready. Press and hold to pick it!",
@@ -3048,6 +3368,11 @@
   "file": "pip/ea4c42878c19.ogg",
   "text": "Treasure for your bag!",
   "duration": 1.31
+ },
+ "pip/ead55033504c": {
+  "file": "pip/ead55033504c.ogg",
+  "text": "That biscuit went down well!",
+  "duration": 1.61
  },
  "pip/ed29850853f5": {
   "file": "pip/ed29850853f5.ogg",
@@ -3109,6 +3434,11 @@
   "text": "Let's stretch up high! Reach for the sky!",
   "duration": 2.93
  },
+ "pip/f482c2f76862": {
+  "file": "pip/f482c2f76862.ogg",
+  "text": "Open your backpack to choose who walks with you.",
+  "duration": 2.54
+ },
  "pip/f60edfe42e84": {
   "file": "pip/f60edfe42e84.ogg",
   "text": "Glass. Glass is made by heating sand until it melts. As it cools it sets hard, and you can see through it.",
@@ -3133,6 +3463,11 @@
   "file": "pip/f835591fcd22.ogg",
   "text": "Let's win star blocks from Orlo. They make the stars shine!",
   "duration": 3.85
+ },
+ "pip/f86e8ba45371": {
+  "file": "pip/f86e8ba45371.ogg",
+  "text": "Cake! What a lovely treat!",
+  "duration": 2.3
  },
  "pip/f8b5f7751934": {
   "file": "pip/f8b5f7751934.ogg",
