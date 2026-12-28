@@ -27,8 +27,9 @@ describe('villagers', () => {
   it('four British variants per villager, short, with no cheers and no promises', () => {
     for (const v of [...VILLAGERS, ...TOWNSFOLK]) {
       const lines = VILLAGER_LINES[v.id];
-      expect(lines).toHaveLength(4);
-      expect(new Set(lines).size).toBe(4);
+      const count = v.id === 'willow' ? 5 : 4; // hers includes the wool hint
+      expect(lines).toHaveLength(count);
+      expect(new Set(lines).size).toBe(count);
       for (const l of lines) {
         expect(l.split(/\s+/).length).toBeLessThanOrEqual(12);
         expect(l).toMatch(/[.!?]$/);
@@ -45,7 +46,7 @@ describe('villagers', () => {
   it('every line has a clip key for its own speaker', () => {
     const keys = new Set<string>();
     for (const v of [...VILLAGERS, ...TOWNSFOLK]) for (const l of VILLAGER_LINES[v.id]) keys.add(clipKey(v.speaker, l));
-    expect(keys.size).toBe(32);
+    expect(keys.size).toBe(33);
   });
 });
 
