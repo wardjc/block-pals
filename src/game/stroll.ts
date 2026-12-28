@@ -198,7 +198,10 @@ export class VillageStroll {
     for (let i = 0; i < 8; i++) {
       const angle = this.rng() * Math.PI * 2;
       const c: Cell = [Math.floor(p.x + Math.sin(angle) * 3), Math.floor(p.y + 0.01), Math.floor(p.z + Math.cos(angle) * 3)];
-      if (s.allowed(c) && isStandable(this.world, c) && this.plan(s, c, VISIT_NODES)) return true;
+      if (s.allowed(c) && isStandable(this.world, c)) {
+        if (this.plan(s, c, VISIT_NODES)) return true;
+        break; // one search a time: he may be walled in
+      }
     }
     s.visiting = false;
     return false;

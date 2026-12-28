@@ -89,10 +89,10 @@
   "text": "You need two more coins for that.",
   "duration": 1.83
  },
- "bramble/6c431fa7580e": {
-  "file": "bramble/6c431fa7580e.ogg",
-  "text": "Just what I needed. Here are three coins.",
-  "duration": 3.46
+ "bramble/6f820155434f": {
+  "file": "bramble/6f820155434f.ogg",
+  "text": "Just what I needed. Thank you, neighbour.",
+  "duration": 3.01
  },
  "bramble/779c97c73f7b": {
   "file": "bramble/779c97c73f7b.ogg",
@@ -254,11 +254,6 @@
   "text": "Some seeds for you. Have a go!",
   "duration": 2.85
  },
- "fern/4c3495533018": {
-  "file": "fern/4c3495533018.ogg",
-  "text": "You've done it! Here are three coins.",
-  "duration": 3.07
- },
  "fern/50e1320614e4": {
   "file": "fern/50e1320614e4.ogg",
   "text": "Hello, best friend. I'm happy you're here.",
@@ -368,6 +363,11 @@
   "file": "fern/efcddedd7f0a.ogg",
   "text": "Could you feed two animals for me?",
   "duration": 2.11
+ },
+ "fern/f306531944c3": {
+  "file": "fern/f306531944c3.ogg",
+  "text": "You've done it! Thank you.",
+  "duration": 2.38
  },
  "fern/f5bd849256dc": {
   "file": "fern/f5bd849256dc.ogg",
@@ -1804,11 +1804,6 @@
   "text": "How kind, dear. You keep it.",
   "duration": 3.39
  },
- "granny/8d6f5f96a61b": {
-  "file": "granny/8d6f5f96a61b.ogg",
-  "text": "How lovely, dear. Here are three coins.",
-  "duration": 4.27
- },
  "granny/9c422d2ca282": {
   "file": "granny/9c422d2ca282.ogg",
   "text": "I knit all my own scarves, dear.",
@@ -1828,6 +1823,11 @@
   "file": "granny/bd7938fd05ad.ogg",
   "text": "Sheep give us wool, dear. Try giving one a carrot.",
   "duration": 4.46
+ },
+ "granny/c5b413c0c3e6": {
+  "file": "granny/c5b413c0c3e6.ogg",
+  "text": "How lovely. Thank you, dear.",
+  "duration": 3.42
  },
  "granny/d1c1dd856641": {
   "file": "granny/d1c1dd856641.ogg",
@@ -1999,6 +1999,11 @@
   "text": "Could you bring five stone blocks, friend?",
   "duration": 2.52
  },
+ "pebble/a3c687a85482": {
+  "file": "pebble/a3c687a85482.ogg",
+  "text": "Splendid work, friend. Thank you.",
+  "duration": 3.24
+ },
  "pebble/a980fa9a81c7": {
   "file": "pebble/a980fa9a81c7.ogg",
   "text": "Hello! A dab of colour makes me smile.",
@@ -2058,11 +2063,6 @@
   "file": "pebble/f124082efbed.ogg",
   "text": "Not quite yet, friend. Take your time.",
   "duration": 3.5
- },
- "pebble/f701532dfce0": {
-  "file": "pebble/f701532dfce0.ogg",
-  "text": "Splendid work, friend. Here are three coins.",
-  "duration": 4.08
  },
  "pebble/fb93f1768469": {
   "file": "pebble/fb93f1768469.ogg",

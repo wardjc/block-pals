@@ -96,7 +96,7 @@ import { ShopScreen } from './ui/shop';
 import { VillagerCard } from './ui/villagerCard';
 import { jobLabel, jobPicture } from './ui/jobPicture';
 import { Friends } from './game/friendship';
-import { catCanSit, catSpot } from './game/cat';
+import { catCanSit, catNear, catSpot } from './game/cat';
 import { friendState } from './core/friendSave';
 import { CAT_HOME_LINE, FRIEND_LINES, JOB_REMINDER_LINE, friendTexts } from './content/friendWords';
 import { Overhead, makeDoorHeart } from './render/overhead';
@@ -893,6 +893,7 @@ function renderJobBadge(): void {
   jobBadge.replaceChildren(jobPicture(active.job, stackIcon), count);
 }
 game.farm.onEvent(e => {
+  if (game.visitorActing) return; // a visitor's planting and picking are not his
   if (e.type === 'planted') friends.did('plant');
   else if (e.type === 'harvested') friends.did('pick', e.got.reduce((n, g) => n + (g.id === ItemId.Carrot && e.ripe ? g.n : 0), 0));
 });
@@ -904,6 +905,9 @@ catModel.visible = false;
 scene.add(catModel);
 let catCell: Cell | null = null;
 let catClock = 1;
+let catTries = 0;
+/** After this many looks round Willow's house without a spot, the cat comes to him. */
+const CAT_TRIES = 12;
 let catPurred = false;
 const willowHouse = village.houses.find(h => h.id === 'granny');
 const catRng = mulberry32((seed ^ 0xca7 ^ Date.now()) >>> 0);
@@ -912,10 +916,13 @@ function updateCat(dt: number): void {
   const active = friends.active();
   const lost = active?.job.kind === 'cat' && !active.ready;
   catClock += dt;
-  if (!lost) catCell = null;
+  if (!lost) { catCell = null; catTries = 0; }
   else if (catClock >= 1 && (!catCell || !catCanSit(world, catCell))) {
-    catClock = 0; // looked for once a second at most (each try may search for a path)
-    catCell = catSpot(world, willowHouse.rect, willowHouse.doorFront, village.houses.map(h => h.rect), catRng);
+    catClock = 0; // once a second at most, and one path search a time
+    catCell = catTries < CAT_TRIES
+      ? catSpot(world, willowHouse.rect, willowHouse.doorFront, village.houses.map(h => h.rect), catRng)
+      : catNear(world, game.player.feetCell());
+    catTries = catCell ? 0 : catTries + 1;
   }
   const home = active?.job.kind === 'cat' && active.ready ? settleCell(world, willowHouse.doorFront) : null;
   const at = catCell ?? home;

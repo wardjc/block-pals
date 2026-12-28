@@ -93,8 +93,18 @@ export function cleanFriendship(value: unknown): Friendship | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Higher hearts, turns and dates win; a yes stays a yes; a job still on its turn is never dropped. */
-export function mergeFriendship(next: unknown, prev: unknown): Friendship | undefined {
+/** The local date, as saved: YYYY-MM-DD. */
+export const localDay = (now: Date = new Date()): string =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/** A saved date more than a day after `today`: the clock was wrong then, so it must not hold a heart back. */
+export function aheadOfTime(date: string, today: string): boolean {
+  const [y, m, d] = today.split('-').map(Number);
+  return date > localDay(new Date(y, m - 1, d + 1));
+}
+
+/** Higher hearts, turns and dates win (a date from a wrong clock gives way to a real one); a yes stays a yes; a job still on its turn is never dropped. */
+export function mergeFriendship(next: unknown, prev: unknown, today = localDay()): Friendship | undefined {
   const a = friendState(next), b = friendState(prev);
   const out = friendState({});
   for (const who of FOLK) {
@@ -105,7 +115,8 @@ export function mergeFriendship(next: unknown, prev: unknown): Friendship | unde
     if (a.gifts[who] || b.gifts[who]) out.gifts[who] = true;
     if (a.traded[who] || b.traded[who]) out.traded[who] = true;
     const dates = [a.shared[who], b.shared[who]].filter((d): d is string => !!d).sort();
-    if (dates.length) out.shared[who] = dates[dates.length - 1];
+    const real = dates.filter(d => !aheadOfTime(d, today));
+    if (dates.length) out.shared[who] = (real.length ? real : dates)[(real.length || dates.length) - 1];
   }
   const live = (j: SavedJob | undefined) => (j && j.at === (out.turn[j.who] ?? 0) ? j : undefined);
   const job = live(a.job) ?? live(b.job);

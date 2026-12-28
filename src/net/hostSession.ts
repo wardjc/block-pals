@@ -365,12 +365,17 @@ export class HostSession {
     const block = world.get(...cell);
     if (isPrizeBlock(block) || block === BlockId.StarBlock || block === BlockId.Chest || block === BlockId.ChestOpen
       || (held !== undefined && (isPrizeBlock(held) || held === BlockId.StarBlock))) return false;
-    switch (action) {
-      case 'dig': return digBlock(world, farm, this.visitorBag, feet, occupied, cell);
-      case 'place': return held !== undefined && placeBlock(world, this.visitorBag, feet, occupied, cell, held);
-      case 'plant': return held !== undefined && plantBlock(farm, this.visitorBag, feet, occupied, cell, held);
-      case 'help': return helpBlock(farm, feet, cell);
-      case 'open': return false;
+    game.visitorActing = true;
+    try {
+      switch (action) {
+        case 'dig': return digBlock(world, farm, this.visitorBag, feet, occupied, cell);
+        case 'place': return held !== undefined && placeBlock(world, this.visitorBag, feet, occupied, cell, held);
+        case 'plant': return held !== undefined && plantBlock(farm, this.visitorBag, feet, occupied, cell, held);
+        case 'help': return helpBlock(farm, feet, cell);
+        case 'open': return false;
+      }
+    } finally {
+      game.visitorActing = false;
     }
   }
 }

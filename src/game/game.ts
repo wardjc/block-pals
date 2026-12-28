@@ -116,6 +116,8 @@ export class Game {
   /** The shopkeeper right in front of him, if any (set by main): the pad's place button trades. */
   villagerInFront: () => HomeVillagerId | null = () => null;
   catInFront: () => boolean = () => false;
+  /** Play together: true while a visitor's own action is being carried out, so it never counts as his. */
+  visitorActing = false;
   /** True when the star arch is right in front of him (set by main): the pad's place button uses it. */
   archInFront: () => boolean = () => false;
 
