@@ -26,11 +26,11 @@ async function lookAt(page: Page, shop: string): Promise<{ x: number; y: number 
   await frames(page, 30);
   const p = (await dbg(page, (d, s) => d.shop().screenOf(s), shop))!;
   expect(await dbg(page, (d, a) => { const [x, y] = a.split(','); return d.entityAt(Number(x), Number(y)); }, `${p.x},${p.y}`))
-    .toEqual({ type: 'shop', id: shop === 'bramble' ? 0 : 1 });
+    .toEqual({ type: 'villager', id: shop === 'bramble' ? 0 : 1 });
   return p;
 }
 
-/** From the doorway a tap walks him over; a tap from close opens the shop. */
+/** From the doorway a tap walks him over; a tap from close opens their card, and its coin the shop. */
 async function visit(page: Page, shop: string, house: string): Promise<void> {
   const inside: Cell = await dbg(page, (d, h) => d.village().houses.find(o => o.id === h)!.doorInside, house);
   await page.evaluate(([x, y, z]) => (window.__debug as unknown as ShopDbg).teleport(x + 0.5, y, z + 0.5), inside);
@@ -45,6 +45,9 @@ async function visit(page: Page, shop: string, house: string): Promise<void> {
   await page.waitForTimeout(600); // he has stopped, and the tap debounce has passed
   const near = await lookAt(page, shop);
   await page.touchscreen.tap(near.x, near.y);
+  await expect(page.locator('.vcard-shop')).toBeVisible(); // the villager's card comes first
+  await page.waitForTimeout(500);
+  await page.locator('.vcard-shop').tap();
   await expect.poll(() => dbg(page, d => d.shop().isOpen)).toBe(true);
   await page.waitForTimeout(500); // past the opening tap's own click
 }

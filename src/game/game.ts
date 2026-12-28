@@ -1,5 +1,5 @@
 import { BlockId } from '../core/blocks';
-import type { ShopId } from '../core/shops';
+import type { HomeVillagerId } from '../content/villagers';
 import { insideWall } from '../core/bounds';
 import { canCraft, craft } from '../core/crafting';
 import { Inventory, MAX_STACK } from '../core/inventory';
@@ -52,7 +52,8 @@ export type GameEvent =
   /** He asked to talk to the wizard (a tap on him, or the pad facing him): main opens his screen. */
   | { type: 'talk' }
   /** He asked to trade (a tap on a shopkeeper, or the pad facing one): main opens the shop. */
-  | { type: 'shop'; shop: ShopId }
+  | { type: 'villager'; who: HomeVillagerId }
+  | { type: 'cat' }
   /** He asked to use the star arch (a tap on it, or the pad facing it): main walks him there or lets Pip explain. */
   | { type: 'arch' }
   /** A friendly weapon was fired at a grump (the picture flies; the result below is already decided). */
@@ -113,7 +114,8 @@ export class Game {
   /** True when the wizard is right in front of him (set by main): the pad's place button talks instead. */
   wizardInFront: () => boolean = () => false;
   /** The shopkeeper right in front of him, if any (set by main): the pad's place button trades. */
-  shopInFront: () => ShopId | null = () => null;
+  villagerInFront: () => HomeVillagerId | null = () => null;
+  catInFront: () => boolean = () => false;
   /** True when the star arch is right in front of him (set by main): the pad's place button uses it. */
   archInFront: () => boolean = () => false;
 
@@ -223,10 +225,15 @@ export class Game {
         this.active();
         this.emit({ type: 'talk' });
         return;
-      case 'shop':
+      case 'villager':
         if (this.paused) return;
         this.active();
-        this.emit({ type: 'shop', shop: intent.shop });
+        this.emit({ type: 'villager', who: intent.who });
+        return;
+      case 'cat':
+        if (this.paused) return;
+        this.active();
+        this.emit({ type: 'cat' });
         return;
       case 'arch':
         if (this.paused) return;
@@ -558,8 +565,9 @@ export class Game {
         return;
       case 'place': {
         if (this.wizardInFront()) { this.applyIntent({ kind: 'talk' }); return; }
-        const shop = this.shopInFront();
-        if (shop) { this.applyIntent({ kind: 'shop', shop }); return; }
+        const who = this.villagerInFront();
+        if (who) { this.applyIntent({ kind: 'villager', who }); return; }
+        if (this.catInFront()) { this.applyIntent({ kind: 'cat' }); return; }
         // A closed chest right in front (at his feet or one up) opens, whatever is selected.
         for (const dy of [0, 1]) {
           const cell = this.frontCell(dy);

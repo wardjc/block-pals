@@ -14,6 +14,7 @@ export const SEARCH_EVERY = 10;
 export const NOTICE = 6;
 const SPEED = 1.2;
 const SEARCH_NODES = 1200;
+const VISIT_NODES = 4000;
 /** Seconds: [shortest, longest]. */
 const FIRST_REST: [number, number] = [15, 90];
 const REST: [number, number] = [45, 120];
@@ -37,7 +38,14 @@ export interface StrollContext {
   quiet: boolean;
   /** A greeting or gift of theirs is waiting for him. */
   keepHome(id: string): boolean;
+  /** A best friend: now and then they stroll over to him while he is in the village. */
+  bestFriend?(id: string): boolean;
+  village?: Rect;
 }
+
+/** How far a best friend may walk from home to say hello, and how often a stroll is such a visit. */
+export const VISIT_RANGE = 40;
+export const VISIT_CHANCE = 0.4;
 
 export type StrollState = 'home' | 'out' | 'back';
 
@@ -54,6 +62,8 @@ export class Stroller implements Walker {
   wait = 0;
   trip = 0;
   path: Cell[] | null = null;
+  /** Out to see him (a best friend only): they may go further, until they are home again. */
+  visiting = false;
   /** Asked to go out now, whatever is waiting (tests). */
   sent = false;
   readonly cell: Cell;
@@ -77,7 +87,7 @@ export class Stroller implements Walker {
 
   /** Where he could walk too, within range, and never onto a crop. */
   readonly allowed = (c: Cell): boolean =>
-    distance(this.resident.rect, c[0], c[2]) <= STROLL_RANGE && !isPlantBlock(this.world.get(c[0], c[1], c[2]));
+    distance(this.resident.rect, c[0], c[2]) <= (this.visiting ? VISIT_RANGE : STROLL_RANGE) && !isPlantBlock(this.world.get(c[0], c[1], c[2]));
 
   /** The usual spot, or the nearest free cell to it when he has built there. */
   goal(): Cell {
@@ -157,12 +167,12 @@ export class VillageStroll {
     if (s.path?.length) { this.walk(s, dt); return; }
     if (s.state === 'home') s.faceDoor();
     if ((s.wait -= dt) > 0) return;
-    if (s.state === 'home') this.leave(s, stayIn);
+    if (s.state === 'home') this.leave(s, stayIn, ctx);
     else if (s.state === 'out') this.wanderOn(s);
     else this.goHome(s);
   }
 
-  private leave(s: Stroller, stayIn: boolean): void {
+  private leave(s: Stroller, stayIn: boolean, ctx: StrollContext): void {
     if (stayIn) return;
     const goal = s.goal();
     if (s.cell.join() !== goal.join()) {
@@ -171,12 +181,27 @@ export class VillageStroll {
       return;
     }
     if (this.strollers.filter(o => o.state !== 'home').length >= MAX_OUT || this.sinceSearch < SEARCH_EVERY) return;
-    if (this.plan(s, this.target(s))) {
+    if (this.visit(s, ctx) || this.plan(s, this.target(s))) {
       s.state = 'out';
       s.trip = this.between(TRIP);
     } else {
       s.wait = RETRY; // walled in, perhaps
     }
+  }
+
+  /** A best friend walks over to where he is, if he is about the village. */
+  private visit(s: Stroller, ctx: StrollContext): boolean {
+    const v = ctx.village;
+    const p = ctx.player;
+    if (!v || !ctx.bestFriend?.(s.resident.id) || distance(v, Math.floor(p.x), Math.floor(p.z)) > 0 || this.rng() >= VISIT_CHANCE) return false;
+    s.visiting = true;
+    for (let i = 0; i < 8; i++) {
+      const angle = this.rng() * Math.PI * 2;
+      const c: Cell = [Math.floor(p.x + Math.sin(angle) * 3), Math.floor(p.y + 0.01), Math.floor(p.z + Math.cos(angle) * 3)];
+      if (s.allowed(c) && isStandable(this.world, c) && this.plan(s, c, VISIT_NODES)) return true;
+    }
+    s.visiting = false;
+    return false;
   }
 
   private wanderOn(s: Stroller): void {
@@ -189,6 +214,7 @@ export class VillageStroll {
     if (s.cell.join() === goal.join()) {
       s.state = 'home';
       s.sent = false;
+      s.visiting = false;
       s.wait = this.between(REST);
       s.faceDoor();
       return;
@@ -210,11 +236,11 @@ export class VillageStroll {
     return null;
   }
 
-  private plan(s: Stroller, to: Cell | null): boolean {
+  private plan(s: Stroller, to: Cell | null, nodes = SEARCH_NODES): boolean {
     if (!to) return false;
     this.sinceSearch = 0;
     this.searches++;
-    const path = findPath(this.world, s.cell, to, SEARCH_NODES, s.allowed);
+    const path = findPath(this.world, s.cell, to, nodes, s.allowed);
     if (!path) return false;
     // Start from the middle of this cell, so the first step never cuts a corner.
     s.path = [[...s.cell], ...path];
