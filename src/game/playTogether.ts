@@ -3,7 +3,7 @@ import { canStep, GENTLE_DROP, isStandable, type Cell } from '../core/pathfind';
 import type { Land } from '../core/skySave';
 import { GEN_VERSION, type GeneratedWorld } from '../core/worldgen';
 import type { ConnectHint } from '../net/connectHint';
-import { browserName, localNetworkPermission } from '../net/connectTrace';
+import { askLocalNetwork, browserName, localNetworkPermission } from '../net/connectTrace';
 import { HostSession } from '../net/hostSession';
 import { drawQr } from '../net/qr';
 import { answerVisit, openVisitDoor } from '../net/rtc';
@@ -87,8 +87,29 @@ export class PlayTogether {
     }
     if (role === 'door' && (!this.o.storage || !this.o.save())) { this.problem(VISIT_WORDS.save); return; }
     const attempt = this.attempt = new AbortController();
-    if (role === 'door') void this.door(attempt.signal);
-    else this.scanOffer(attempt.signal);
+    const go = (): void => {
+      if (role === 'door') void this.door(attempt.signal);
+      else this.scanOffer(attempt.signal);
+    };
+    if (testCodes) go();
+    else void this.permitted(attempt.signal, go);
+  }
+
+  /** Without this permission some browsers never call the other device, and do not say so. */
+  private async permitted(signal: AbortSignal, go: () => void): Promise<void> {
+    const settle = (state: string): void => {
+      if (signal.aborted) return;
+      if (state === 'denied') this.problem(VISIT_WORDS.network);
+      else go();
+    };
+    const state = await localNetworkPermission();
+    if (state !== 'prompt' || signal.aborted) { settle(state); return; }
+    this.panel.show('Play together', VISIT_WORDS.ask);
+    this.panel.button('Next', () => {
+      this.waiting('Play together', VISIT_WORDS.asking);
+      void askLocalNetwork(signal).then(settle);
+    });
+    this.panel.button('Close', () => { this.stopAttempt(); this.panel.close(); });
   }
 
   private scanOffer(signal: AbortSignal): void {
