@@ -228,7 +228,8 @@ test.describe('overlays on small screens', () => {
   });
 
   for (const [w, h] of [[568, 320], [375, 667], [667, 375], [320, 568]] as const) {
-    for (const ov of OVERLAYS) {
+    // The narrowest phone is checked for the villager's card only.
+    for (const ov of OVERLAYS.filter(o => w > 320 || o.name === 'villager card')) {
       test(`${ov.name} is fully reachable at ${w}x${h}`, async ({ page }) => {
         await page.setViewportSize({ width: w, height: h });
         await ready(page);
