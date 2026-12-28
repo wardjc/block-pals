@@ -22,6 +22,8 @@ export interface ShopDeps {
   /** Atlas icon for a block id. */
   iconFor(id: StackId): string;
   say(shop: ShopId, text: string): void;
+  /** A trade has just happened (before the save), for the first trade's heart. */
+  traded?(shop: ShopId): void;
   /** Pauses the game while open. */
   onOpenChange(open: boolean): void;
   sfx?: { tap(): void; gift(): void; nudge(): void };
@@ -196,6 +198,7 @@ export class ShopScreen {
     const lines = SHOP_LINES[this.shop_];
     const r: ShopResult = this.side_ === 'buy' ? buy(this.deps.inventory, deal) : sell(this.deps.inventory, deal);
     if (r.ok) {
+      this.deps.traded?.(this.shop_);
       this.deps.save();
       this.deps.sfx?.gift();
       this.say(this.side_ === 'buy' ? lines.bought : lines.sold);

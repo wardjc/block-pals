@@ -241,3 +241,26 @@ describe('village stroll', () => {
     expect(seen).toBeGreaterThan(20);
   }, 60_000);
 });
+
+describe('a best friend comes to say hello', () => {
+  const near = { x: 45.5, y: G + 1, z: 14.5 };
+  const square = { x0: 0, z0: 0, x1: 55, z1: 55 };
+  const beyond = (h: HouseInfo, s: Stroller): number => distance(h.rect, s.cell[0], s.cell[2]);
+
+  it('only a best friend walks further than an ordinary stroll, and goes home again', () => {
+    for (const best of [false, true]) {
+      const { stroll, houses: [h], all: [s] } = village();
+      const c = ctx({ player: near, village: square, bestFriend: () => best });
+      let furthest = 0;
+      let came = false;
+      run(stroll, 900, c, () => {
+        furthest = Math.max(furthest, beyond(h, s));
+        came ||= Math.hypot(s.x - near.x, s.z - near.z) <= 6;
+      });
+      expect(furthest > STROLL_RANGE).toBe(best);
+      expect(came).toBe(best);
+      expect(until(stroll, 300, () => atHome(h, s))).toBe(true);
+      expect(s.visiting).toBe(false);
+    }
+  });
+});

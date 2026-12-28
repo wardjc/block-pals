@@ -179,6 +179,12 @@ const OVERLAYS: Overlay[] = [
   { name: 'panel', scope: '.gu-overlay', buttons: ['.gu-close', '.gu-opt', '.gu-action'],
     open: async p => { await holdGate(p); await solveGate(p); await expect(p.locator('.gu-panel')).toBeVisible(); },
     close: async p => { await p.evaluate(() => (document.querySelector('.gu-close') as HTMLElement).click()); } },
+  { name: 'villager card', scope: '.vcard', buttons: ['.vcard-close', '.vcard-face', '.vcard-what', '.vcard-tick', '.vcard-food', '.vcard-shop', '.vcard-speak'],
+    open: async p => {
+      await p.evaluate(() => { const d = window.__debug as unknown as FarmDbg & { friendship(): { open(w: string): void } }; d.giveItem(112, 1); d.friendship().open('bramble'); });
+      await expect(p.locator('.vcard-tick')).toBeVisible();
+    },
+    close: async p => { await p.evaluate(() => (document.querySelector('.vcard-close') as HTMLElement).click()); } },
   { name: 'break', scope: '.break-bubble', buttons: ['.break-ok'],
     open: async p => { await p.evaluate(() => (window.__debug as unknown as { hud: { showBreak(f: () => void): void } }).hud.showBreak(() => {})); await expect(p.locator('.break-bubble')).toBeVisible(); },
     close: async p => { await p.evaluate(() => (document.querySelector('.break-ok') as HTMLElement).click()); } },
@@ -221,8 +227,9 @@ test.describe('overlays on small screens', () => {
     await expect(page.locator('.craft-btn')).toBeFocused();
   });
 
-  for (const [w, h] of [[568, 320], [375, 667], [667, 375]] as const) {
-    for (const ov of OVERLAYS) {
+  for (const [w, h] of [[568, 320], [375, 667], [667, 375], [320, 568]] as const) {
+    // The narrowest phone is checked for the villager's card only.
+    for (const ov of OVERLAYS.filter(o => w > 320 || o.name === 'villager card')) {
       test(`${ov.name} is fully reachable at ${w}x${h}`, async ({ page }) => {
         await page.setViewportSize({ width: w, height: h });
         await ready(page);

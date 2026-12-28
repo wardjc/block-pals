@@ -1,4 +1,5 @@
 import './ui/styles.css';
+import * as THREE from 'three';
 import { BLOCKS, BlockId } from './core/blocks';
 import type { Cell } from './core/pathfind';
 import { LAND_KEY, SKY_KEY, readSave, startAutosaver } from './core/save';
@@ -71,7 +72,7 @@ import { Pal } from './game/pal';
 import { LeadToVillage } from './game/lead';
 import { GreetTracker } from './game/villagers';
 import { DeferredOnce, HELD_KEYS, LockedHold, allowFactSpeech, allowLine, craftSpeech, helperDt, leadPaused, mayGreet, mayPipSpeakQueued, type SpeechContext } from './game/speechPolicy';
-import { DOOR_EMBLEMS, FERN_LINES, TOWNSFOLK, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type VillagerId } from './content/villagers';
+import { DOOR_EMBLEMS, FERN_LINES, TOWNSFOLK, VILLAGERS, VILLAGER_LINES, pickVillagerLine, type HomeVillagerId, type VillagerId } from './content/villagers';
 import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
 import { HeroPicker } from './ui/heroPicker';
@@ -92,9 +93,18 @@ import { Beacon, beaconScreen, markerShown } from './render/beacon';
 import { EdgeMarker } from './ui/marker';
 import { WizardScreen } from './ui/wizard';
 import { ShopScreen } from './ui/shop';
+import { VillagerCard } from './ui/villagerCard';
+import { jobLabel, jobPicture } from './ui/jobPicture';
+import { Friends } from './game/friendship';
+import { catCanSit, catNear, catSpot } from './game/cat';
+import { friendState } from './core/friendSave';
+import { CAT_HOME_LINE, FRIEND_LINES, JOB_REMINDER_LINE, friendTexts } from './content/friendWords';
+import { Overhead, makeDoorHeart } from './render/overhead';
+import { makeCatModel } from './render/cat';
+import { renderPortraits } from './render/heroPortraits';
 import { SHOP_IDS, type ShopId } from './core/shops';
 import { ShopGift } from './game/shopTrade';
-import { busyHands, shopkeeperBox, shopkeeperFaced, shopkeeperHit, shopkeeperInSight } from './game/shopkeepers';
+import { busyHands, villagerBox, villagerFaced, villagerHit, villagerInSight } from './game/shopkeepers';
 import { SHOP_GIFT_LINE, SHOP_LINES, shopTexts } from './content/shopWords';
 import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type EntityType } from './input/entityPick';
 import { WIZARD_REACH } from './input/tap';
@@ -225,9 +235,11 @@ const flags = loaded?.flags ?? { ledToVillage: false };
 const hints = new FarmHints(flags.hints ?? []);
 /** Orlo's gift, visit, lead and puzzle counters: read live by every save. */
 const wizard = loaded?.wizard ?? newWizardState();
+/** Hearts, presents and the job: read live by every save. */
+const friendship = loaded?.friendship ?? friendState(undefined);
 const landTab = new LandTab(storage, land, bootTrips, () => window.location.reload());
 /** The only way anything here is saved: it knows which land this is, and that no other tab has gone to the other one. */
-const landSave = makeLandSave({ tab: landTab, storage, game, seed, saved, flags, wizard, animals: () => herd.toJSON(), grumps: () => play.saved() });
+const landSave = makeLandSave({ tab: landTab, storage, game, seed, saved, flags, wizard, animals: () => herd.toJSON(), grumps: () => play.saved(), friendship });
 const saveGame = (): boolean => {
   if (gameLife.signal.aborted || !landSave.save()) return false;
   playTogether?.saved();
@@ -237,7 +249,7 @@ const saveGame = (): boolean => {
 window.addEventListener('storage', e => { if (e.key === LAND_KEY || e.key === null) landTab.check(); }, gameListener);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') landTab.check(); }, gameListener);
 const autosave = createAutosaveControl(
-  () => startAutosaver({ game, storage, write: saveGame, state: () => [flags, wizard, landSave.owed()], onHiddenSave: pwaUpdates.afterHiddenSave }),
+  () => startAutosaver({ game, storage, write: saveGame, state: () => [flags, wizard, friendship, landSave.owed()], onHiddenSave: pwaUpdates.afterHiddenSave }),
   saveGame,
 );
 const usage = new UsageTracker(storage);
@@ -260,7 +272,7 @@ scene.add(pip);
 const villagerDefs = sky ? TOWNSFOLK : VILLAGERS;
 const greetHouses = sky?.town.houses ?? village.houses;
 const villagers: Array<{ model: ReturnType<typeof makeVillagerModel>; cell: Cell; stroller?: Stroller }> = [];
-const shopkeepers = new Map<ShopId, ReturnType<typeof makeVillagerModel>>();
+const homeFolk = new Map<HomeVillagerId, ReturnType<typeof makeVillagerModel>>();
 for (const def of VILLAGERS) {
   const house = village.houses.find(h => h.id === def.house);
   if (!house) continue;
@@ -270,8 +282,7 @@ for (const def of VILLAGERS) {
   model.rotation.y = Math.atan2(house.doorInside[0] - nx, house.doorInside[2] - nz);
   scene.add(model);
   villagers.push({ model, cell: house.npcSpot });
-  const shop = SHOP_IDS.find(s => s === def.id);
-  if (shop) shopkeepers.set(shop, model);
+  homeFolk.set(def.id, model);
 }
 // At home they stroll near their houses; each keeps its stroller's live cell.
 const stroll = new VillageStroll(world, atHome ? VILLAGERS.flatMap(def => {
@@ -579,7 +590,7 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function playOverlayOpen(): boolean {
-  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || shopScreen.isOpen || chestReveal.open || newsCard.open;
+  return craftScreen.isOpen || villagerCard.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || shopScreen.isOpen || chestReveal.open || newsCard.open;
 }
 
 function syncOverlays(): void {
@@ -779,16 +790,18 @@ const shopScreen = new ShopScreen(document.getElementById('ui')!, {
     orloSpoke(); // Pip waits for the shopkeeper as he does for Orlo
     voice.say(text, shop, { holdForAudio: true });
   },
+  traded: shop => { friends.traded(shop); },
   onOpenChange: open => { if (open) { clearTimeout(bubbleTimer); hud.hideBubble(); } syncOverlays(); },
   sfx: { tap: () => sfx.tap(), gift: () => sfx.gift(), nudge: () => sfx.nudge() },
 });
-/** The shopkeeper's own model, wherever it is now. */
-const shopkeeperModel = (shop: ShopId) => (atHome ? shopkeepers.get(shop) : undefined);
-/** Where he can be tapped or faced: nowhere while he is out strolling and our player is building, planting or aiming. */
-const shopkeeperSpot = (shop: ShopId) => {
-  const model = shopkeeperModel(shop);
-  const out = villagers.find(v => v.model === model)?.stroller?.atSpot === false;
-  return model && !(out && busyHands(game.effectiveSelected())) ? model.position : undefined;
+/** Where a home villager's model is now; nowhere in the sky. */
+const folkAt = (who: HomeVillagerId) => (atHome ? homeFolk.get(who)?.position : undefined);
+const shopkeeperModel = (shop: ShopId) => (atHome ? homeFolk.get(shop) : undefined);
+/** Where one can be tapped or faced: nowhere while out strolling and our player is building, planting or aiming. */
+const folkSpot = (who: HomeVillagerId) => {
+  const at = folkAt(who);
+  const out = at && villagers.find(v => v.model === homeFolk.get(who))?.stroller?.atSpot === false;
+  return out && busyHands(game.effectiveSelected()) ? undefined : at;
 };
 function openShop(shop: ShopId): void {
   if (!shopkeeperModel(shop) || pickerOpen() || playOverlayOpen() || hud.breakOpen || homeFade.running) return;
@@ -797,11 +810,176 @@ function openShop(shop: ShopId): void {
   voice.prefetch(shopTexts(shop), shop);
   shopScreen.open(shop, gift);
 }
-game.on(e => { if (e.type === 'shop') openShop(e.shop); });
-game.shopInFront = () => SHOP_IDS.find(shop => {
-  const at = shopkeeperSpot(shop);
-  return !!at && shopkeeperFaced(at, game.player.pos, game.player.heading) && shopkeeperInSight(world, at, game.player.pos);
-}) ?? null;
+
+// ---- friendship: the villagers' cards, hearts, the job picture and Willow's cat ----
+const friends = new Friends(friendship, game.inventory);
+const overhead = new Overhead(scene.scene);
+/** Said in the villager's own voice; Pip waits, as he does for Orlo. */
+function villagerSay(who: HomeVillagerId, text: string): void {
+  if (hud.breakOpen || isAudioLocked()) return;
+  orloSpoke();
+  voice.say(text, VILLAGERS.find(v => v.id === who)!.speaker, { holdForAudio: true });
+}
+const doorHearts = new Set<HomeVillagerId>();
+function showDoorHearts(): void {
+  for (const def of VILLAGERS) {
+    const house = village.houses.find(h => h.id === def.house);
+    if (!atHome || !house || doorHearts.has(def.id) || !friends.bestFriend(def.id)) continue;
+    doorHearts.add(def.id);
+    scene.add(makeDoorHeart(house));
+  }
+}
+showDoorHearts();
+/** Hearts that rose while a screen covered the world are shown when it closes. */
+const heartsDue = new Set<HomeVillagerId>();
+friends.onHearts = who => { heartsDue.add(who); };
+let folkPortraits: Map<HomeVillagerId, string> | undefined;
+const villagerCard = new VillagerCard(document.getElementById('ui')!, {
+  friends,
+  iconFor: stackIcon,
+  portrait: who => {
+    folkPortraits ??= renderPortraits(scene.renderer, VILLAGERS.map(v => [v.id, () => {
+      const stand = new THREE.Group();
+      stand.add(makeVillagerModel(v.id));
+      stand.scale.setScalar(0.8); // room for Bramble's tall hat
+      return stand;
+    }] as const));
+    return folkPortraits.get(who)!;
+  },
+  selected: () => game.effectiveSelected(),
+  say: villagerSay,
+  changed: () => { saveNow(); renderHud(); renderJobBadge(); showDoorHearts(); },
+  openShop: shop => openShop(shop),
+  onOpenChange: open => { if (open) { clearTimeout(bubbleTimer); hud.hideBubble(); } syncOverlays(); },
+  sfx: { tap: () => sfx.tap(), gift: () => sfx.gift(), nudge: () => sfx.nudge() },
+});
+function openCard(who: HomeVillagerId): void {
+  if (!folkAt(who) || pickerOpen() || playOverlayOpen() || hud.breakOpen || homeFade.running) return;
+  voice.prefetch(friendTexts(who), VILLAGERS.find(v => v.id === who)!.speaker);
+  villagerCard.open(who);
+}
+game.on(e => { if (e.type === 'villager') openCard(e.who); });
+game.villagerInFront = () => VILLAGERS.find(def => {
+  const at = folkSpot(def.id);
+  return !!at && villagerFaced(at, game.player.pos, game.player.heading) && villagerInSight(world, at, game.player.pos);
+})?.id ?? null;
+
+/** The job he is doing, always in sight: its picture and how far he is. A tap says it again. */
+const jobBadge = document.createElement('button');
+jobBadge.type = 'button';
+jobBadge.className = 'job-badge';
+jobBadge.hidden = true;
+document.getElementById('ui')!.appendChild(jobBadge);
+for (const type of ['pointerdown', 'pointerup'] as const) jobBadge.addEventListener(type, e => e.stopPropagation(), gameListener);
+jobBadge.addEventListener('click', () => {
+  const active = friends.active();
+  if (!active || game.paused || hud.blockingOverlayOpen) return;
+  unlockMenuAudio();
+  sfx.tap();
+  villagerSay(active.who, active.job.say);
+}, gameListener);
+let jobShown = '';
+function renderJobBadge(): void {
+  const active = atHome ? friends.active() : null;
+  const key = active ? `${active.who} ${active.job.say} ${active.have}` : '';
+  if (key === jobShown) return;
+  jobShown = key;
+  jobBadge.hidden = !active;
+  if (!active) { jobBadge.replaceChildren(); return; }
+  jobBadge.setAttribute('aria-label', jobLabel(active.job));
+  jobBadge.classList.toggle('ready', active.ready);
+  const count = document.createElement('span');
+  count.textContent = active.ready ? '✔' : `${active.have}/${active.job.n}`;
+  jobBadge.replaceChildren(jobPicture(active.job, stackIcon), count);
+}
+game.farm.onEvent(e => {
+  if (game.visitorActing) return; // a visitor's planting and picking are not his
+  if (e.type === 'planted') friends.did('plant');
+  else if (e.type === 'harvested') friends.did('pick', e.got.reduce((n, g) => n + (g.id === ItemId.Carrot && e.ripe ? g.n : 0), 0));
+});
+game.on(e => { if (e.type === 'fed') friends.did('feed'); });
+
+/** Willow's cat: waiting somewhere near her house while he is looking for it, then home by her door. */
+const catModel = makeCatModel();
+catModel.visible = false;
+scene.add(catModel);
+let catCell: Cell | null = null;
+let catClock = 1;
+let catTries = 0;
+/** After this many looks round Willow's house without a spot, the cat comes to him. */
+const CAT_TRIES = 12;
+let catPurred = false;
+const willowHouse = village.houses.find(h => h.id === 'granny');
+const catRng = mulberry32((seed ^ 0xca7 ^ Date.now()) >>> 0);
+function updateCat(dt: number): void {
+  if (!atHome || !willowHouse) return;
+  const active = friends.active();
+  const lost = active?.job.kind === 'cat' && !active.ready;
+  catClock += dt;
+  if (!lost) { catCell = null; catTries = 0; }
+  else if (catClock >= 1 && (!catCell || !catCanSit(world, catCell))) {
+    catClock = 0; // once a second at most, and one path search a time
+    catCell = catTries < CAT_TRIES
+      ? catSpot(world, willowHouse.rect, willowHouse.doorFront, village.houses.map(h => h.rect), catRng)
+      : catNear(world, game.player.feetCell());
+    catTries = catCell ? 0 : catTries + 1;
+  }
+  const home = active?.job.kind === 'cat' && active.ready ? settleCell(world, willowHouse.doorFront) : null;
+  const at = catCell ?? home;
+  catModel.visible = !!at;
+  if (!at) return;
+  catModel.position.set(at[0] + (home ? 1.3 : 0.5), at[1], at[2] + 0.5);
+  const p = game.player.pos;
+  const near = Math.hypot(catModel.position.x - p.x, catModel.position.z - p.z) < 6 && Math.abs(catModel.position.y - p.y) < 3;
+  if (near) catModel.rotation.y = Math.atan2(p.x - catModel.position.x, p.z - catModel.position.z);
+  if (near && !catPurred && !game.paused) sfx.purr();
+  catPurred = near;
+}
+game.on(e => {
+  if (e.type !== 'cat' || !catCell || !friends.did('cat')) return;
+  sparkles.burst({ x: catCell[0] + 0.5, y: catCell[1] + 0.8, z: catCell[2] + 0.5 }, 'heart', 10);
+  sfx.purr();
+  catCell = null;
+  saveNow();
+  villagerSay('willow', CAT_HOME_LINE);
+});
+game.catInFront = () => !!catCell && villagerFaced({ x: catCell[0] + 0.5, y: catCell[1], z: catCell[2] + 0.5 }, game.player.pos, game.player.heading);
+
+/** Pip reminds him once a session, after some minutes of play with a job not finished. */
+const REMIND_AFTER_SECONDS = 300;
+let jobWait = 0;
+let jobReminded = false;
+const waved = new Set<HomeVillagerId>();
+function updateFriends(dt: number): void {
+  overhead.update(dt);
+  if (!atHome) return;
+  updateCat(dt);
+  renderJobBadge();
+  if (game.paused || hud.blockingOverlayOpen) return;
+  friends.tick(dt);
+  for (const who of heartsDue) {
+    const at = folkAt(who);
+    if (at) overhead.hearts(`${who} hearts`, friends.hearts(who), at);
+  }
+  heartsDue.clear();
+  showDoorHearts();
+  for (const s of stroll.strollers) {
+    const who = s.resident.id as HomeVillagerId;
+    if (!s.visiting) { waved.delete(who); continue; }
+    if (!waved.has(who) && Math.hypot(s.x - game.player.pos.x, s.z - game.player.pos.z) <= 6) {
+      waved.add(who);
+      overhead.wave(`${who} wave`, folkAt(who)!);
+    }
+  }
+  const active = friends.active();
+  if (!active || active.ready || jobReminded) return;
+  jobWait += dt;
+  if (jobWait >= REMIND_AFTER_SECONDS && !hud.breakOpen && !isAudioLocked() && !voice.speaking()) {
+    jobReminded = true;
+    orloLast = false;
+    voice.say(JOB_REMINDER_LINE, 'pip', { holdForAudio: true });
+  }
+}
 
 let portraits: ReturnType<typeof renderHeroPortraits> | undefined;
 const heroPortrait = (id: HeroId): string => {
@@ -1033,9 +1211,13 @@ const entityAt = (clientX: number, clientY: number): { type: EntityType; id: num
   if (wizardPickable) boxes.push({ ...activeWizard.box(), type: 'wizard' });
   // The arch likewise: only within the range where a wall in front of it would be seen.
   if (archCell && Math.hypot(archCell[0] - cam.x, archCell[2] - cam.z) <= PICK_RANGE - 4) boxes.push(...arch.boxes());
-  for (const shop of SHOP_IDS) {
-    const at = shopkeeperSpot(shop);
-    if (at && Math.hypot(at.x - cam.x, at.z - cam.z) <= PICK_RANGE - 4) boxes.push(shopkeeperBox(shop, at));
+  for (const def of VILLAGERS) {
+    const at = folkSpot(def.id);
+    if (at && Math.hypot(at.x - cam.x, at.z - cam.z) <= PICK_RANGE - 4) boxes.push(villagerBox(def.id, at));
+  }
+  const c3 = catCell;
+  if (c3 && Math.hypot(c3[0] - cam.x, c3[2] - cam.z) <= PICK_RANGE - 4) {
+    boxes.push({ type: 'cat', id: 0, min: [c3[0] + 0.1, c3[1], c3[2] + 0.1], max: [c3[0] + 0.9, c3[1] + 1.2, c3[2] + 0.9] });
   }
   const hit = pickEntityAlongRay(r.origin, r.dir, boxes, r.t);
   if (hit || !wizardPickable) return hit;
@@ -1084,8 +1266,8 @@ function handleGesture(events: GestureEvent[]): void {
           ? { id: b.id, dist: weaponDistance(pf, b), cell: [Math.floor(b.x), b.y, Math.floor(b.z)] as Cell, position: b }
           : null;
         archWalk.cancel(); // whatever he taps now is what he wants
-        const shopId = tappedOn?.type === 'shop' ? SHOP_IDS[tappedOn.id] : undefined;
-        const shopAt = shopId && shopkeeperModel(shopId)?.position;
+        const who = tappedOn?.type === 'villager' ? VILLAGERS[tappedOn.id]?.id : undefined;
+        const whoAt = who && folkAt(who);
         game.applyIntent(resolveTap(
           scene.pick(ev.x, ev.y), game.effectiveSelected(), game.player.feetCell(), world, occupied(),
           {
@@ -1096,7 +1278,10 @@ function handleGesture(events: GestureEvent[]): void {
               ? { id: animal.id, dist: Math.hypot(animal.x - pf.x, animal.z - pf.z), cell: [Math.floor(animal.x), animal.y, Math.floor(animal.z)] }
               : null,
             archHit: tappedOn?.type === 'arch',
-            shopHit: shopId && shopAt ? shopkeeperHit(shopId, shopAt, pf) : null,
+            villagerHit: who && whoAt ? villagerHit(who, whoAt, pf) : null,
+            catHit: tappedOn?.type === 'cat' && catCell
+              ? { dist: Math.max(Math.hypot(catCell[0] + 0.5 - pf.x, catCell[2] + 0.5 - pf.z), Math.abs(catCell[1] - pf.y) > 1.5 ? WIZARD_REACH + 1 : 0), cell: catCell }
+              : null,
             wizardHit: tappedOn?.type === 'wizard' && ws
               ? { dist: Math.max(Math.hypot(ws[0] + 0.5 - pf.x, ws[2] + 0.5 - pf.z), Math.abs(ws[1] - pf.y) > 1.5 ? WIZARD_REACH + 1 : 0), cell: ws }
               : null,
@@ -1438,6 +1623,9 @@ function updateVillage(dt: number): void {
       icon = ItemId.Coin;
       addHint(flags, newsHint);
       saveNow();
+    } else if (word && atHome && friends.bestFriend(hello as HomeVillagerId)) {
+      const [a, b] = FRIEND_LINES[hello as HomeVillagerId].best;
+      text = lastHello[hello] === a ? b : a;
     }
     lastHello[hello] = text;
     currentHello = { text, speaker: def.speaker };
@@ -1474,6 +1662,8 @@ function updateStroll(dt: number): void {
     player: game.player.pos,
     paused: game.paused || hud.blockingOverlayOpen || homeFade.running,
     quiet: hud.breakOpen || wizardScreen.isOpen || lead.state === 'leading',
+    bestFriend: id => friends.bestFriend(id as HomeVillagerId),
+    village: village.square,
     keepHome: id => !greet.hasGreeted(id as VillagerId) || (id === 'fern' && fernGiftDue(flags, game.farm.seedsAndGrowing())),
   });
   for (const v of villagers) if (v.stroller) followStroller(v.model, v.stroller, dt);
@@ -1941,6 +2131,11 @@ if (debugOn) {
       },
       position: (shop: ShopId) => { const at = shopkeeperModel(shop)?.position; return at ? { x: at.x, y: at.y, z: at.z } : null; },
     }),
+    friendship: () => ({
+      state: friendship, active: friends.active(), cardOpen: villagerCard.isOpen, open: (who: HomeVillagerId) => openCard(who),
+      cat: catCell, overhead: overhead.shown,
+      position: (who: HomeVillagerId) => { const at = folkAt(who); return at ? { x: at.x, y: at.y, z: at.z } : null; },
+    }),
     giveGem: (n: number) => { game.inventory.add(ItemId.Gem, n); renderHud(); return game.inventory.count(ItemId.Gem); },
     horizon: () => ({ ...scene.horizonStats(), tower: tower.beacon }),
     setHorizon: (on: boolean) => scene.setHorizonEnabled(on),
@@ -2046,6 +2241,9 @@ function frame(now: number): void {
   } else if (shopScreen.isOpen) {
     game.player.setStick(0, 0);
     shopScreen.padInput(stick, pressed);
+  } else if (villagerCard.isOpen) {
+    game.player.setStick(0, 0);
+    villagerCard.padInput(stick, pressed);
   } else if (craftScreen.isOpen) {
     game.player.setStick(0, 0);
     craftScreen.padInput(stick, pressed);
@@ -2105,6 +2303,7 @@ function frame(now: number): void {
   updateVillage(dt);
   sayCompanionFact();
   updateStroll(dt);
+  updateFriends(dt);
   pal.update(world, game.player, helperDt(game.paused || hud.blockingOverlayOpen, dt));
   for (const v of villagers) idleVillager(v.model, now / 1000);
   // The puzzle's hint clock stands still while the break bubble is up.

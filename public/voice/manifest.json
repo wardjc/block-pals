@@ -1,4 +1,9 @@
 {
+ "bramble/11ce2b2cce30": {
+  "file": "bramble/11ce2b2cce30.ogg",
+  "text": "I have a present. Your bag needs more room.",
+  "duration": 3.16
+ },
  "bramble/1793a53c8bdf": {
   "file": "bramble/1793a53c8bdf.ogg",
   "text": "You need five more coins for that.",
@@ -14,10 +19,20 @@
   "text": "Welcome! My favourite place is the kitchen.",
   "duration": 3.32
  },
+ "bramble/29d609332b5c": {
+  "file": "bramble/29d609332b5c.ogg",
+  "text": "Thank you, neighbour. There is no hurry.",
+  "duration": 2.75
+ },
  "bramble/2c5ce82b0345": {
   "file": "bramble/2c5ce82b0345.ogg",
   "text": "What would you like from my bakery?",
   "duration": 1.79
+ },
+ "bramble/2c6296744c0d": {
+  "file": "bramble/2c6296744c0d.ogg",
+  "text": "Could you bring me three wheat, please?",
+  "duration": 2.22
  },
  "bramble/2ddd2a6c565d": {
   "file": "bramble/2ddd2a6c565d.ogg",
@@ -28,6 +43,11 @@
   "file": "bramble/36e6a67e09e1.ogg",
   "text": "Hello there! A wooden spoon is my favourite tool.",
   "duration": 3.81
+ },
+ "bramble/371415ebf637": {
+  "file": "bramble/371415ebf637.ogg",
+  "text": "What shall we do today, neighbour?",
+  "duration": 1.88
  },
  "bramble/378cd4f2efa3": {
   "file": "bramble/378cd4f2efa3.ogg",
@@ -43,6 +63,11 @@
   "file": "bramble/3962bf5f96f7.ogg",
   "text": "I pay one coin for an apple.",
   "duration": 1.92
+ },
+ "bramble/45871267dbe0": {
+  "file": "bramble/45871267dbe0.ogg",
+  "text": "Here is my best friend! Hello!",
+  "duration": 2.65
  },
  "bramble/46b61bc8e5cf": {
   "file": "bramble/46b61bc8e5cf.ogg",
@@ -64,10 +89,20 @@
   "text": "You need two more coins for that.",
   "duration": 1.83
  },
+ "bramble/6f820155434f": {
+  "file": "bramble/6f820155434f.ogg",
+  "text": "Just what I needed. Thank you, neighbour.",
+  "duration": 3.01
+ },
  "bramble/779c97c73f7b": {
   "file": "bramble/779c97c73f7b.ogg",
   "text": "I pay one coin for a carrot.",
   "duration": 2.07
+ },
+ "bramble/7848e21b8192": {
+  "file": "bramble/7848e21b8192.ogg",
+  "text": "Not quite yet, neighbour. Take your time.",
+  "duration": 2.97
  },
  "bramble/78a187777745": {
   "file": "bramble/78a187777745.ogg",
@@ -94,6 +129,11 @@
   "text": "I pay two coins for an egg.",
   "duration": 1.96
  },
+ "bramble/85b31e39dbb0": {
+  "file": "bramble/85b31e39dbb0.ogg",
+  "text": "Could you bring me two eggs, please?",
+  "duration": 2.2
+ },
  "bramble/9adc59991835": {
   "file": "bramble/9adc59991835.ogg",
   "text": "My bakery is a shop now. Come and see.",
@@ -103,6 +143,11 @@
   "file": "bramble/a25c54fd91ff.ogg",
   "text": "Hello! I am Bramble, the baker.",
   "duration": 2.93
+ },
+ "bramble/a3f94245585a": {
+  "file": "bramble/a3f94245585a.ogg",
+  "text": "That is kind. You keep it, neighbour.",
+  "duration": 2.92
  },
  "bramble/a8f9f14e1145": {
   "file": "bramble/a8f9f14e1145.ogg",
@@ -114,20 +159,45 @@
   "text": "What food have you got for me?",
   "duration": 1.79
  },
+ "bramble/ac9b56043bcd": {
+  "file": "bramble/ac9b56043bcd.ogg",
+  "text": "Could you bring me two milks, please?",
+  "duration": 2.15
+ },
  "bramble/aee11818538a": {
   "file": "bramble/aee11818538a.ogg",
   "text": "Hello, neighbour! I am Biscuit the cook.",
   "duration": 2.95
+ },
+ "bramble/b65b162052b3": {
+  "file": "bramble/b65b162052b3.ogg",
+  "text": "Hello, best friend. My hat wobbles for you.",
+  "duration": 3.63
  },
  "bramble/c0efd0e851d1": {
   "file": "bramble/c0efd0e851d1.ogg",
   "text": "Here you are. Enjoy it, neighbour.",
   "duration": 2.69
  },
+ "bramble/c5729c84b42b": {
+  "file": "bramble/c5729c84b42b.ogg",
+  "text": "I am having a little rest, neighbour.",
+  "duration": 2.07
+ },
+ "bramble/cb2ac3ba6087": {
+  "file": "bramble/cb2ac3ba6087.ogg",
+  "text": "Two cakes for you, my best friend.",
+  "duration": 2.11
+ },
  "bramble/ce293ca18d9a": {
   "file": "bramble/ce293ca18d9a.ogg",
   "text": "Bring me food from your farm, and I will pay.",
   "duration": 2.82
+ },
+ "bramble/da07044040b5": {
+  "file": "bramble/da07044040b5.ogg",
+  "text": "Cake is my favourite. Thank you, friend.",
+  "duration": 3.35
  },
  "bramble/e3083b3432a9": {
   "file": "bramble/e3083b3432a9.ogg",
@@ -159,15 +229,35 @@
   "text": "I pay one coin for a potato.",
   "duration": 2.41
  },
+ "fern/11ce2b2cce30": {
+  "file": "fern/11ce2b2cce30.ogg",
+  "text": "I have a present. Your bag needs more room.",
+  "duration": 3.48
+ },
  "fern/1d515d6e5fb8": {
   "file": "fern/1d515d6e5fb8.ogg",
   "text": "Plant these seeds and watch them grow.",
   "duration": 2.23
  },
+ "fern/1e2c03efa771": {
+  "file": "fern/1e2c03efa771.ogg",
+  "text": "An apple, my favourite! Thank you.",
+  "duration": 2.85
+ },
+ "fern/1e4a671036aa": {
+  "file": "fern/1e4a671036aa.ogg",
+  "text": "My best friend! Hello!",
+  "duration": 2.54
+ },
  "fern/2412709e27c2": {
   "file": "fern/2412709e27c2.ogg",
   "text": "Some seeds for you. Have a go!",
   "duration": 2.85
+ },
+ "fern/50e1320614e4": {
+  "file": "fern/50e1320614e4.ogg",
+  "text": "Hello, best friend. I'm happy you're here.",
+  "duration": 3.48
  },
  "fern/549d1fa275f5": {
   "file": "fern/549d1fa275f5.ogg",
@@ -189,10 +279,30 @@
   "text": "Here are some seeds for your garden.",
   "duration": 2.11
  },
+ "fern/7f54f00dfe70": {
+  "file": "fern/7f54f00dfe70.ogg",
+  "text": "Could you plant three seeds for me?",
+  "duration": 1.97
+ },
+ "fern/854e08b9f144": {
+  "file": "fern/854e08b9f144.ogg",
+  "text": "Four apple saplings for my best friend.",
+  "duration": 2.4
+ },
  "fern/873de2d11542": {
   "file": "fern/873de2d11542.ogg",
   "text": "Hello, neighbour! I am Mossy the gardener.",
   "duration": 3.32
+ },
+ "fern/8b4c777faf54": {
+  "file": "fern/8b4c777faf54.ogg",
+  "text": "What shall we do today?",
+  "duration": 1.73
+ },
+ "fern/8c05994dd4f6": {
+  "file": "fern/8c05994dd4f6.ogg",
+  "text": "Could you pick three carrots for me?",
+  "duration": 1.91
  },
  "fern/97a17eb78a1f": {
   "file": "fern/97a17eb78a1f.ogg",
@@ -209,10 +319,25 @@
   "text": "Hello, neighbour. Come in if you like.",
   "duration": 3.05
  },
+ "fern/b116d699f1b7": {
+  "file": "fern/b116d699f1b7.ogg",
+  "text": "Thank you. There is no hurry at all.",
+  "duration": 3.13
+ },
  "fern/b365f9e5e378": {
   "file": "fern/b365f9e5e378.ogg",
   "text": "I've brought you some seeds, neighbour.",
   "duration": 2.07
+ },
+ "fern/bbb9cc64e18c": {
+  "file": "fern/bbb9cc64e18c.ogg",
+  "text": "Not quite yet. Take your time.",
+  "duration": 3.03
+ },
+ "fern/c082d611e958": {
+  "file": "fern/c082d611e958.ogg",
+  "text": "That's kind of you. You keep it.",
+  "duration": 2.87
  },
  "fern/c2280817d4c5": {
   "file": "fern/c2280817d4c5.ogg",
@@ -233,6 +358,21 @@
   "file": "fern/da451ad0f819.ogg",
   "text": "Here are some more seeds for you.",
   "duration": 1.91
+ },
+ "fern/efcddedd7f0a": {
+  "file": "fern/efcddedd7f0a.ogg",
+  "text": "Could you feed two animals for me?",
+  "duration": 2.11
+ },
+ "fern/f306531944c3": {
+  "file": "fern/f306531944c3.ogg",
+  "text": "You've done it! Thank you.",
+  "duration": 2.38
+ },
+ "fern/f5bd849256dc": {
+  "file": "fern/f5bd849256dc.ogg",
+  "text": "I'm having a little sit down.",
+  "duration": 1.85
  },
  "fern/fc1473ca55bb": {
   "file": "fern/fc1473ca55bb.ogg",
@@ -1584,6 +1724,26 @@
   "text": "one",
   "duration": 0.74
  },
+ "granny/034bea698c61": {
+  "file": "granny/034bea698c61.ogg",
+  "text": "A biscuit, my favourite. Thank you, dear.",
+  "duration": 4.16
+ },
+ "granny/0dd701a479e8": {
+  "file": "granny/0dd701a479e8.ogg",
+  "text": "My cat has wandered off. Can you find her?",
+  "duration": 4.25
+ },
+ "granny/11cc8cc5692f": {
+  "file": "granny/11cc8cc5692f.ogg",
+  "text": "Eight white wool blocks, for my best friend.",
+  "duration": 2.88
+ },
+ "granny/27c96bf45ee5": {
+  "file": "granny/27c96bf45ee5.ogg",
+  "text": "My cat is home. Thank you, dear.",
+  "duration": 3.91
+ },
  "granny/2be6078b4bc4": {
   "file": "granny/2be6078b4bc4.ogg",
   "text": "Hello, dear. I like to knit.",
@@ -1593,6 +1753,26 @@
   "file": "granny/3ab832166341.ogg",
   "text": "Hello, dear. I am Nan Fern-Tail.",
   "duration": 4.03
+ },
+ "granny/40039dc13b9f": {
+  "file": "granny/40039dc13b9f.ogg",
+  "text": "My dear best friend, it is good to see you.",
+  "duration": 2.9
+ },
+ "granny/4b8d9a6af58b": {
+  "file": "granny/4b8d9a6af58b.ogg",
+  "text": "Thank you, dear. There is no hurry.",
+  "duration": 3.86
+ },
+ "granny/61ffd27ba203": {
+  "file": "granny/61ffd27ba203.ogg",
+  "text": "I am having a little snooze, dear.",
+  "duration": 2.54
+ },
+ "granny/7201b6456be2": {
+  "file": "granny/7201b6456be2.ogg",
+  "text": "Not quite yet, dear. Take your time.",
+  "duration": 3.95
  },
  "granny/72a013b9b6a1": {
   "file": "granny/72a013b9b6a1.ogg",
@@ -1604,20 +1784,55 @@
   "text": "Hello, dear. I am Granny Willow.",
   "duration": 3.93
  },
+ "granny/7e6aa9a44230": {
+  "file": "granny/7e6aa9a44230.ogg",
+  "text": "I have a present, dear. Make a little room.",
+  "duration": 4.23
+ },
+ "granny/833be2cfd3bf": {
+  "file": "granny/833be2cfd3bf.ogg",
+  "text": "What shall we do today, dear?",
+  "duration": 2.18
+ },
  "granny/878e0dba40cd": {
   "file": "granny/878e0dba40cd.ogg",
   "text": "Hello, neighbour. I like a spot of knitting.",
   "duration": 4.2
+ },
+ "granny/8983ed7a49b0": {
+  "file": "granny/8983ed7a49b0.ogg",
+  "text": "How kind, dear. You keep it.",
+  "duration": 3.39
  },
  "granny/9c422d2ca282": {
   "file": "granny/9c422d2ca282.ogg",
   "text": "I knit all my own scarves, dear.",
   "duration": 2.54
  },
+ "granny/ae34929f07a8": {
+  "file": "granny/ae34929f07a8.ogg",
+  "text": "Could you bring me one wool, dear?",
+  "duration": 2.26
+ },
+ "granny/b4c3071ace8f": {
+  "file": "granny/b4c3071ace8f.ogg",
+  "text": "Hello, my best friend. Come and sit.",
+  "duration": 3.86
+ },
  "granny/bd7938fd05ad": {
   "file": "granny/bd7938fd05ad.ogg",
   "text": "Sheep give us wool, dear. Try giving one a carrot.",
   "duration": 4.46
+ },
+ "granny/c5b413c0c3e6": {
+  "file": "granny/c5b413c0c3e6.ogg",
+  "text": "How lovely. Thank you, dear.",
+  "duration": 3.42
+ },
+ "granny/d1c1dd856641": {
+  "file": "granny/d1c1dd856641.ogg",
+  "text": "Could you bring me one apple, dear?",
+  "duration": 2.45
  },
  "granny/e988845c2349": {
   "file": "granny/e988845c2349.ogg",
@@ -1639,6 +1854,16 @@
   "text": "I pay one coin for ten stone blocks.",
   "duration": 2.47
  },
+ "pebble/0fcee7deab84": {
+  "file": "pebble/0fcee7deab84.ogg",
+  "text": "Ahoy, my best friend! Good to see you.",
+  "duration": 3.38
+ },
+ "pebble/116ec54dfb6f": {
+  "file": "pebble/116ec54dfb6f.ogg",
+  "text": "I am resting my moustache, friend.",
+  "duration": 2.41
+ },
  "pebble/1793a53c8bdf": {
   "file": "pebble/1793a53c8bdf.ogg",
   "text": "You need five more coins for that.",
@@ -1648,6 +1873,11 @@
   "file": "pebble/1cb45faee9aa.ogg",
   "text": "I pay one coin for ten planks.",
   "duration": 2.18
+ },
+ "pebble/1cf117fd0f57": {
+  "file": "pebble/1cf117fd0f57.ogg",
+  "text": "Thank you, friend. There is no hurry.",
+  "duration": 3.44
  },
  "pebble/1d250cb420f1": {
   "file": "pebble/1d250cb420f1.ogg",
@@ -1689,6 +1919,11 @@
   "text": "You need six more coins for that.",
   "duration": 2.15
  },
+ "pebble/4ef4c5cdb7ed": {
+  "file": "pebble/4ef4c5cdb7ed.ogg",
+  "text": "Kind of you, friend. You keep it.",
+  "duration": 3.14
+ },
  "pebble/5490da0242c2": {
   "file": "pebble/5490da0242c2.ogg",
   "text": "You need two more coins for that.",
@@ -1714,6 +1949,11 @@
   "text": "Have you any spare blocks for me?",
   "duration": 1.98
  },
+ "pebble/6cde0db5451b": {
+  "file": "pebble/6cde0db5451b.ogg",
+  "text": "A carrot, my favourite! Thank you, friend.",
+  "duration": 3.44
+ },
  "pebble/6d7f9b0d231d": {
   "file": "pebble/6d7f9b0d231d.ogg",
   "text": "Bring me ten dirt blocks, and I will pay.",
@@ -1734,10 +1974,35 @@
   "text": "Welcome, friend. I love to paint.",
   "duration": 3.39
  },
+ "pebble/8d9909b585e6": {
+  "file": "pebble/8d9909b585e6.ogg",
+  "text": "Could you bring three sand blocks, friend?",
+  "duration": 2.47
+ },
  "pebble/8f79ff024872": {
   "file": "pebble/8f79ff024872.ogg",
   "text": "I pay one coin for ten sand blocks.",
   "duration": 2.47
+ },
+ "pebble/919ea2590e91": {
+  "file": "pebble/919ea2590e91.ogg",
+  "text": "Eight lamps for you, my best friend.",
+  "duration": 2.2
+ },
+ "pebble/97f36a88cc30": {
+  "file": "pebble/97f36a88cc30.ogg",
+  "text": "I have a present. Make room in your bag.",
+  "duration": 3.74
+ },
+ "pebble/a32eb8d35936": {
+  "file": "pebble/a32eb8d35936.ogg",
+  "text": "Could you bring five stone blocks, friend?",
+  "duration": 2.52
+ },
+ "pebble/a3c687a85482": {
+  "file": "pebble/a3c687a85482.ogg",
+  "text": "Splendid work, friend. Thank you.",
+  "duration": 3.24
  },
  "pebble/a980fa9a81c7": {
   "file": "pebble/a980fa9a81c7.ogg",
@@ -1769,6 +2034,11 @@
   "text": "Four yellow wool blocks cost four coins.",
   "duration": 2.58
  },
+ "pebble/de360bc2c628": {
+  "file": "pebble/de360bc2c628.ogg",
+  "text": "Hello, best friend. My moustache is smiling.",
+  "duration": 3.95
+ },
  "pebble/e3083b3432a9": {
   "file": "pebble/e3083b3432a9.ogg",
   "text": "You need one more coin for that.",
@@ -1783,6 +2053,16 @@
   "file": "pebble/ea2c19c3dcdf.ogg",
   "text": "Hello there! I like mixing my own colours.",
   "duration": 3.55
+ },
+ "pebble/f0e1971ce7cd": {
+  "file": "pebble/f0e1971ce7cd.ogg",
+  "text": "What shall we do today, friend?",
+  "duration": 2.03
+ },
+ "pebble/f124082efbed": {
+  "file": "pebble/f124082efbed.ogg",
+  "text": "Not quite yet, friend. Take your time.",
+  "duration": 3.5
  },
  "pebble/fb93f1768469": {
   "file": "pebble/fb93f1768469.ogg",
@@ -2533,6 +2813,11 @@
   "file": "pip/69a243105508.ogg",
   "text": "It's happy again!",
   "duration": 1.09
+ },
+ "pip/6b4446523599": {
+  "file": "pip/6b4446523599.ogg",
+  "text": "Your job picture can tell you what to do.",
+  "duration": 2.31
  },
  "pip/6bced522f69e": {
   "file": "pip/6bced522f69e.ogg",

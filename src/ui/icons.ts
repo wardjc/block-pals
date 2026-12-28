@@ -33,6 +33,20 @@ export const controlIcons = {
   ),
   arrowLeft: svg(path(mint, 'M6 32L28 8V22H58V42H28V56Z') + line('M30 28H50', 'white', 3)),
   arrowRight: svg(path(mint, 'M58 32L36 8V22H6V42H36V56Z') + line('M14 28H34', 'white', 3)),
+  catFace: svg(
+    path('#a6afbf', 'M12 30L10 6L25 16H39L54 6L52 30Q58 56 32 56Q6 56 12 30Z') +
+    dot(23, 32, 4, ink) + dot(41, 32, 4, ink) + path(coral, 'M28 40H36L32 45Z') +
+    line('M32 45Q27 51 23 47M32 45Q37 51 41 47') + path('#e5484d', 'M17 54Q32 62 47 54L45 60Q32 66 19 60Z'),
+  ),
+  cow: svg(
+    path(cream, 'M16 18Q4 8 4 18Q6 28 16 28Z') + path(cream, 'M48 18Q60 8 60 18Q58 28 48 28Z') +
+    path('#fffaf1', 'M16 14Q32 6 48 14Q52 34 46 46H18Q12 34 16 14Z') + dot(24, 26, 4, ink) + dot(40, 26, 4, ink) +
+    path('#ffb3bd', 'M16 46Q16 36 32 36Q48 36 48 46Q48 58 32 58Q16 58 16 46Z') + dot(25, 47, 3, ink) + dot(39, 47, 3, ink),
+  ),
+  again: svg(
+    line('M50 24Q42 8 26 12Q10 18 12 34Q16 52 34 52Q46 52 52 40', ink, 9) +
+    line('M50 24Q42 8 26 12Q10 18 12 34Q16 52 34 52Q46 52 52 40', aqua, 4) + path(aqua, 'M57 10L55 32L36 26Z'),
+  ),
   hand: svg(
     path('#ffc58a', 'M20 54C15 48 10 41 6 34C2 26 10 23 15 28L19 32L15 15C13 8 22 6 24 13L27 24L26 9C26 2 36 2 36 9L37 23L39 13C40 6 49 8 48 15L46 27L49 21C52 15 60 19 57 26L53 43Q52 51 45 55Z') +
     line('M20 33Q29 30 32 40', '#d88958') +

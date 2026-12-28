@@ -4,6 +4,7 @@ import {
   type Applied, type SaveData, type SaveFlags, type SavedAnimalTuple,
 } from '../core/save';
 import type { SavedGrumps } from '../core/grumpSave';
+import type { Friendship } from '../core/friendSave';
 import type { Inventory } from '../core/inventory';
 import { isStandable, settleCell, type Cell } from '../core/pathfind';
 import { inFossilIsle } from '../core/fossilIsle';
@@ -198,14 +199,14 @@ export function makeLandSave(o: {
   tab: LandTab; storage: Storage | null; game: Game; seed: number;
   /** The home save this page started from (always there in the sky). */
   saved: SaveData | null;
-  flags: SaveFlags; wizard: WizardState; animals: () => SavedAnimalTuple[]; grumps: () => SavedGrumps; now?: () => number;
+  flags: SaveFlags; wizard: WizardState; animals: () => SavedAnimalTuple[]; grumps: () => SavedGrumps; friendship?: Friendship; now?: () => number;
 }): LandSave {
   const { tab, storage, game, seed, flags, wizard } = o;
   const now = o.now ?? Date.now;
   const isSkyWorld = game.world.sizeX === SKY_WORLD.x && game.world.sizeZ === SKY_WORLD.z;
   if (isSkyWorld !== (tab.land === 'sky')) throw new Error(`the ${tab.land} save was given the other land's world`);
   if (tab.land === 'home') {
-    const live = (): SaveData => serialise(game, seed, flags, now(), o.animals(), wizard, o.grumps());
+    const live = (): SaveData => serialise(game, seed, flags, now(), o.animals(), wizard, o.grumps(), o.friendship);
     return { save: () => tab.check() && storeSave(storage, live()), owed: () => false, snapshot: () => JSON.stringify(live()), skySnapshot: () => null };
   }
   const home = o.saved;
