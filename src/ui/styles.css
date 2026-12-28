@@ -530,27 +530,50 @@ html, body {
 .gu-pad { display: grid; grid-template-columns: repeat(3, 96px); gap: 10px; justify-content: center; }
 .gu-key { height: 88px; border: 0; border-radius: 16px; background: #e6ebf5; font: 900 40px system-ui, sans-serif; cursor: pointer; }
 .gu-key.gu-ok { background: #2fb34a; color: #fff; }
-.gu-panel { width: min(92vw, 560px); font-size: 15px; }
+/* The grown-ups' page: warm paper with a card for each subject, two across where there is room. */
+.gu-panel { width: min(100%, 560px); padding: 18px; background: #fff3d6; border: 5px solid #8c632d; font-size: 16px; line-height: 1.4; }
+.gu-panel:not(.gu-import) { width: min(calc(100vw - 16px), 1000px); padding-bottom: 0; }
+/* A solid strip, so nothing shows through or under the button as the page scrolls. */
+.gu-panel .gu-close { bottom: 14px; height: 60px; margin: 8px 0 14px; border-radius: 16px; font-size: 24px; background: #24803a; box-shadow: 0 0 0 12px #fff3d6; }
+.gu-panel .gu-close::after { content: ''; position: absolute; inset: 100% -12px auto; height: 16px; background: #fff3d6; }
+.gu-panel .gu-title { margin: 0 4px 12px; font: 900 30px/1.1 system-ui, sans-serif; color: #5a3018; }
+.gu-sections { columns: 2 380px; column-gap: 14px; }
+.gu-section { box-sizing: border-box; break-inside: avoid; margin: 0 0 14px; padding: 14px 16px 16px; background: #fffdf6; border-radius: 18px; box-shadow: 0 4px 0 #d8c79a; }
+.gu-heading { margin: 0 0 6px; font: 800 20px/1.2 system-ui, sans-serif; color: #5a3018; }
+.gu-panel .gu-sub { margin: 16px 0 2px; font-size: 16px; }
+.gu-panel .gu-note { margin: 0 0 10px; color: #4d4a45; font-size: 15px; }
+.gu-panel .gu-action, .gu-panel .gu-opt { border: 0; border-radius: 14px; background: #dcebf7; color: #1d3550; box-shadow: 0 4px 0 #a9c3d8; font: 700 16px/1.2 system-ui, sans-serif; }
+.gu-panel .gu-action { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; margin: 10px 0 0; padding: 8px 16px; text-align: center; }
+.gu-panel .gu-action[hidden], .gu-panel .gu-opt[hidden] { display: none; }
+.gu-panel .gu-opt.on { background: #ff9d00; color: #2b1a00; box-shadow: 0 4px 0 #c77700; }
+.gu-panel .gu-action:active, .gu-panel .gu-opt:active { transform: translateY(3px); box-shadow: none; }
+.gu-panel button:focus-visible, .gu-panel summary:focus-visible { outline: 4px solid #26559e; outline-offset: 2px; }
+.gu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gu-panel .gu-pair .gu-action { margin: 0; }
+.gu-panel .gu-danger { background: #f6d2cc; color: #7a1f14; box-shadow: 0 4px 0 #d9a49b; }
+.gu-section-danger { margin-top: 22px; background: #fff1ee; }
+.gu-speed { margin-top: 16px; }
+.gu-speed summary { min-height: 44px; display: list-item; align-content: center; font-weight: 700; cursor: pointer; }
+.gu-panel .gu-character img { width: 34px; height: 46px; }
+.gu-update .gu-opt { width: 100%; margin-top: 10px; }
 .gu-title { margin: 0 0 4px; font-size: 24px; }
-.gu-version { margin: 0 0 8px; font-size: 12px; color: #556; }
+.gu-version { margin: 12px 0 0; font-size: 14px; color: #4d4a45; }
 .gu-sub { margin: 14px 0 6px; font-size: 14px; }
-.gu-today { margin: 4px 0 10px; font-size: 16px; font-weight: 700; }
-.gu-bar-row { display: grid; grid-template-columns: 90px 1fr 60px; align-items: center; gap: 8px; margin: 3px 0; }
+.gu-today { margin: 0 0 10px; font-size: 18px; font-weight: 700; }
+.gu-bar-row { display: grid; grid-template-columns: 58px 1fr 60px; white-space: nowrap; align-items: center; gap: 8px; margin: 3px 0; }
 .gu-bar { height: 14px; background: #4a90d9; border-radius: 7px; min-width: 2px; }
 .gu-bar-min { text-align: right; }
-.gu-options { display: flex; flex-wrap: wrap; gap: 8px; }
-.gu-opt { min-width: 88px; height: 88px; border: 2px solid #99a; border-radius: 12px; background: #fff; font-size: 16px; cursor: pointer; }
-.gu-opt.on { background: #ff9d00; border-color: #c77700; font-weight: 700; }
-/* View distance: four big buttons that wrap to two rows of two on a narrow window. */
+/* Used by an adult past the hold and the sum, so smaller than the 88 px of everything he touches. */
+.gu-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 10px; }
+.gu-opt { min-width: 72px; min-height: 56px; cursor: pointer; }
+/* Four choices: one row of four, or two of two. */
+.gu-view { grid-template-columns: repeat(auto-fit, minmax(max(72px, 40%), 1fr)); }
+@media (min-width: 520px) { .gu-view { grid-template-columns: repeat(4, 1fr); } }
 .gu-note { margin: 0 0 6px; }
 .visit-details { flex-basis: 100%; margin: 12px 0 0; font-size: 13px; opacity: 0.75; overflow-wrap: anywhere; }
 .gu-speed-row { display: grid; gap: 2px; margin: 8px 0; }
 .gu-speed-main { font-size: 16px; }
 .gu-speed small { font-size: 13px; color: #445; }
-.gu-view { gap: 12px; }
-.gu-view .gu-opt { flex: 1 1 88px; min-width: 88px; min-height: 88px; }
-.gu-music { gap: 12px; }
-.gu-music .gu-opt { flex: 1 1 88px; }
 .gu-action { display: block; margin: 12px 8px 0 0; min-height: 88px; padding: 0 24px; border: 0; border-radius: 12px; background: #e6ebf5; font-size: 16px; cursor: pointer; }
 .gu-confirm .gu-action { display: inline-block; }
 .gu-danger { background: #f3c3be; }
@@ -577,7 +600,6 @@ html, body {
 @media (max-width: 719px) {
   .bubble-picture { font-size: 44px; }
   .bubble-word { font-size: 28px; }
-  .gu-bar-row { grid-template-columns: 78px 1fr 52px; }
 }
 @media (max-height: 419px) {
   .hotbar { bottom: 4px; padding: 12px 8px 4px; }
@@ -589,8 +611,6 @@ html, body {
 }
 
 /* Save a copy / load a copy (grown-ups) */
-.gu-transfer { margin-top: 10px; }
-.gu-transfer .gu-action { width: 100%; text-align: left; }
 .gu-last { margin: 4px 0; font-weight: 700; }
 .gu-hint { margin: 10px 0 0; font-size: 14px; color: #445; }
 .gu-summary { margin: 8px 0; padding-left: 22px; font-size: 18px; line-height: 1.6; }
@@ -1051,14 +1071,8 @@ html, body {
 .hero-card.is-selected { outline: 4px solid #3d302b; outline-offset: 0; }
 .hero-card:active { transform: translateY(3px); }
 .hero-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.gu-character {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 4px 14px 4px 8px;
-}
-.gu-character img { width: 30px; height: 44px; object-fit: contain; }
+.gu-character { gap: 10px; }
+.gu-character img { object-fit: contain; }
 
 .wiz-doors { display: flex; gap: clamp(12px, 4vw, 40px); padding: 14px; flex-wrap: wrap; justify-content: center; }
 .wiz-door {

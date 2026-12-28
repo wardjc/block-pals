@@ -124,4 +124,18 @@ describe('the speed section', () => {
     expect(row('town')).toContain('Not played yet');
     expect(root.querySelector('.gu-speed')!.textContent).toContain('1800 × 1080');
   });
+
+  test('Start again is by itself after every other card, with only Close below it', () => {
+    const { root, gu } = make();
+    openGate(gu);
+    const [a, b] = root.querySelector('.gu-sum')!.textContent!.match(/\d+/g)!.map(Number);
+    const keys = [...root.querySelectorAll<HTMLButtonElement>('.gu-key')];
+    for (const d of String(a + b)) keys.find(k => k.textContent === d)!.click();
+    keys.find(k => k.textContent === 'OK')!.click();
+    const panel = root.querySelector('.gu-panel')!;
+    expect([...panel.children].slice(-2).map(e => e.classList[e.classList.length - 1])).toEqual(['gu-section-danger', 'gu-close']);
+    expect(panel.querySelector('.gu-sections .gu-danger')).toBeNull();
+    expect([...panel.querySelectorAll('.gu-heading')].map(e => e.textContent))
+      .toEqual(['Play time', 'Sound and picture', 'Player and controller', 'His saved game', 'Updates', 'Start again']);
+  });
 });

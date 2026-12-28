@@ -76,7 +76,6 @@ export function describeLast(iso: string | null): string {
 
 export function createTransferSection(d: TransferSectionDeps, initialNote = ''): HTMLElement {
   const box = el('div', 'gu-transfer');
-  box.appendChild(el('h3', 'gu-sub', 'Save a copy of his game'));
   const last = el('p', 'gu-last', `Last copy saved: ${describeLast(readTransferNote(d.storage).lastExportAt)}`);
   last.dataset.testid = 'transfer-last';
   const hint = el('p', 'gu-hint', 'Send the file to the other device by email, a cloud drive or a USB stick, then open the game there and choose Load.');
