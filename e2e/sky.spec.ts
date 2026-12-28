@@ -359,7 +359,7 @@ test.describe('the dinosaur town', () => {
     const cells = () => ev(page, (d, e) => e.map(([x, y, z]: Cell) => d.game.world.get(x, y, z)), edits);
     expect(await cells()).toEqual([PLANKS, 0]);
     await ev(page, d => d.saveNow());
-    expect(await json(page, SKY)).toMatchObject({ version: 1, gen: 2, edits: expect.arrayContaining(edits) });
+    expect(await json(page, SKY)).toMatchObject({ version: 1, gen: 3, edits: expect.arrayContaining(edits) });
     await page.reload();
     await inLand(page, 'sky');
     expect(await cells()).toEqual([PLANKS, 0]);

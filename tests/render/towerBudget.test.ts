@@ -129,7 +129,7 @@ describe('wizard step budgets (Tab A8)', () => {
     expect(beaconMs).toBeLessThan(0.02);
   });
 
-  it('shimmer repaint costs under 0.5 ms and runs at most 2.5 times a second; the atlas stays 64×272 (17 rows with the star prizes and the sky tiles)', () => {
+  it('shimmer repaint costs under 0.5 ms and runs at most 2.5 times a second; the atlas stays 64×288 (18 rows with the star prizes, the sky and the dinosaur tiles)', () => {
     // A canvas that records nothing, so the time is our painting code (the browser's fillRect is native and fast).
     const noop = (): void => {};
     const quiet = { fillStyle: '', imageSmoothingEnabled: false, fillRect: noop, clearRect: noop, beginPath: noop, rect: noop, clip: noop, save: noop, restore: noop, translate: noop };
@@ -137,7 +137,7 @@ describe('wizard step budgets (Tab A8)', () => {
     const atlas = createAtlas();
     spy.mockRestore();
     expect(ATLAS_COLS * 16).toBe(64);
-    expect(ATLAS_ROWS * 16).toBeLessThanOrEqual(272);
+    expect(ATLAS_ROWS * 16).toBeLessThanOrEqual(288);
     for (let f = 0; f < 200; f++) atlas.shimmer(f * 0.4); // warm up (JIT)
     let repaints = 0;
     const times: number[] = [];

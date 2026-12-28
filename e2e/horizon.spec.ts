@@ -106,14 +106,20 @@ test.describe('the horizon (far terrain beyond the detailed ring)', () => {
     await dbg(page, d => d.setViewSetting('far'));
     await dbg(page, (d, a) => { const p = d.horizon().tower; const c = a as { x: number; z: number }; d.setCamera(Math.atan2(p.x - c.x, p.z - c.z), 0.12); }, await dbg(page, d => d.camera().position));
     await frames(page, 120);
-    const far = await dbg(page, d => d.stats());
-    await dbg(page, d => d.setHorizon(false));
-    await frames(page, 6);
-    const farOff = await dbg(page, d => d.stats());
-    await dbg(page, d => d.setHorizon(true));
+    // Animals wander in and out of view between two readings, so the smallest of a few on/off pairs is the horizon's own cost.
+    const pairs: { far: number; farOff: number }[] = [];
+    for (let i = 0; i < 4; i++) {
+      const far = (await dbg(page, d => d.stats())).drawCalls;
+      await dbg(page, d => d.setHorizon(false));
+      await frames(page, 6);
+      const farOff = (await dbg(page, d => d.stats())).drawCalls;
+      await dbg(page, d => d.setHorizon(true));
+      await frames(page, 6);
+      pairs.push({ far, farOff });
+    }
     await page.screenshot({ path: info.outputPath('horizon-tower-far.png') });
-    console.log(JSON.stringify({ far, farOff }));
-    expect(far.drawCalls - farOff.drawCalls).toBeLessThanOrEqual(2); // Far itself is the known 96 miss (viewBudget.test.ts); the horizon adds one call
+    console.log(JSON.stringify(pairs));
+    expect(Math.min(...pairs.map(p => p.far - p.farOff))).toBeLessThanOrEqual(2); // Far itself is the known 96 miss (viewBudget.test.ts); the horizon adds one call
   });
 
   test('is never drawn inside a cave', async ({ page }) => {

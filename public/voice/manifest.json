@@ -2599,6 +2599,11 @@
   "text": "What a lovely spot for it!",
   "duration": 1.55
  },
+ "pip/a262b3b6c364": {
+  "file": "pip/a262b3b6c364.ogg",
+  "text": "Win bones from Professor Fossil in the sky and build three dinosaurs.",
+  "duration": 4.17
+ },
  "pip/a2bc867436e8": {
   "file": "pip/a2bc867436e8.ogg",
   "text": "That looks lovely. Let's build something.",
@@ -2953,11 +2958,6 @@
   "file": "pip/dd41b5bebe2d.ogg",
   "text": "Fantastic! Well done!",
   "duration": 2.16
- },
- "pip/de6548751b7f": {
-  "file": "pip/de6548751b7f.ogg",
-  "text": "Play Professor Fossil's puzzles in the sky and find bones for three dinosaur skeletons.",
-  "duration": 5.29
  },
  "pip/deb336e141fa": {
   "file": "pip/deb336e141fa.ogg",
