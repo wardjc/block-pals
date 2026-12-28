@@ -2,9 +2,9 @@ import { BlockId } from '../core/blocks';
 import { insideWall } from '../core/bounds';
 import { cropOf } from '../core/crops';
 import { isItemId, ITEMS, type StackId } from '../core/items';
-import { isStarBlock } from '../core/mythical';
 import { GENTLE_DROP, pathTowards, type Cell } from '../core/pathfind';
 import { canCollect } from '../core/placement';
+import { isPrizeBlock } from '../core/save';
 import type { World } from '../core/world';
 import type { Action as PadAction } from '../input/mapping';
 import { resolveHold, resolveTap } from '../input/tap';
@@ -18,7 +18,7 @@ const centre = ([x, y, z]: Cell) => ({ x: x + 0.5, y, z: z + 0.5 });
 
 export function visitProtected(world: World, cell: Cell): boolean {
   const id = world.get(...cell);
-  return id === BlockId.Chest || id === BlockId.ChestOpen || id === BlockId.StarBlock || isStarBlock(id);
+  return id === BlockId.Chest || id === BlockId.ChestOpen || id === BlockId.StarBlock || isPrizeBlock(id);
 }
 
 export class VisitorControls {

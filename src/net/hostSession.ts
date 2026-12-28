@@ -3,7 +3,7 @@ import { VisitRecovery } from './visitRecovery';
 import { BlockId } from '../core/blocks';
 import { insideWall } from '../core/bounds';
 import { Inventory } from '../core/inventory';
-import { isStarBlock } from '../core/mythical';
+import { isPrizeBlock } from '../core/save';
 import { canStep, GENTLE_DROP, isStandable, type Cell } from '../core/pathfind';
 import type { Land } from '../core/skySave';
 import { digBlock, helpBlock, placeBlock, plantBlock } from '../game/blockActions';
@@ -363,8 +363,8 @@ export class HostSession {
       return [...game.occupied(), [gx, gy, gz], [gx, gy + 1, gz], feet, [feet[0], feet[1] + 1, feet[2]]];
     };
     const block = world.get(...cell);
-    if (isStarBlock(block) || block === BlockId.StarBlock || block === BlockId.Chest || block === BlockId.ChestOpen
-      || (held !== undefined && (isStarBlock(held) || held === BlockId.StarBlock))) return false;
+    if (isPrizeBlock(block) || block === BlockId.StarBlock || block === BlockId.Chest || block === BlockId.ChestOpen
+      || (held !== undefined && (isPrizeBlock(held) || held === BlockId.StarBlock))) return false;
     switch (action) {
       case 'dig': return digBlock(world, farm, this.visitorBag, feet, occupied, cell);
       case 'place': return held !== undefined && placeBlock(world, this.visitorBag, feet, occupied, cell, held);

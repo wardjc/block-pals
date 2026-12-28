@@ -139,6 +139,18 @@ describe('openLand', () => {
       },
     );
 
+    it('moves Professor Fossil clear of anything already built where he now stands, and it can still be dug', async () => {
+      const [wx, wy, wz] = fossil.wizardSpot;
+      const edits: SkySave['edits'] = [[wx, wy, wz, BlockId.Planks], [wx, wy + 1, wz, BlockId.Planks]];
+      const o = await reopen(2, generated.spawn, edits);
+      const spot = o.sky!.fossil!.wizardSpot;
+      expect(isStandable(o.loaded!.world, spot)).toBe(true);
+      expect(spot).not.toEqual(fossil.wizardSpot);
+      for (const [ex, ey, ez, id] of edits) expect(o.loaded!.world.get(ex, ey, ez)).toBe(id);
+      // Untouched, he stands where the island puts him.
+      expect((await reopen(2, generated.spawn)).sky!.fossil!.wizardSpot).toEqual(fossil.wizardSpot);
+    });
+
     it('keeps a gen 2 position that is still safe after edits', async () => {
       const player = { x: x + 0.25, y: y - 1, z: z + 0.25 };
       const o = await reopen(2, player, [[x, y - 1, z, BlockId.Air]]);

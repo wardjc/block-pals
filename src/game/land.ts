@@ -112,7 +112,9 @@ async function openSky(
   // Written once before he is let in, so he is never in a land that cannot save. It is what was stored (its own gen and
   // place too), so if the page closes now, the next load still moves him clear of the new terrain.
   if (!storeSky(storage, sky, home, loaded.inventory)) throw new Error('the sky could not be saved');
-  return { land: 'sky', seed, generated, loaded, sky: generated.sky };
+  // His edits win: if he had built where Professor Fossil now stands, the professor stands clear of it (as Orlo does at home).
+  const settled = fossil && { ...fossil, wizardSpot: settleCell(loaded.world, fossil.wizardSpot) };
+  return { land: 'sky', seed, generated, loaded, sky: { ...generated.sky, fossil: settled } };
 }
 
 /** Whether the arch may open: every star won, and a sky that this device can read and save. */

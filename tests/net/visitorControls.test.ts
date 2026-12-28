@@ -1,5 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
+import { DINO_BLOCKS } from '../../src/core/dino';
+import { STAR_BLOCKS } from '../../src/core/mythical';
 import { World } from '../../src/core/world';
 import { VisitorControls } from '../../src/game/visitorControls';
 import type { VisitorSession } from '../../src/net/visitorSession';
@@ -20,11 +22,11 @@ function controls() {
   return { world, session, input: new VisitorControls(session as unknown as VisitorSession, world, feet) };
 }
 
-test('visitors use the same input to dig or place, and ignore chests and stars', () => {
+test('visitors use the same input to dig or place, and ignore chests and prize blocks', () => {
   const { world, session, input } = controls();
   const hit = { cell: [8, 1, 9] as Cell, normal: [0, 0, -1] as Cell };
   input.selection = BlockId.Wood;
-  for (const id of [BlockId.Chest, BlockId.ChestOpen, BlockId.StarBlock]) {
+  for (const id of [BlockId.Chest, BlockId.ChestOpen, BlockId.StarBlock, ...STAR_BLOCKS, ...DINO_BLOCKS]) {
     world.set(...hit.cell, id);
     input.tap(hit, false);
     input.hold(hit, false, true);
