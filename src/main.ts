@@ -2115,6 +2115,7 @@ if (debugOn) {
     },
     hidePlayer: (hide: boolean) => { debugHidePlayer = hide; },
     setCamera: (yaw: number, pitch: number) => { scene.rig.yaw = yaw; scene.rig.pitch = pitch; },
+    water: () => ({ springs: game.streams.springs, cells: [...game.streams.cells()].length, trickling: sfx.trickling() }),
     teleport: (x: number, y: number, z: number) => {
       if (!isStandable(world, [Math.floor(x), Math.floor(y), Math.floor(z)])) return false;
       game.player.pos = { x, y, z };

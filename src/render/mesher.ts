@@ -99,7 +99,8 @@ const SEE_THROUGH = new Uint8Array(256);
 const SHIMMER = new Uint8Array(256);
 for (const [key, def] of Object.entries(BLOCKS)) {
   const id = Number(key);
-  KIND[id] = id === BlockId.Air ? 0 : def.shape === 'cross' ? 3 : def.transparent ? 2 : 1;
+  // A spring is drawn with its water (water.ts), never as a cube.
+  KIND[id] = id === BlockId.Air || id === BlockId.Spring ? 0 : def.shape === 'cross' ? 3 : def.transparent ? 2 : 1;
   SEE_THROUGH[id] = id === BlockId.Air || def.transparent ? 1 : 0;
   SHIMMER[id] = def.shimmer ? 1 : 0;
 }

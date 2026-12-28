@@ -5,8 +5,8 @@ import type { World } from '../core/world';
 
 /**
  * All the flowing water as one mesh (one extra draw call, none when there is no water): a shallow
- * sheet on the level, a ribbon where it falls, white drops where it lands and a little bubbling
- * mound on each spring. It is unlit, so it stays clear and bright everywhere, caves included.
+ * sheet on the level, a ribbon where it falls, white drops where it lands and a little
+ * fountain on each spring. It is unlit, so it stays clear and bright everywhere, caves included.
  */
 
 /** How a vertex moves: not at all, a gentle swell, a hopping drop, or falling stripes. */
@@ -77,9 +77,12 @@ function cellSheets(s: Sheets, world: World, streams: Streams, c: WetCell): void
     s.quad([x0, y, z0], [x1, y, z1], [x1, top, z1], [x0, top, z0], EDGE, [STILL, STILL, SWELL, SWELL]);
   }
   if (world.get(x, y, z) === BlockId.Spring) {
-    s.walls(x + 0.3, z + 0.3, x + 0.7, z + 0.7, top, y + 0.46, MOUND, SWELL);
-    s.flat(x + 0.3, z + 0.3, x + 0.7, z + 0.7, y + 0.46, MOUND, SWELL);
-    for (const [dx, dz] of [[0.5, 0.5], [0.34, 0.62], [0.66, 0.38]]) s.drop(x + dx, y + 0.56, z + dz, 0.07);
+    // A little fountain, so the place to scoop is plain to see: a foamy step, a jet, a white cap and hopping drops.
+    s.walls(x + 0.22, z + 0.22, x + 0.78, z + 0.78, top, y + 0.38, MOUND, SWELL);
+    s.flat(x + 0.22, z + 0.22, x + 0.78, z + 0.78, y + 0.38, MOUND, SWELL);
+    s.walls(x + 0.38, z + 0.38, x + 0.62, z + 0.62, y + 0.38, y + 0.68, FALLING, FALL);
+    s.flat(x + 0.33, z + 0.33, x + 0.67, z + 0.67, y + 0.7, WHITE, SWELL);
+    for (const [dx, dz] of [[0.5, 0.5], [0.24, 0.62], [0.76, 0.38], [0.36, 0.22], [0.66, 0.8]]) s.drop(x + dx, y + 0.76, z + dz, 0.08);
     if (c.falling) ribbon(y, y + SHALLOW);
   } else if (c.fed) {
     ribbon(top, y + 1);
@@ -122,8 +125,10 @@ export class WaterView {
     float stripe = smoothstep(0.55, 0.95, sin((vAt.y * 2.2 + uTime * 3.0 + (vAt.x + vAt.z) * 1.6) * 3.14159));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), stripe * 0.6);
   } else if (vMove > 0.5 && vMove < 1.5) {
-    float ripple = smoothstep(0.7, 1.0, sin(vAt.x * 4.0 + uTime * 1.4) * sin(vAt.z * 4.0 - uTime * 1.1));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), ripple * 0.45);
+    // Thin wavy glints drifting across.
+    float ripple = smoothstep(0.9, 1.0, sin(vAt.x * 2.3 + sin(vAt.z * 3.1 + uTime) * 0.9 + uTime * 1.2))
+      * smoothstep(0.1, 0.8, sin(vAt.z * 2.7 - uTime * 0.7));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), ripple * 0.5);
   }`);
       patch?.(shader);
     };
