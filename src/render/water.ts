@@ -21,20 +21,32 @@ const RIBBON = 0.26; // the falling ribbon's half width
 
 type P = [number, number, number];
 
+/** Growing typed arrays, kept between builds: a big waterfall is rebuilt whenever he digs beside it. */
 class Sheets {
-  readonly positions: number[] = [];
-  readonly colors: number[] = [];
-  readonly moves: number[] = [];
-  readonly indices: number[] = [];
+  positions = new Float32Array(12 * 1024);
+  colors = new Float32Array(12 * 1024);
+  moves = new Float32Array(4 * 1024);
+  quads = 0;
+
+  private grow(): void {
+    const wider = (a: Float32Array): Float32Array<ArrayBuffer> => { const b = new Float32Array(a.length * 2); b.set(a); return b; };
+    this.positions = wider(this.positions);
+    this.colors = wider(this.colors);
+    this.moves = wider(this.moves);
+  }
 
   quad(a: P, b: P, c: P, d: P, colour: THREE.Color, move: number | readonly number[]): void {
-    const base = this.positions.length / 3;
-    [a, b, c, d].forEach((p, i) => {
-      this.positions.push(...p);
-      this.colors.push(colour.r, colour.g, colour.b);
-      this.moves.push(typeof move === 'number' ? move : move[i]);
-    });
-    this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    if ((this.quads + 1) * 4 > this.moves.length) this.grow();
+    const { positions, colors, moves } = this;
+    const r = colour.r, g = colour.g, bl = colour.b;
+    for (let i = 0, v = this.quads * 4; i < 4; i++, v++) {
+      const p = i === 0 ? a : i === 1 ? b : i === 2 ? c : d;
+      const k = v * 3;
+      positions[k] = p[0]; positions[k + 1] = p[1]; positions[k + 2] = p[2];
+      colors[k] = r; colors[k + 1] = g; colors[k + 2] = bl;
+      moves[v] = typeof move === 'number' ? move : move[i];
+    }
+    this.quads++;
   }
 
   /** Four walls around the square (x0, z0)-(x1, z1) from y0 up to y1. */
@@ -90,13 +102,18 @@ function cellSheets(s: Sheets, world: World, streams: Streams, c: WetCell): void
   }
 }
 
+const sheets = new Sheets();
+
 export function buildWaterGeometry(world: World, streams: Streams): { positions: Float32Array; colors: Float32Array; moves: Float32Array; indices: Uint32Array } {
-  const s = new Sheets();
-  for (const c of streams.cells()) cellSheets(s, world, streams, c);
-  return {
-    positions: new Float32Array(s.positions), colors: new Float32Array(s.colors),
-    moves: new Float32Array(s.moves), indices: new Uint32Array(s.indices),
-  };
+  sheets.quads = 0;
+  for (const c of streams.cells()) cellSheets(sheets, world, streams, c);
+  const n = sheets.quads;
+  const indices = new Uint32Array(n * 6);
+  for (let q = 0, i = 0, v = 0; q < n; q++, v += 4) {
+    indices[i++] = v; indices[i++] = v + 1; indices[i++] = v + 2;
+    indices[i++] = v; indices[i++] = v + 2; indices[i++] = v + 3;
+  }
+  return { positions: sheets.positions.slice(0, n * 12), colors: sheets.colors.slice(0, n * 12), moves: sheets.moves.slice(0, n * 4), indices };
 }
 
 export class WaterView {

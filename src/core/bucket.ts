@@ -1,4 +1,4 @@
-import { BlockId } from './blocks';
+import { BlockId, isPlantBlock } from './blocks';
 import type { Streams } from './flow';
 import type { Inventory } from './inventory';
 import { ItemId } from './items';
@@ -31,9 +31,9 @@ export function fillBucket(world: World, streams: Streams, bag: Inventory, feet:
   return 'spring';
 }
 
-/** The ordinary placement rules, and only into air: a pond is never poured over. */
+/** The ordinary placement rules, and only into air: a pond is never poured over, nor a plant's room to grow up. */
 export function canPour(world: World, cell: Cell, occupied: Cell[]): boolean {
-  return world.get(...cell) === BlockId.Air && canPlace(world, cell, occupied);
+  return world.get(...cell) === BlockId.Air && !isPlantBlock(world.get(cell[0], cell[1] - 1, cell[2])) && canPlace(world, cell, occupied);
 }
 
 export function pourBucket(world: World, bag: Inventory, feet: Cell, occupied: Cell[], cell: Cell): boolean {

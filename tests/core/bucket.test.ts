@@ -104,6 +104,16 @@ describe('the bucket', () => {
     expect(canPour(w, [4, 1, 5], occupied)).toBe(true);
   });
 
+  test('never straight above a plant, so a young tree keeps its trunk', () => {
+    const w = new World(8, 8, 8);
+    w.fillLayer(0, BlockId.Grass);
+    w.set(4, 1, 3, BlockId.Sapling);
+    w.set(5, 2, 3, BlockId.Stone);
+    expect(canPour(w, [4, 2, 3], [])).toBe(false);
+    w.set(4, 1, 3, BlockId.Stone);
+    expect(canPour(w, [4, 2, 3], [])).toBe(true);
+  });
+
   test('random taps: never two buckets, never none once made, and springs only from a full one', () => {
     const w = flat();
     w.set(8, 1, 8, BlockId.Water);

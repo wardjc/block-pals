@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
-import { flowFrom, MAX_SPRINGS, SPRING_CAP, Streams, waterAlong } from '../../src/core/flow';
+import { JOIN_AFTER, flowFrom, MAX_SPRINGS, SPRING_CAP, Streams, waterAlong } from '../../src/core/flow';
 import { World } from '../../src/core/world';
 import type { Cell } from '../../src/core/pathfind';
 
@@ -139,8 +139,25 @@ describe('flow', () => {
     w.set(6, 1, 5, BlockId.Stone);
     w.set(41, 1, 40, BlockId.Stone);
     expect(s.pending).toBe(2);
+    expect(s.update()).toBe(false); // redrawn once, when both are worked out
+    expect([s.pending, s.version]).toEqual([1, v]);
     expect(s.update()).toBe(true);
-    expect(s.pending).toBe(1);
+    expect([s.pending, s.version]).toEqual([0, v + 1]);
+  });
+
+  test('digging without a pause beside two springs still redraws the water about twice a second', () => {
+    const w = flat(64);
+    spring(w, [5, 1, 5]);
+    spring(w, [8, 1, 5]);
+    const s = new Streams(w);
+    s.flush();
+    const v = s.version;
+    for (let i = 0; i < 2 * JOIN_AFTER; i++) {
+      w.set(6, 1, 6, i % 2 ? BlockId.Air : BlockId.Stone); // touches both, every frame
+      s.update();
+    }
+    expect(s.version - v).toBeGreaterThanOrEqual(2);
+    expect(s.version - v).toBeLessThanOrEqual(3);
   });
 
   test('a spring taken away takes its water with it', () => {
@@ -186,6 +203,18 @@ describe('the water under a finger', () => {
     w.set(16, 1, 10, BlockId.Stone);
     s.flush();
     expect(waterAlong(w, s, { x: 12.5, y: 1.6, z: 10.5 }, { x: 1, y: 0, z: 0 }, 20)).toBeNull();
-    expect(waterAlong(w, s, { x: 12.5, y: 1.1, z: 10.5 }, { x: 1, y: 0, z: 0 }, 20)).toEqual([12, 1, 10]);
+    expect(waterAlong(w, s, { x: 12.5, y: 1.1, z: 10.5 }, { x: 1, y: 0, z: 0 }, 20)).toEqual([13, 1, 10]); // not the cell it starts in
+  });
+  test('found from a camera that sits in a leaf or in a waterfall', () => {
+    const w = flat();
+    w.set(3, 1, 3, BlockId.Water);
+    w.set(3, 6, 3, BlockId.Leaves);
+    const s = new Streams(w);
+    expect(waterAlong(w, s, { x: 3.5, y: 6.5, z: 3.5 }, down, 20)).toEqual([3, 1, 3]);
+    for (let y = 1; y <= 8; y++) w.set(12, y, 12, BlockId.Stone);
+    spring(w, [12, 9, 12]);
+    s.flush();
+    expect(s.at(13, 5, 12)?.falling).toBe(true);
+    expect(waterAlong(w, s, { x: 13.5, y: 5.5, z: 12.5 }, { x: 1, y: 0, z: 0 }, 6)).toBeNull();
   });
 });

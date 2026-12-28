@@ -81,6 +81,9 @@ interface Source {
   max: Cell;
 }
 
+/** Longest wait, in updates, before the water is redrawn while he keeps changing blocks beside it (about half a second). */
+export const JOIN_AFTER = 30;
+
 /**
  * Every spring in one world and the water they make. It watches the world; `update` reworks at most
  * one spring at a time, so it can be called every frame.
@@ -152,6 +155,9 @@ export class Streams {
     this.stale = true;
   }
 
+  /** Updates since the water last changed with springs still waiting. */
+  private held = 0;
+
   private join(): void {
     const wet = new Map<number, WetCell>();
     for (const source of this.sources.values()) {
@@ -164,6 +170,7 @@ export class Streams {
     }
     this.wet = wet;
     this.stale = false;
+    this.held = 0;
     this.version++;
   }
 
@@ -176,14 +183,17 @@ export class Streams {
     return this.sources.size;
   }
 
-  /** At most one spring's work. True when the water changed. */
+  /**
+   * At most one spring's work. True when the water changed: once every waiting spring is worked out, so one dug
+   * block redraws the water once, but never later than JOIN_AFTER calls while he keeps digging.
+   */
   update(): boolean {
     const key: number | undefined = this.dirty.values().next().value;
     if (key !== undefined) {
       this.dirty.delete(key);
       this.work(this.sources.get(key)!);
     }
-    if (!this.stale) return false;
+    if (!this.stale || (this.dirty.size > 0 && ++this.held < JOIN_AFTER)) return false;
     this.join();
     return true;
   }
@@ -227,15 +237,17 @@ const RAY_STEP = 0.05;
 
 /**
  * The first water a ray reaches before anything else: pond water or a spring anywhere in its cell,
- * a level stream only as low as it is drawn. Null when a block (or a plant) comes first.
+ * a level stream only as low as it is drawn. Null when a block (or a plant) comes first. The cell the ray
+ * starts in is ignored, as for blocks: the camera may sit in a leaf or a waterfall.
  */
 export function waterAlong(
   world: World, streams: Streams, origin: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, far: number,
 ): Cell | null {
+  const sx = Math.floor(origin.x), sy = Math.floor(origin.y), sz = Math.floor(origin.z);
   for (let t = 0; t <= far; t += RAY_STEP) {
     const px = origin.x + dir.x * t, py = origin.y + dir.y * t, pz = origin.z + dir.z * t;
     const x = Math.floor(px), y = Math.floor(py), z = Math.floor(pz);
-    if (!world.inBounds(x, y, z)) continue;
+    if (!world.inBounds(x, y, z) || (x === sx && y === sy && z === sz)) continue;
     const id = world.get(x, y, z);
     if (id === BlockId.Water || id === BlockId.Spring) return [x, y, z];
     if (id !== BlockId.Air) return null;
