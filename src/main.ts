@@ -52,6 +52,8 @@ import { GameScene, PICK_RANGE } from './render/scene';
 import { ViewDistance, type ViewSetting } from './render/viewDistance';
 import { loadViewSetting } from './render/viewSetting';
 import { sfx } from './audio/sfx';
+import { Music, moodFor } from './audio/music';
+import { loadMusicSetting } from './audio/musicSetting';
 import { CraftScreen } from './ui/craft';
 import { ChestReveal } from './ui/chestReveal';
 import { BagTray } from './ui/bag';
@@ -809,8 +811,13 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
     open: () => heroPicker.open(hero),
   },
   onViewSettingSaved: s => viewDistance.setSetting(s),
+  getMusicSetting: () => music.status().setting,
+  onMusicSettingSaved: s => music.setSetting(s),
 });
 
+// Background music: silent until the first tap, and gone while the page is hidden.
+const music = new Music({ setting: loadMusicSetting(storage), audio: () => sfx.audioOut() });
+music.watchPage(document, window, gameListener.signal);
 const flushUsage = (): void => usage.flush();
 const usageTimer = setInterval(flushUsage, 15_000);
 document.addEventListener('visibilitychange', () => {
@@ -866,6 +873,7 @@ function retirePersonalGame(): boolean {
   stopSceneChanges();
   cancelPress();
   voice.stop();
+  music.dispose(); // a visit has no music
   grownUps.close();
   heroPicker.dispose();
   professor?.dispose();
@@ -1602,6 +1610,7 @@ if (debugOn) {
     },
     dragging: () => gesture.dragging,
     digSound: () => sfx.digState(),
+    music: () => music.status(),
     voiceLast: () => ({ ...voice.last }),
     voiceSpeaking: () => voice.speaking(),
     resumeAudio: () => { sfx.unlock(); void sfx.audioOut()?.ctx.resume(); },
@@ -1848,6 +1857,10 @@ function frame(now: number): void {
   const dt = Math.min(0.1, rawMs / 1000);
   last = now;
   playTogether?.frame(now, dt);
+  music.update({
+    mood: moodFor(atHome, game.isDeep()), speaking: voice.speaking(),
+    silent: !loadingHidden || heroPicker.isOpen || hud.breakOpen || isAudioLocked(),
+  });
 
   if (!loadingHidden && (loadingReady || heroPicker.isOpen) && !finishLoading()) {
     frameId = requestAnimationFrame(frame);
