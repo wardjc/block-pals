@@ -13,6 +13,11 @@ export const TOP_UP_SEEDS: ReadonlyArray<[ItemId, number]> = [
 
 export type FernGift = { kind: 'seedGift' | 'moreSeeds'; lines: string[] };
 
+/** True while her next hello would give him seeds. */
+export function fernGiftDue(flags: { fernSeeds?: boolean }, state: { seeds: number; growing: number }): boolean {
+  return flags.fernSeeds !== true || (state.seeds === 0 && state.growing === 0);
+}
+
 /**
  * What Fern gives on this hello, if anything. The first hello of a save gives the starter seeds (the
  * flag is set here, so the caller saves at once); after that she tops up an empty bag with nothing
@@ -21,14 +26,12 @@ export type FernGift = { kind: 'seedGift' | 'moreSeeds'; lines: string[] };
 export function fernGift(
   flags: { fernSeeds?: boolean }, inv: Inventory, state: { seeds: number; growing: number },
 ): FernGift | null {
+  if (!fernGiftDue(flags, state)) return null;
   if (flags.fernSeeds !== true) {
     for (const [id, n] of STARTER_SEEDS) inv.add(id, n);
     flags.fernSeeds = true;
     return { kind: 'seedGift', lines: FERN_LINES.seedGift };
   }
-  if (state.seeds === 0 && state.growing === 0) {
-    for (const [id, n] of TOP_UP_SEEDS) inv.add(id, n);
-    return { kind: 'moreSeeds', lines: FERN_LINES.moreSeeds };
-  }
-  return null;
+  for (const [id, n] of TOP_UP_SEEDS) inv.add(id, n);
+  return { kind: 'moreSeeds', lines: FERN_LINES.moreSeeds };
 }

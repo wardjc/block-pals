@@ -184,8 +184,12 @@ function person(look: PersonLook): { g: THREE.Group; head: THREE.Group; armR: TH
     box(w + 0.16, 0.08, 0.46, 0xffffff, 0, 0.04, 0, g); // frilly hem
   } else {
     for (const sx of [-0.13, 0.13]) {
-      box(0.24, 0.48, 0.26, look.trousers, sx, 0.28, 0, g); // stops short of the floor, inside the shoe
-      box(0.26, 0.1, 0.33, look.shoes, sx, 0.05, 0.025, g);
+      const leg = new THREE.Group(); // a pivot at the hip, so a stroll can swing it
+      leg.name = sx < 0 ? 'legL' : 'legR';
+      leg.position.set(sx, 0.51, 0);
+      box(0.24, 0.48, 0.26, look.trousers, 0, -0.23, 0, leg); // stops short of the floor, inside the shoe
+      box(0.26, 0.1, 0.33, look.shoes, 0, -0.46, 0.025, leg);
+      g.add(leg);
     }
   }
   box(w, 0.62, 0.34, look.shirt, 0, 0.82, 0, g);
@@ -361,11 +365,40 @@ export function makeVillagerModel(id: HomeVillagerId): THREE.Group {
   // Static boxes become one mesh per animatable part (body, head, and Bramble's hat): about 3 draw calls, not ~40.
   const head = g.userData.head as THREE.Object3D;
   const hat = g.userData.hat as THREE.Object3D | undefined;
-  mergeStatic(g, [head]);
+  const legs = makeStridingLegs(g);
+  mergeStatic(g, legs ? [head, legs] : [head]);
+  g.userData.legs = legs;
   mergeStatic(head, hat ? [hat] : []);
   if (hat) mergeStatic(hat, []);
   g.userData.phase = ({ bramble: 0, pebble: 1.7, fern: 3.1, willow: 4.6 })[id];
   return g;
+}
+
+/**
+ * Both legs as ONE mesh (a draw call, not two) with a morph target for each half of the stride. Takes the
+ * hip pivots out of the model; null for a skirt, which has none.
+ */
+function makeStridingLegs(g: THREE.Group): THREE.Mesh | null {
+  const pivots = ['legL', 'legR'].flatMap(name => g.getObjectByName(name) ?? []);
+  if (pivots.length === 0) return null;
+  const posed = (swing: number): THREE.BufferGeometry => {
+    const holder = new THREE.Group();
+    pivots.forEach((pivot, i) => {
+      const leg = pivot.clone();
+      leg.rotation.x = i === 0 ? swing : -swing;
+      holder.add(leg);
+    });
+    mergeStatic(holder, []);
+    return (holder.children.find(o => (o as THREE.Mesh).isMesh) as THREE.Mesh).geometry;
+  };
+  const geometry = posed(0);
+  const strides = [posed(LEG_SWING), posed(-LEG_SWING)];
+  geometry.morphAttributes.position = strides.map(s => s.getAttribute('position'));
+  geometry.morphAttributes.normal = strides.map(s => s.getAttribute('normal'));
+  for (const pivot of pivots) pivot.removeFromParent();
+  const legs = new THREE.Mesh(geometry, VERTEX_MATERIAL);
+  g.add(legs);
+  return legs;
 }
 
 /** Gentle idle: a slow breathing bob, a head tilt and (Bramble) the wobbling hat. Render loop only. */
@@ -377,6 +410,33 @@ export function idleVillager(g: THREE.Group, seconds: number): void {
   if (head) head.rotation.z = Math.sin(t * 1.1) * 0.05;
   const hat = g.userData.hat as THREE.Object3D | undefined;
   if (hat) hat.rotation.z = Math.sin(t * 2.6) * 0.16;
+}
+
+const STROLL_STEP_CYCLE = 1.4;
+const STROLL_REF_SPEED = 1.2;
+
+/**
+ * Puts a villager where their stroll has got to. The legs swing only as far as they really walked
+ * (the shared walk cycle), steps up and down are eased, and turning is gentle. Call once a frame.
+ */
+export function followStroller(
+  model: THREE.Group, s: { x: number; y: number; z: number; heading: number; moved: number }, dt: number,
+): void {
+  const u = model.userData as { walk?: WalkState; baseY?: number; legs?: THREE.Mesh | null };
+  const walk = u.walk ??= makeWalkState();
+  advance(walk, dt, s.moved, STROLL_STEP_CYCLE, STROLL_REF_SPEED);
+  const pose = walkPose(walk.phase, walk.amp, POSE);
+  const stride = u.legs?.morphTargetInfluences;
+  if (stride) {
+    stride[0] = Math.max(0, pose.legL / LEG_SWING);
+    stride[1] = Math.max(0, -pose.legL / LEG_SWING);
+  }
+  // A hop (he built where they stood) is at once; a step is eased.
+  const baseY = u.baseY === undefined || Math.abs(s.y - u.baseY) > 1.2 ? s.y : u.baseY + (s.y - u.baseY) * Math.min(1, dt * 12);
+  u.baseY = baseY;
+  model.position.set(s.x, baseY + pose.bob, s.z);
+  const turn = Math.atan2(Math.sin(s.heading - model.rotation.y), Math.cos(s.heading - model.rotation.y));
+  model.rotation.y += turn * Math.min(1, dt * 8);
 }
 
 const EMBLEM_QUAD = new THREE.PlaneGeometry(1, 1);
