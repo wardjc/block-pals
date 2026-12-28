@@ -43,10 +43,15 @@ import { GamepadInput } from './input/gamepad';
 import { loadMapping } from './input/mapping';
 import { GestureClassifier, type GestureEvent } from './input/gesture';
 import { createDebouncer, resolveHold, resolveTap } from './input/tap';
-import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makePalModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
+import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
 import { makeHeroModel, type HeroId } from './render/variants';
 import { loadHero, saveHero } from './render/heroSetting';
 import { renderHeroPortraits } from './render/heroPortraits';
+import { makeCompanionModel, type CompanionId } from './render/companions';
+import { loadCompanion, saveCompanion } from './render/companionSetting';
+import { renderCompanionPortraits } from './render/companionPortraits';
+import { CompanionPicker } from './ui/companionPicker';
+import { COMPANION_LINES } from './content/companions';
 import { pipHiddenFor } from './render/cameraRig';
 import { GameScene, PICK_RANGE } from './render/scene';
 import { ViewDistance, type ViewSetting } from './render/viewDistance';
@@ -103,7 +108,7 @@ const visitBusy = (): boolean => openingVisit || (playTogether?.busy ?? false);
 
 let updateUiReady = false;
 const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
-  playOverlayOpen() || hud.breakOpen || homeFade.running || (heroPicker.isOpen && interacted)
+  playOverlayOpen() || hud.breakOpen || homeFade.running || (pickerOpen() && interacted)
 ), visitBusy);
 
 let storage: Storage | null = null;
@@ -237,7 +242,10 @@ let playerModel = heroModels[hero] = makeHeroModel(hero);
 scene.add(playerModel);
 
 // Pip follows the player; Pal holds the logic, main.ts only voices and draws it.
-const pip = makePalModel();
+// Who walks with him only changes the drawn model (spec: choose your companion).
+let companion = loadCompanion(storage);
+const companionModels: Partial<Record<CompanionId, ReturnType<typeof makeCompanionModel>>> = {};
+let pip = companionModels[companion] = makeCompanionModel(companion);
 scene.add(pip);
 
 // Neighbours stand in their houses facing the door, off the door line. They are not solid (like Pip).
@@ -345,7 +353,7 @@ game.on(e => pal.handle(e));
 // The welcome is marked delivered only when it is admitted; an open break bubble holds it until it closes.
 const welcome = new DeferredOnce();
 const tryWelcome = (): void => {
-  if (welcome.take(hud.breakOpen || heroPicker.isOpen)) pal.greet(hadSave, arrived && !atHome ? 'skyHello' : undefined);
+  if (welcome.take(hud.breakOpen || pickerOpen())) pal.greet(hadSave, arrived && !atHome ? 'skyHello' : undefined);
 };
 const greetOnce = (): void => {
   welcome.want();
@@ -551,20 +559,20 @@ function playOverlayOpen(): boolean {
 }
 
 function syncOverlays(): void {
-  const open = heroPicker.isOpen || playOverlayOpen();
+  const open = pickerOpen() || playOverlayOpen();
   if (open !== game.paused) tickGrowth(); // close out the interval under the previous menu state
   hud.setOverlayOpen(open);
   game.paused = open;
   if (open) { game.player.setPath(null); game.player.setStick(0, 0); }
 }
 function openBag(): void {
-  if (!hud.blockingOverlayOpen && !homeFade.running && !heroPicker.isOpen) {
+  if (!hud.blockingOverlayOpen && !homeFade.running && !pickerOpen()) {
     unlockMenuAudio();
     bagTray.open();
   }
 }
 function openCraft(): void {
-  if (!hud.blockingOverlayOpen && !homeFade.running && !heroPicker.isOpen) {
+  if (!hud.blockingOverlayOpen && !homeFade.running && !pickerOpen()) {
     unlockMenuAudio();
     craftScreen.open();
   }
@@ -601,11 +609,12 @@ const newsCard = new NewsCard(document.getElementById('ui')!, {
 newsCard.offer(pendingNews(storage, hadSave, NEWS));
 /** Not over the loading picture, a menu, a visit or anybody talking (his welcome comes first). */
 const newsMayShow = (): boolean => loadingHidden && !isAudioLocked() && !voice.speaking() && pendingPip === null
-  && !hud.blockingOverlayOpen && !hud.breakOpen && !heroPicker.isOpen && !homeFade.running && !gesture.busy
+  && !hud.blockingOverlayOpen && !hud.breakOpen && !pickerOpen() && !homeFade.running && !gesture.busy
   && !visitBusy() && !playTogether?.open && document.visibilityState === 'visible';
 
 const bagTray = new BagTray(document.getElementById('ui')!, {
   hero: { portrait: () => heroPortrait(hero), change: () => heroPicker.open(hero) },
+  companion: { portrait: () => companionPortrait(companion), change: () => companionPicker.open(companion) },
   stacks: bagStacks,
   iconFor: stackIcon,
   current: () => game.effectiveSelected(),
@@ -717,7 +726,7 @@ const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
 });
 /** The screen opens only when no other overlay has the game paused. */
 function openWizard(): void {
-  if (!activeWizard || heroPicker.isOpen || playOverlayOpen() || (professor && (hud.breakOpen || homeFade.running))) return;
+  if (!activeWizard || pickerOpen() || playOverlayOpen() || (professor && (hud.breakOpen || homeFade.running))) return;
   // A hello still held (audio locked, Pip talking) is given up: it must not play after "bye".
   visit.skipCurrent();
   wizardScreen.open();
@@ -756,18 +765,65 @@ const heroPicker = new HeroPicker(
     tapped = true;
     sfx.tap();
   },
-  () => {
-    syncOverlays();
-    if (heroPicker.isOpen) {
-      cancelPress();
-      voice.stop();
-    } else {
-      last = performance.now();
-      viewDistance.pause(2);
-      greetOnce();
-    }
-  },
+  pickerChanged,
 );
+function pickerChanged(): void {
+  syncOverlays();
+  if (pickerOpen()) {
+    cancelPress();
+    voice.stop();
+  } else {
+    last = performance.now();
+    viewDistance.pause(2);
+    greetOnce();
+  }
+}
+function pickerOpen(): boolean {
+  return heroPicker.isOpen || companionPicker.isOpen;
+}
+
+let companionPictures: ReturnType<typeof renderCompanionPortraits> | undefined;
+const companionPortrait = (id: CompanionId): string => {
+  companionPictures ??= renderCompanionPortraits(scene.renderer);
+  return companionPictures.get(id)!;
+};
+/** Pip's fact about the animal he picked, waiting for a quiet moment. */
+const companionFact = new HeldPipLine();
+const companionPicker = new CompanionPicker(
+  [document.getElementById('game')!, document.getElementById('ui')!],
+  companionPortrait,
+  id => {
+    saveCompanion(storage, id);
+    if (id !== companion) {
+      const next = companionModels[id] ??= makeCompanionModel(id);
+      next.position.copy(pip.position);
+      next.rotation.copy(pip.rotation);
+      pip.removeFromParent();
+      companion = id;
+      pip = next;
+      scene.add(pip);
+    }
+    companionFact.want(id);
+    sfx.unlock();
+    tapped = true;
+    sfx.tap();
+  },
+  pickerChanged,
+);
+/** Never over another voice, the break bubble or a menu; kept until the audio is unlocked. */
+function sayCompanionFact(): void {
+  companionFact.offer(voice.speaking() || game.paused, hud.breakOpen, id => {
+    if (isAudioLocked()) return false;
+    const { line, picture } = COMPANION_LINES[id as CompanionId];
+    orloLast = false;
+    voice.say(line, 'pip', { holdForAudio: true });
+    pal.hush(5000);
+    hud.showBubble(picture);
+    clearTimeout(bubbleTimer);
+    bubbleTimer = window.setTimeout(() => hud.hideBubble(), 4000);
+    return true;
+  });
+}
 
 let pad = new GamepadInput(loadMapping(storage));
 function updateNow(): boolean | string {
@@ -868,6 +924,7 @@ function retirePersonalGame(): boolean {
   voice.stop();
   grownUps.close();
   heroPicker.dispose();
+  companionPicker.dispose();
   professor?.dispose();
   scene.dispose();
   document.getElementById('ui')!.replaceChildren();
@@ -1012,12 +1069,12 @@ window.addEventListener('blur', () => cancelPress(), gameListener);
 canvas.addEventListener('contextmenu', e => e.preventDefault(), gameListener);
 // Capture phase: HUD buttons stop propagation, but a first tap on them must still unlock audio and greet.
 window.addEventListener('pointerdown', () => {
-  if (heroPicker.isOpen) return;
+  if (pickerOpen()) return;
   sfx.unlock(); greetOnce(); tapped = true;
 }, { ...gameListener, once: true, capture: true });
 // Clips are fetched on first use; only the greetings are warmed once the first tap has unlocked audio.
 window.addEventListener('pointerdown', () => {
-  if (!heroPicker.isOpen) voice.prefetch([...LINES.hello, ...LINES.welcomeBack]);
+  if (!pickerOpen()) voice.prefetch([...LINES.hello, ...LINES.welcomeBack]);
 }, { ...gameListener, once: true, capture: true });
 
 const camDir = { x: 0, z: 1 };
@@ -1585,6 +1642,7 @@ if (location.search.includes('debug')) {
 if (debugOn) {
   (window as unknown as Record<string, unknown>).__debug = {
     hero: () => hero,
+    companion: () => companion,
     playerPos: () => ({ ...game.player.pos }),
     giveItem: (id: StackId, n: number) => { game.inventory.add(id, n); renderHud(); },
     // Only registered ids: a bad one would be autosaved and then rejected on the next load.
@@ -1805,7 +1863,7 @@ let loadingHidden = false;
 startOfflineNotice(pwaUpdates.state, () => !loadingHidden);
 startUpdateNotice({
   state: pwaUpdates.state, apply: updateNow,
-  busy: () => !loadingHidden || visitBusy() || heroPicker.isOpen || playOverlayOpen() || hud.breakOpen || homeFade.running,
+  busy: () => !loadingHidden || visitBusy() || pickerOpen() || playOverlayOpen() || hud.breakOpen || homeFade.running,
 });
 let loadingReady = false;
 let voiceFillTimer = 0;
@@ -1849,13 +1907,13 @@ function frame(now: number): void {
   last = now;
   playTogether?.frame(now, dt);
 
-  if (!loadingHidden && (loadingReady || heroPicker.isOpen) && !finishLoading()) {
+  if (!loadingHidden && (loadingReady || pickerOpen()) && !finishLoading()) {
     frameId = requestAnimationFrame(frame);
     return;
   }
 
-  if (heroPicker.isOpen) {
-    heroPicker.padInput(pad.pollMenu(now));
+  if (pickerOpen()) {
+    (companionPicker.isOpen ? companionPicker : heroPicker).padInput(pad.pollMenu(now));
     frameId = requestAnimationFrame(frame);
     return;
   }
@@ -1924,6 +1982,7 @@ function frame(now: number): void {
   prevPlayerX = p.x; prevPlayerZ = p.z;
   updateEating(); // after the walk swing: while he munches the arms belong to the munch (legs still walk)
   updateVillage(dt);
+  sayCompanionFact();
   pal.update(world, game.player, helperDt(game.paused || hud.blockingOverlayOpen, dt));
   for (const v of villagers) idleVillager(v.model, now / 1000);
   // The puzzle's hint clock stands still while the break bubble is up.
