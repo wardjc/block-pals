@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BLOCKS, BlockId } from '../../src/core/blocks';
 import { canStep, findPath, isStandable, type Cell } from '../../src/core/pathfind';
 import { mulberry32, valueNoise2D } from '../../src/core/rng';
@@ -7,6 +7,9 @@ import fixture from '../fixtures/legacy-meadow-2026.json';
 import { insideWall } from '../../src/core/bounds';
 import { generateMeadowStage, generateWorld, GEN_VERSION, heightAt } from '../../src/core/worldgen';
 import { generateLegacy } from '../helpers/legacy';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 function cells(world: WorldCells): BlockId[] {
   const result: BlockId[] = [];

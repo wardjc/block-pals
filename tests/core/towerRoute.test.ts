@@ -11,6 +11,9 @@ import type { WorldCells } from '../../src/core/shifted';
 import { GEN_VERSION, generateMeadowStage, generateWorld } from '../../src/core/worldgen';
 import { legacyView } from '../helpers/legacy';
 
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const t0 = performance.now();

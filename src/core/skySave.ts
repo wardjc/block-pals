@@ -1,9 +1,8 @@
 import type { WizardState } from '../game/wizardTrade';
 import { SKY_WORLD } from './bounds';
 import type { Inventory } from './inventory';
-import { isStarBlock, STAR_BLOCKS } from './mythical';
 import {
-  BAD_SKY_KEY, LAND_KEY, SAVE_KEY, SKY_KEY, cleanFarm, inspectSave, isRecord, readKey, spares, preserveBad, storeSave, validEdit, validShape,
+  BAD_SKY_KEY, LAND_KEY, PRIZE_BLOCK_IDS, SAVE_KEY, SKY_KEY, cleanFarm, inspectSave, isPrizeBlock, isRecord, readKey, spares, preserveBad, storeSave, validEdit, validShape, withDinoProgress,
   type SaveData,
 } from './save';
 import { skyOpen, type StarWins } from './skyGate';
@@ -179,16 +178,17 @@ export function setLand(storage: Storage | null, land: Land, trip = false): bool
   }
 }
 
-const starsIn = (edits: SkySave['edits']): Partial<Record<number, number>> => {
+const prizesIn = (edits: SkySave['edits']): Partial<Record<number, number>> => {
   const out: Partial<Record<number, number>> = {};
-  for (const e of edits) if (isStarBlock(e[3])) out[e[3]] = (out[e[3]] ?? 0) + 1;
+  for (const e of edits) if (isPrizeBlock(e[3])) out[e[3]] = (out[e[3]] ?? 0) + 1;
   return out;
 };
 
 /**
  * Saves the sky and the shared bag together: the sky key first, then v3. The v3 write is the ordinary storeSave (all its
  * guards stay), given the STORED home save with only the bag (inventory, items and both orders) replaced, so every home
- * field, savedAt included, comes back unchanged. If v3 is refused or throws, the sky key is put back as it was (removed
+ * field, savedAt included, comes back unchanged. The one addition is `wizard`: Professor Fossil's wins and bones are made
+ * here, so those fields (only those) are raised to the live ones. If v3 is refused or throws, the sky key is put back as it was (removed
  * if there was none) and this returns false, so neither key is ever ahead of the other.
  *
  * Refuses (false, nothing written) when a sky save from a newer build is stored, when the storage cannot be read, or
@@ -196,7 +196,7 @@ const starsIn = (edits: SkySave['edits']): Partial<Record<number, number>> => {
  * stored home save can be read. `sky` is cleaned like a loaded one (edits against the block table), and a higher stored
  * `gen` is never lowered.
  */
-export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, bag: Inventory): boolean {
+export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, bag: Inventory, wizard?: WizardState): boolean {
   if (!storage) return false;
   try {
     const next = inspectSky(JSON.stringify(sky));
@@ -226,18 +226,21 @@ export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, 
     const data: SaveData = { ...base, inventory: bag.toJSON(), order: bag.order() };
     if (itemOrder.length > 0) { data.items = items; data.itemOrder = itemOrder; } else { delete data.items; delete data.itemOrder; }
 
-    const was = starsIn(stored?.data.edits ?? []);
-    const now = starsIn(out.edits);
-    const skyStars: Partial<Record<number, number>> = {};
-    for (const id of STAR_BLOCKS) {
+    const progress = wizard && withDinoProgress(base.wizard, wizard);
+    if (progress) data.wizard = progress;
+
+    const was = prizesIn(stored?.data.edits ?? []);
+    const now = prizesIn(out.edits);
+    const skyPrizes: Partial<Record<number, number>> = {};
+    for (const id of PRIZE_BLOCK_IDS) {
       const n = (now[id] ?? 0) - (was[id] ?? 0);
-      if (n !== 0) skyStars[id] = n;
+      if (n !== 0) skyPrizes[id] = n;
     }
 
     const session = sessionOf(storage);
     try { storage.setItem(SKY_KEY, JSON.stringify(out)); } catch { return false; }
     let ok = false;
-    try { ok = storeSave(storage, data, { skyStars }); } catch { ok = false; }
+    try { ok = storeSave(storage, data, { skyPrizes }); } catch { ok = false; }
     if (!ok) {
       let back = true;
       try {

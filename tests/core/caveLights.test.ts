@@ -1,8 +1,11 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { BLOCKS, BlockId } from '../../src/core/blocks';
 import { cellIndex, cellOf } from '../../src/core/caves';
 import { darkStretches, GLOWS, LIGHT_RADIUS, lightDistances } from '../../src/core/caveDress';
 import { caveWorld, SEEDS } from '../helpers/caveWorld';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 /** Plan Task 14: never dark. Every carved cell of four seeds is within 6 blocks of a glowing block. */
 describe.each(SEEDS)('cave lights, seed %i', seed => {

@@ -76,6 +76,8 @@ import { makeTowerLead } from './game/leadTower';
 import { HeldPipLine, mayWizardGreet, wizardSpeech } from './game/speechPolicy';
 import { WIZARD_ICONS, WIZARD_LINES, CHOOSE_GAME, countSentence, pickWizardLine, wizardPartTexts, type WizardKey } from './content/wizard';
 import { WizardView } from './render/wizard';
+import { fossilView } from './render/fossilView';
+import { FOSSIL_LINES } from './content/dinoWords';
 import { ChristmasTree, isChristmasTime, treeFits, treeSpot } from './render/christmas';
 import { Beacon, beaconScreen, markerShown } from './render/beacon';
 import { EdgeMarker } from './ui/marker';
@@ -280,6 +282,10 @@ const wizardView = new WizardView(
 );
 const beacon = new Beacon(scene.scene, tower.beacon);
 if (!atHome) { wizardView.group.visible = false; beacon.sprite.visible = false; }
+const fossilIsle = sky?.fossil ?? null;
+const professor = fossilView(scene.scene, fossilIsle, wizard.bones ?? 0);
+const activeWizard = professor ?? (atHome ? wizardView : null);
+const wizardSpot = atHome ? tower.wizardSpot : fossilIsle?.wizardSpot;
 const dinoView = game.dinos && new DinoView(scene.scene, game.dinos.dinos);
 const arch = new SkyArch(scene.scene);
 if (arrived) {
@@ -353,7 +359,8 @@ const peopleCells = (): Cell[] => {
   for (const v of villagers) cells.push(v.cell, [v.cell[0], v.cell[1] + 1, v.cell[2]]);
   playTogether?.addVisitorCells(cells);
   if (mossyHatCell) cells.push(mossyHatCell);
-  cells.push(...wizardView.cells());
+  if (atHome) cells.push(...wizardView.cells());
+  else if (professor && wizardSpot) cells.push(wizardSpot, [wizardSpot[0], wizardSpot[1] + 1, wizardSpot[2]]);
   return cells;
 };
 /** Everyone, animals too: nothing can be built into an animal and the ground under one is never dug. */
@@ -626,15 +633,30 @@ const craftScreen = new CraftScreen(document.getElementById('ui')!, {
 });
 game.onCraftRequest = openCraft;
 
-// Orlo's voice: every line through wizardSpeech (silent while the break bubble is up), speaker 'wizard'.
+// Both wizards speak through the break guard.
 const lastWizard: Partial<Record<WizardKey, string>> = {};
-/** Orlo was the last to be asked to speak: while that line lasts Pip holds back (see pal.setQuiet). */
+/** While a wizard speaks, Pip holds back (see pal.setQuiet). */
 let orloLast = false;
 const orloSpoke = (): void => { orloLast = true; };
 /** The last wizard line asked for (debug: which key, since clips are named by hash). */
 let lastWizardKey = '';
 let wizardAgain: (() => void) | null = null;
+let fossilSpeech = '';
+const stopFossil = (): void => {
+  if (fossilSpeech) voice.stopIfCurrent(fossilSpeech, 'fossil');
+  fossilSpeech = '';
+  wizardAgain = null;
+};
 const wizardSay = (key: WizardKey): void => {
+  if (professor) {
+    const text = FOSSIL_LINES[key as keyof typeof FOSSIL_LINES];
+    if (!text) return;
+    lastWizardKey = key;
+    fossilSpeech = text;
+    orloSpoke();
+    voice.say(text, 'fossil', { holdForAudio: true });
+    return;
+  }
   const text = pickWizardLine(key, lastWizard[key]);
   if (!text) return;
   lastWizard[key] = text;
@@ -647,7 +669,11 @@ const wizardSay = (key: WizardKey): void => {
   wizardAgain();
 };
 const wizardParts = (parts: string[], fallbackToSpeech = false): void => {
-  wizardAgain = () => { orloSpoke(); voice.sayParts('wizard', parts, 120, { fallbackToSpeech }); };
+  wizardAgain = () => {
+    orloSpoke();
+    if (professor) fossilSpeech = parts.join(' ');
+    voice.sayParts(professor ? 'fossil' : 'wizard', parts, 120, { fallbackToSpeech });
+  };
   wizardAgain();
 };
 const wizardQuestion = (p: Puzzle): void => {
@@ -667,35 +693,41 @@ const pipHeld = new HeldPipLine();
 const wizardScreen = new WizardScreen(document.getElementById('ui')!, {
   inventory: game.inventory,
   state: () => wizard,
-  save: () => { saveNow(); starsChanged(); },
+  save: () => { saveNow(); if (atHome) starsChanged(); },
   iconFor: id => scene.atlas.iconDataUrl(id as BlockId),
   speak: { line: k => wizardVoice.line(k), countSentence: p => wizardVoice.countSentence(p), parts: p => wizardVoice.parts?.(p), again: () => wizardVoice.again() },
   // Pip never talks over Orlo: his nudge waits until Orlo has finished, his "a magic block!" until the screen closes.
   pipNudge: () => pipHeld.want('puzzleStuck'),
-  pipGot: () => { pendingPip ??= 'gotMagicBlock'; },
+  pipGot: () => { if (atHome) pendingPip ??= 'gotMagicBlock'; },
   rng: Math.random,
-  celebrate: () => wizardView.celebrate(),
+  celebrate: complete => { if (professor) professor.celebrate(complete); else wizardView.celebrate(); },
+  fossil: professor ? {
+    portrait: () => professor.portrait(scene.renderer),
+    bonesChanged: () => professor.setBones(wizard.bones ?? 0),
+    stop: stopFossil,
+  } : undefined,
   onOpenChange: open => {
     syncOverlays();
-    if (open) voice.prefetch([...wizardPartTexts(), CHOOSE_GAME], 'wizard');
-    else pipHeld.clear();
+    if (open && atHome) voice.prefetch([...wizardPartTexts(), CHOOSE_GAME], 'wizard');
+    if (!open) pipHeld.clear();
   },
   sfx: { tap: () => sfx.tap(), gift: () => { sfx.gift(); renderHud(); }, nudge: () => sfx.nudge(), solved: () => sfx.solved() },
   stock: WIZARD_STOCK,
 });
 /** The screen opens only when no other overlay has the game paused. */
 function openWizard(): void {
-  if (heroPicker.isOpen || playOverlayOpen()) return;
+  if (!activeWizard || heroPicker.isOpen || playOverlayOpen() || (professor && (hud.breakOpen || homeFade.running))) return;
   // A hello still held (audio locked, Pip talking) is given up: it must not play after "bye".
   visit.skipCurrent();
   wizardScreen.open();
 }
 game.on(e => { if (e.type === 'talk') openWizard(); });
-// The pad's place button talks when Orlo is right in front of him (within 2 blocks, roughly faced).
+// The pad's place button talks when he faces the wizard from within two blocks.
 game.wizardInFront = () => {
+  if (!wizardSpot) return false;
   const p = game.player.pos;
-  const wx = tower.wizardSpot[0] + 0.5, wz = tower.wizardSpot[2] + 0.5;
-  if (Math.abs(p.y - tower.wizardSpot[1]) > 1 || Math.hypot(wx - p.x, wz - p.z) > 2.2) return false;
+  const wx = wizardSpot[0] + 0.5, wz = wizardSpot[2] + 0.5;
+  if (Math.abs(p.y - wizardSpot[1]) > 1 || Math.hypot(wx - p.x, wz - p.z) > 2.2) return false;
   const want = Math.atan2(wx - p.x, wz - p.z);
   let d = Math.abs(want - game.player.heading) % (Math.PI * 2);
   if (d > Math.PI) d = Math.PI * 2 - d;
@@ -784,6 +816,12 @@ document.addEventListener('visibilitychange', () => {
 }, gameListener);
 window.addEventListener('pagehide', flushUsage, gameListener);
 window.addEventListener('pagehide', () => playTogether?.leave(), gameListener);
+window.addEventListener('pagehide', e => {
+  if (professor) {
+    stopFossil();
+    if (!e.persisted) professor.dispose();
+  }
+}, gameListener);
 
 async function openPlayTogether(role: 'door' | 'visit'): Promise<void> {
   if (openingVisit) return;
@@ -823,6 +861,7 @@ function retirePersonalGame(): boolean {
   voice.stop();
   grownUps.close();
   heroPicker.dispose();
+  professor?.dispose();
   scene.dispose();
   document.getElementById('ui')!.replaceChildren();
   fpsEl?.remove();
@@ -857,18 +896,18 @@ const animalAt = (clientX: number, clientY: number): number | null => {
 const entityAt = (clientX: number, clientY: number): { type: EntityType; id: number } | null => {
   const r = scene.pickRay(clientX, clientY);
   const boxes: EntityBox[] = [...animalBoxes().map(b => ({ ...b, type: 'animal' as const })), ...grumpView.boxes()];
-  // Orlo is pickable only as far as the ray looks for walls (it would not see one farther away).
-  const s = tower.wizardSpot;
+  // The wizard is pickable only as far as the ray looks for walls.
+  const s = wizardSpot;
   const cam = scene.camera.position;
-  const far = Math.hypot(s[0] + 0.5 - cam.x, s[1] + 1.2 - cam.y, s[2] + 0.5 - cam.z);
-  const wizardPickable = wizardView.group.visible && far <= PICK_RANGE;
-  if (wizardPickable) boxes.push({ ...wizardView.box(), type: 'wizard' });
+  const far = s ? Math.hypot(s[0] + 0.5 - cam.x, s[1] + 1.2 - cam.y, s[2] + 0.5 - cam.z) : Infinity;
+  const wizardPickable = activeWizard?.group.visible && far <= PICK_RANGE;
+  if (wizardPickable) boxes.push({ ...activeWizard.box(), type: 'wizard' });
   // The arch likewise: only within the range where a wall in front of it would be seen.
   if (archCell && Math.hypot(archCell[0] - cam.x, archCell[2] - cam.z) <= PICK_RANGE - 4) boxes.push(...arch.boxes());
   const hit = pickEntityAlongRay(r.origin, r.dir, boxes, r.t);
   if (hit || !wizardPickable) return hit;
   const rect = canvas.getBoundingClientRect();
-  const c = wizardView.screenCentre(scene.camera, rect);
+  const c = activeWizard.screenCentre(scene.camera, rect);
   if (c.sz < -1 || c.sz > 1) return null;
   const disc = pickEntity({ x: clientX, y: clientY }, [{ type: 'wizard', id: -1, ...c }]);
   if (!disc) return null;
@@ -907,7 +946,7 @@ function handleGesture(events: GestureEvent[]): void {
         const tapped = tappedOn?.type === 'animal' ? tappedOn.id : null;
         const animal = tapped === null ? undefined : (game.dinos?.dinos ?? herd.animals).find(o => o.id === tapped);
         const pf = game.player.pos;
-        const ws = tower.wizardSpot;
+        const ws = wizardSpot;
         const bodyHit = (b: { id: number; x: number; y: number; z: number } | undefined) => b
           ? { id: b.id, dist: weaponDistance(pf, b), cell: [Math.floor(b.x), b.y, Math.floor(b.z)] as Cell, position: b }
           : null;
@@ -922,7 +961,7 @@ function handleGesture(events: GestureEvent[]): void {
               ? { id: animal.id, dist: Math.hypot(animal.x - pf.x, animal.z - pf.z), cell: [Math.floor(animal.x), animal.y, Math.floor(animal.z)] }
               : null,
             archHit: tappedOn?.type === 'arch',
-            wizardHit: tappedOn?.type === 'wizard'
+            wizardHit: tappedOn?.type === 'wizard' && ws
               ? { dist: Math.max(Math.hypot(ws[0] + 0.5 - pf.x, ws[2] + 0.5 - pf.z), Math.abs(ws[1] - pf.y) > 1.5 ? WIZARD_REACH + 1 : 0), cell: ws }
               : null,
           },
@@ -1056,7 +1095,8 @@ const leadTower = makeTowerLead(tower, towerRoute, towerPad, wizard.led, {
   villageLeading: () => lead.state === 'leading',
   villagePad: village.pad,
 });
-const visit = new WizardVisit();
+const visit = professor ? new WizardVisit(undefined, 2) : new WizardVisit();
+const wizardHome = atHome ? tower : fossilIsle?.home;
 let currentWizardHello: string | null = null;
 let wizardWarmed = false;
 let acted = false;
@@ -1169,26 +1209,32 @@ function updateVillage(dt: number): void {
   };
   // Orlo: he counts as met the first time he stands in the tower or on its doorstep (saved at once,
   // so the star marker is gone for good); his hello waits for Pip, the break bubble and the audio.
-  const wizardHello = visit.update(cell, tower, !mayWizardGreet(speech));
-  if (visit.firstEnter() && !wizard.met) { wizard.met = true; saveNow(); }
+  const wizardHello = wizardHome && visit.update(cell, wizardHome, !mayWizardGreet(speech));
+  if (atHome && visit.firstEnter() && !wizard.met) { wizard.met = true; saveNow(); }
   if (visit.takeCancel() && currentWizardHello) {
-    if (voice.stopIfCurrent(currentWizardHello, 'wizard')) hud.hideBubble();
+    if (voice.stopIfCurrent(currentWizardHello, professor ? 'fossil' : 'wizard')) hud.hideBubble();
     currentWizardHello = null;
   }
-  if (!wizardWarmed && Math.hypot(cell[0] - tower.doorFront[0], cell[2] - tower.doorFront[2]) < 14) {
+  const wizardDoor = atHome ? tower.doorFront : fossilIsle?.home.door;
+  if (!wizardWarmed && wizardDoor && Math.hypot(cell[0] - wizardDoor[0], cell[2] - wizardDoor[2]) < 14) {
     wizardWarmed = true;
-    voice.prefetch(WIZARD_LINES.hello, 'wizard');
+    if (professor) voice.prefetch([FOSSIL_LINES.hello], 'fossil');
+    else voice.prefetch(WIZARD_LINES.hello, 'wizard');
   }
   if (locked) return;
   if (wizardHello) {
-    const text = pickWizardLine('hello', lastWizard.hello);
-    lastWizard.hello = text;
-    lastWizardKey = 'hello';
-    currentWizardHello = text;
-    wizardAgain = () => { orloSpoke(); voice.say(text, 'wizard', { holdForAudio: true }); };
-    orloSpoke();
-    voice.say(text, 'wizard', { holdForAudio: true });
-    hud.showBubble(WIZARD_ICONS.hello, 'Hi!');
+    if (professor) {
+      currentWizardHello = FOSSIL_LINES.hello;
+      wizardVoice.line('hello');
+    } else {
+      const text = pickWizardLine('hello', lastWizard.hello);
+      lastWizard.hello = text;
+      lastWizardKey = 'hello';
+      currentWizardHello = text;
+      wizardAgain = () => { orloSpoke(); voice.say(text, 'wizard', { holdForAudio: true }); };
+      wizardAgain();
+    }
+    hud.showBubble(professor ? '🦕' : WIZARD_ICONS.hello, 'Hi!');
     clearTimeout(bubbleTimer);
     bubbleTimer = window.setTimeout(() => hud.hideBubble(), 3000);
     pal.hush(5000);
@@ -1446,6 +1492,7 @@ game.on(e => {
 /** The fade, the save, the marker, the reload. If it cannot be saved he stays, and Pip says so. */
 function goThroughArch(): void {
   cancelPress();
+  if (professor) stopFossil();
   game.player.setPath(null);
   sfx.chime();
   void travel({
@@ -1710,8 +1757,8 @@ if (debugOn) {
       advance: (seconds: number) => { for (let t = 0; t < seconds; t += 0.5) wizardScreen.update(0.5); },
       screenOf: () => {
         const r = canvas.getBoundingClientRect();
-        const c = wizardView.screenCentre(scene.camera, r);
-        return { x: c.sx, y: c.sy };
+        const c = activeWizard?.screenCentre(scene.camera, r);
+        return c ? { x: c.sx, y: c.sy } : null;
       },
       entityAt: (x: number, y: number) => entityAt(x, y),
     }),
@@ -1721,6 +1768,7 @@ if (debugOn) {
     christmas: () => treeCell,
     land: () => land,
     sky: () => sky,
+    fossil: () => professor && { bones: professor.visibleBones(), visible: professor.group.visible },
     /** Test only: as if he had won one of each of the first n kinds of Star block (saved as a win is). */
     winStars: (n: number) => {
       for (const id of STAR_BLOCKS.slice(0, n)) (wizard.starBlocks ??= {})[id] = Math.max(1, wizard.starBlocks[id] ?? 0);
@@ -1881,6 +1929,7 @@ function frame(now: number): void {
   }
   const wizardSpeaking = voice.speaking() && voice.last.key.startsWith('wizard/');
   if (atHome) wizardView.update(dt, now / 1000, game.player.pos, wizardSpeaking, scene.camera.position);
+  professor?.update(dt, game.player.pos, scene.camera.position);
   if (pal.takeHop()) pipHop = 0.0001;
   let hopY = 0;
   if (pipHop > 0) {

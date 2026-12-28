@@ -1,4 +1,6 @@
 import { SPELL_WORDS, WORD_QUESTIONS, type Picture, type WordOption } from '../content/wizardWords.ts';
+import { DINO_KINDS, makeDinoGame, type DinoKind, type DinoPuzzle } from './dinoPuzzles.ts';
+import { int, pick, shuffle, some, unit, type Rng } from './draw.ts';
 
 /** Orlo’s seeded puzzle generators. Sessions handle hints and completion. */
 
@@ -16,7 +18,7 @@ export type ClassicPuzzle =
   | { kind: 'count'; level: number; wants: Array<{ thing: Thing; n: number }>; shelf: Thing[] }
   | { kind: 'pattern'; level: number; seq: Sym[]; options: Sym[]; answer: number }
   | { kind: 'match'; level: number; mode: MatchMode; target: Sym; options: Sym[]; answer: number };
-export type PuzzleTrack = 'everyday' | 'star';
+export type PuzzleTrack = 'everyday' | 'star' | 'dino';
 export type NumberKind = 'sum' | 'skip' | 'double' | 'half' | 'groups' | 'missing';
 export type WordKind = keyof typeof WORD_QUESTIONS;
 
@@ -49,7 +51,7 @@ export interface SpellPuzzle {
   options: string[];
 }
 
-export type Puzzle = ClassicPuzzle | NumberPuzzle | WordPuzzle | SpellPuzzle;
+export type Puzzle = ClassicPuzzle | NumberPuzzle | WordPuzzle | SpellPuzzle | DinoPuzzle;
 export type PuzzleKind = Puzzle['kind'];
 type ClassicKind = ClassicPuzzle['kind'];
 
@@ -69,37 +71,6 @@ export const sameSym = (a: Sym, b: Sym): boolean => a.shape === b.shape && a.col
 function clampLevel(level: number): number {
   if (typeof level !== 'number' || Number.isNaN(level)) return 0;
   return Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)));
-}
-
-// ---- small helpers over a seeded source of numbers in [0, 1) ----
-
-type Rng = () => number;
-
-function unit(rng: Rng): number {
-  const r = rng();
-  return r >= 0 && r < 1 ? r : 0; // a bad source can never push an index out of range
-}
-
-function int(rng: Rng, lo: number, hi: number): number {
-  return lo + Math.floor(unit(rng) * (hi - lo + 1));
-}
-
-function pick<T>(rng: Rng, items: readonly T[]): T {
-  return items[Math.floor(unit(rng) * items.length)]!;
-}
-
-function shuffle<T>(rng: Rng, items: readonly T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(unit(rng) * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
-/** `n` distinct values from `items`, in random order. */
-function some<T>(rng: Rng, items: readonly T[], n: number): T[] {
-  return shuffle(rng, items).slice(0, n);
 }
 
 /** Puts the answer among the distractors at a random place. */
@@ -296,6 +267,7 @@ export function describe(p: Puzzle): { digits: number[]; things: Thing[] } {
 const TRACK_GAMES = {
   everyday: ['count', 'pattern', 'match', 'sum', 'skip', 'phonics', 'common', 'picture'],
   star: ['sum', 'double', 'half', 'groups', 'missing', 'vowel', 'spell', 'sentence'],
+  dino: DINO_KINDS,
 } as const satisfies Record<PuzzleTrack, readonly PuzzleKind[]>;
 
 function numberPuzzle(
@@ -345,7 +317,10 @@ function trackMath(kind: NumberKind, track: PuzzleTrack, level: number, rng: Rng
   return sum;
 }
 
+const isDino = (kind: PuzzleKind): kind is DinoKind => (DINO_KINDS as readonly PuzzleKind[]).includes(kind);
+
 function makeTrackGame(kind: PuzzleKind, track: PuzzleTrack, level: number, rng: Rng): Puzzle {
+  if (isDino(kind)) return makeDinoGame(kind, level, rng);
   switch (kind) {
     case 'count':
     case 'pattern':

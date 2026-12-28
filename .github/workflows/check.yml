@@ -1,4 +1,4 @@
-# The slow checks on clean machines: every browser test, shared out, for a branch pushed as check/<name>.
+# Every unit and browser test on clean machines, shared out, for a branch pushed as check/<name>.
 # It never publishes anything.
 name: Check
 on:
@@ -11,6 +11,22 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.shard }}/4
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 30

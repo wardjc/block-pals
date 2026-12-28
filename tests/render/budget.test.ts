@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { generateWorld } from '../../src/core/worldgen';
 import { buildChunkGeometry, CHUNK_SIZE } from '../../src/render/mesher';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 const uvFor = () => [0, 0, 1, 1] as [number, number, number, number];
 

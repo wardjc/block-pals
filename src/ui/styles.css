@@ -1283,3 +1283,57 @@ html, body {
   .update-notice { left: calc(12px + env(safe-area-inset-left)); top: 106px; transform: none; max-width: 290px; gap: 4px; padding-left: 14px; font-size: 14px; }
   .update-now { padding: 0 12px; }
 }
+
+.fossil-screen { padding: 8px 12px 12px; gap: 8px; touch-action: pan-y; }
+.fossil-screen .wiz-head { box-sizing: border-box; padding-right: 100px; flex-wrap: nowrap; }
+.fossil-screen .wiz-head .wiz-orlo, .fossil-screen .wiz-head .wiz-speak, .fossil-screen .wiz-close {
+  display: grid; place-items: center; width: 88px; height: 88px; flex: none; font-size: 38px;
+}
+.wiz-fossil-portrait { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.fossil-screen .wiz-close { top: 8px; }
+.fossil-screen .wiz-puzzle { gap: 10px; padding: 10px 12px; width: min(100%, 760px); }
+.fossil-screen .wiz-ask { gap: 8px; min-height: 72px; padding: 6px 10px; }
+.fossil-screen .wiz-question { font-size: clamp(19px, 3vw, 28px); }
+.fossil-screen .wiz-options { width: 100%; gap: 8px; }
+.fossil-screen .wiz-option { width: auto; height: auto; min-width: 88px; min-height: 88px; padding: 6px 8px; }
+.fossil-screen .wiz-answer-text { font-size: clamp(17px, 2.6vw, 23px); }
+.fossil-screen .wiz-word-picture { font-size: 38px; }
+.fossil-screen .wiz-letter-slots { width: 100%; }
+.fossil-screen .wiz-letter-slot { width: auto; min-width: 50px; height: 32px; padding: 0 5px; font-size: 20px; }
+.dino-number { font: 800 clamp(22px, 4vw, 36px)/1 system-ui, sans-serif; white-space: nowrap; }
+.dino-story, .dino-share, .dino-coins { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px; }
+.dino-story { gap: 9px; }
+.dino-share { max-width: 240px; }
+.dino-share-place, .dino-counters { background: #fffdf4; border: 2px solid #b3bfe2; border-radius: 12px; padding: 4px; }
+.dino-share-place { font-size: 26px; }
+.dino-counters { display: grid; justify-items: center; gap: 4px; }
+.dino-pile { display: grid; grid-template-columns: repeat(5, 1em); font-size: 19px; line-height: 1; }
+.dino-clock { width: 132px; height: 132px; }
+.dino-clock circle { fill: #fffdf4; stroke: #755bc2; stroke-width: 4; }
+.dino-clock text { text-anchor: middle; dominant-baseline: central; font: 750 11px system-ui, sans-serif; fill: #29213d; }
+.dino-clock line { stroke: #29213d; stroke-linecap: round; }
+.wiz-digital-time { font-variant-numeric: tabular-nums; }
+.dino-scale { position: relative; display: flex; gap: 25px; padding: 6px 8px 28px; }
+.dino-scale::after {
+  content: ''; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  border: 22px solid transparent; border-top: 0; border-bottom-color: #8863bb;
+}
+.dino-scale::before { content: ''; position: absolute; bottom: 22px; inset-inline: 3%; height: 6px; background: #8863bb; }
+.dino-pan { display: flex; align-items: end; gap: 4px; min-width: 48px; padding: 4px; border-bottom: 8px solid #6d579a; border-radius: 0 0 12px 12px; }
+.dino-weight { background: #ffe2a5; border: 2px solid #b37437; border-radius: 7px; min-width: 38px; font: 800 23px/32px system-ui, sans-serif; }
+.dino-coin {
+  display: grid; place-items: center; width: 39px; height: 39px; box-sizing: border-box;
+  border: 3px double #626e7e; border-radius: 50%; background: #dfe7ef; color: #243047; font: 800 16px system-ui, sans-serif;
+}
+.coin-1, .coin-2 { background: #f2bd8b; border-color: #995f36; color: #492713; }
+.coin-2, .coin-10 { width: 45px; height: 45px; }
+.coin-20 { width: 48px; height: 48px; border: 0; background: #cbd6e2; clip-path: polygon(50% 0%, 90% 19%, 100% 62%, 72% 97%, 28% 97%, 0% 62%, 10% 19%); border-radius: 0; font-size: 15px; }
+.dino-tale { display: grid; text-align: left; gap: 2px; font: 650 clamp(17px, 2.9vw, 23px)/1.15 system-ui, sans-serif; }
+.dino-tale-question { margin-top: 4px; font-weight: 800; }
+.wiz-dino-prize {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px;
+  font: 750 clamp(16px, 2.8vw, 22px)/1.15 system-ui, sans-serif;
+}
+.wiz-dino-block { width: 36px; height: 36px; image-rendering: pixelated; }
+.wiz-dino-bone { background: #fff0bd; border-radius: 12px; padding: 7px; }
+.wiz-dino-bone.complete { background: #ffdf84; box-shadow: 0 0 16px #ffce61; animation: wiz-glow 1.4s ease-in-out 2; }

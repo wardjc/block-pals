@@ -27,7 +27,7 @@ describe('atlas', () => {
   });
 
   it('tile rows fit: every tile sits inside the atlas and names are unique', () => {
-    expect(ATLAS_ROWS).toBe(17); // Star prizes add two rows after the caves, the sky tiles one more
+    expect(ATLAS_ROWS).toBe(18); // one more row for the dinosaur blocks
     expect(TILE_NAMES.length).toBeLessThanOrEqual(ATLAS_COLS * ATLAS_ROWS);
     expect(new Set(TILE_NAMES).size).toBe(TILE_NAMES.length);
   });

@@ -107,6 +107,23 @@ test('visitor digs, plants, helps and builds independently, and refusals roll ba
   } finally { s.host.close(); }
 });
 
+test('a visitor can never dig up his prize blocks, whichever wizard gave them', async () => {
+  const s = setup();
+  try {
+    const cells: [number, number, number][] = [[13, 1, 12], [13, 1, 13]];
+    s.world.set(...cells[0], BlockId.HoneyStar);
+    s.world.set(...cells[1], BlockId.Amber);
+    await vi.waitFor(() => expect(s.visitor.state).toBe('ready'));
+    for (const [i, cell] of cells.entries()) {
+      s.time(1000 + 400 * i);
+      s.visitor.request('dig', cell);
+      await vi.waitFor(() => expect(s.visitor.lastResult).toEqual({ id: i + 1, accepted: false }));
+    }
+    expect(cells.map(c => s.world.get(...c))).toEqual([BlockId.HoneyStar, BlockId.Amber]);
+    expect(s.visitor.bag.slots()).toEqual([]);
+  } finally { s.host.close(); }
+});
+
 test('a lost snapshot chunk, checksum mismatch and build mismatch fail closed', async () => {
   for (const [drop, build, generator, reason] of [
     [(data: string) => JSON.parse(data).type === 'snapshot-edits', 'test-build', base, 'snapshot'],

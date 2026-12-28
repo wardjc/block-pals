@@ -75,6 +75,11 @@ export enum BlockId {
   CloudFloor,
   // Found in the rock of the sky islands (never in the home world).
   Diamond,
+  // Prizes for Professor Fossil's games. 75 to 79 stay spare.
+  Amber = 80,
+  FossilStone,
+  SpeckledShell,
+  FernBlock,
 }
 
 export interface BlockDef {
@@ -187,6 +192,10 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
   [BlockId.CloudFloor]: { id: BlockId.CloudFloor, name: 'cloud floor', solid: true, collectable: false, transparent: false, icon: 'skyFloor' },
   // Pale-blue and sparkly: solid, dug like stone, carried as itself, placed like any building block.
   [BlockId.Diamond]: { id: BlockId.Diamond, name: 'Diamond', solid: true, collectable: true, transparent: false, icon: 'diamond' },
+  [BlockId.Amber]: mythical(BlockId.Amber, 'amber', 'amber'),
+  [BlockId.FossilStone]: mythical(BlockId.FossilStone, 'fossil stone', 'fossilStone'),
+  [BlockId.SpeckledShell]: mythical(BlockId.SpeckledShell, 'speckled shell', 'speckledShell'),
+  [BlockId.FernBlock]: mythical(BlockId.FernBlock, 'fern block', 'fernBlock'),
 };
 
 /** What digging this block leaves in the bag: tilled soil gives plain dirt, everything else itself. */

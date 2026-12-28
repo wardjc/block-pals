@@ -35,4 +35,6 @@ export function clampToWall(world: { sizeX: number; sizeZ: number }, x: number, 
 
 /** The second land (the sky islands): its own, smaller world, with its own generator version. */
 export const SKY_WORLD = { x: 128, y: 68, z: 128 } as const;
-export const SKY_GEN = 2;
+export const SKY_GEN = 3;
+/** Feet height on the cloud floor under the islands (one above SKY_FLOOR_TOP in sky.ts). */
+export const SKY_GROUND_FEET = 2;

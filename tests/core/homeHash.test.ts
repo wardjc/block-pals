@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { generateWorld, GEN_VERSION } from '../../src/core/worldgen';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 describe('the home world stays byte-identical', () => {
   it('generateWorld(2026) hashes as it did before the sky land', () => {

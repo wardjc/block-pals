@@ -119,6 +119,1351 @@
   "text": "Hello there! I like a bit of green.",
   "duration": 3.01
  },
+ "fossil/013ff6972b63": {
+  "file": "fossil/013ff6972b63.ogg",
+  "text": "thirty-one",
+  "duration": 1.03
+ },
+ "fossil/03cc9e6feb0a": {
+  "file": "fossil/03cc9e6feb0a.ogg",
+  "text": "I say baa.",
+  "duration": 1.4
+ },
+ "fossil/0408f33e9563": {
+  "file": "fossil/0408f33e9563.ogg",
+  "text": "Which word rhymes with frog?",
+  "duration": 2.55
+ },
+ "fossil/06c2b89548a6": {
+  "file": "fossil/06c2b89548a6.ogg",
+  "text": "He picks a plum.",
+  "duration": 1.66
+ },
+ "fossil/0802886021fe": {
+  "file": "fossil/0802886021fe.ogg",
+  "text": "He does not want a bun.",
+  "duration": 1.98
+ },
+ "fossil/099ac19990a8": {
+  "file": "fossil/099ac19990a8.ogg",
+  "text": "He finds",
+  "duration": 1.2
+ },
+ "fossil/09ca55ca52d2": {
+  "file": "fossil/09ca55ca52d2.ogg",
+  "text": "Share",
+  "duration": 0.7
+ },
+ "fossil/0a88110165dc": {
+  "file": "fossil/0a88110165dc.ogg",
+  "text": "Which word rhymes with cat?",
+  "duration": 2.51
+ },
+ "fossil/0c1aba5a8dbf": {
+  "file": "fossil/0c1aba5a8dbf.ogg",
+  "text": "Then he hides in it.",
+  "duration": 1.78
+ },
+ "fossil/0caa4191c168": {
+  "file": "fossil/0caa4191c168.ogg",
+  "text": "Dot shut the window.",
+  "duration": 1.94
+ },
+ "fossil/0d95e96a4d06": {
+  "file": "fossil/0d95e96a4d06.ogg",
+  "text": "She picks",
+  "duration": 0.91
+ },
+ "fossil/0e7c5f8d90b0": {
+  "file": "fossil/0e7c5f8d90b0.ogg",
+  "text": "The duck swims in the pond.",
+  "duration": 2.41
+ },
+ "fossil/0fbdba47c0ed": {
+  "file": "fossil/0fbdba47c0ed.ogg",
+  "text": "Rex has eggs.",
+  "duration": 1.7
+ },
+ "fossil/11a4833ebe56": {
+  "file": "fossil/11a4833ebe56.ogg",
+  "text": "I lay eggs.",
+  "duration": 1.46
+ },
+ "fossil/12f8501ed941": {
+  "file": "fossil/12f8501ed941.ogg",
+  "text": "I have eight legs.",
+  "duration": 1.76
+ },
+ "fossil/14a4651a6c5d": {
+  "file": "fossil/14a4651a6c5d.ogg",
+  "text": "What is the opposite of wet?",
+  "duration": 2.29
+ },
+ "fossil/151122b60090": {
+  "file": "fossil/151122b60090.ogg",
+  "text": "Dot is in bed.",
+  "duration": 1.52
+ },
+ "fossil/152beb990848": {
+  "file": "fossil/152beb990848.ogg",
+  "text": "thirty-nine",
+  "duration": 1.11
+ },
+ "fossil/16364c176a65": {
+  "file": "fossil/16364c176a65.ogg",
+  "text": "I give milk.",
+  "duration": 1.42
+ },
+ "fossil/1866a538f0ed": {
+  "file": "fossil/1866a538f0ed.ogg",
+  "text": "forty-two",
+  "duration": 1.07
+ },
+ "fossil/18e9cef5abb4": {
+  "file": "fossil/18e9cef5abb4.ogg",
+  "text": "I walk sideways on the sand.",
+  "duration": 2.49
+ },
+ "fossil/19b7eb933067": {
+  "file": "fossil/19b7eb933067.ogg",
+  "text": "When does Dot see the star?",
+  "duration": 2.33
+ },
+ "fossil/1b17efcd8194": {
+  "file": "fossil/1b17efcd8194.ogg",
+  "text": "What is the opposite of full?",
+  "duration": 2.37
+ },
+ "fossil/1d0294e0ef50": {
+  "file": "fossil/1d0294e0ef50.ogg",
+  "text": "Spike can climb to the very top.",
+  "duration": 2.67
+ },
+ "fossil/1dd36f7bc952": {
+  "file": "fossil/1dd36f7bc952.ogg",
+  "text": "What is the opposite of rough?",
+  "duration": 2.23
+ },
+ "fossil/1e5795b318d4": {
+  "file": "fossil/1e5795b318d4.ogg",
+  "text": "What does Rex pick?",
+  "duration": 1.94
+ },
+ "fossil/1ea5c15fcca1": {
+  "file": "fossil/1ea5c15fcca1.ogg",
+  "text": "What is the den made of?",
+  "duration": 2.0
+ },
+ "fossil/1ebcd462425d": {
+  "file": "fossil/1ebcd462425d.ogg",
+  "text": "Now I have bright wings.",
+  "duration": 2.31
+ },
+ "fossil/1f7a7912b358": {
+  "file": "fossil/1f7a7912b358.ogg",
+  "text": "fifty",
+  "duration": 0.85
+ },
+ "fossil/1f9ba9b1ace6": {
+  "file": "fossil/1f9ba9b1ace6.ogg",
+  "text": "Then she felt snug and warm.",
+  "duration": 2.43
+ },
+ "fossil/20c14eeb8af2": {
+  "file": "fossil/20c14eeb8af2.ogg",
+  "text": "I like carrots and I hop.",
+  "duration": 2.41
+ },
+ "fossil/20c98d193b04": {
+  "file": "fossil/20c98d193b04.ogg",
+  "text": "I am green.",
+  "duration": 1.62
+ },
+ "fossil/21a29f7f9bb5": {
+  "file": "fossil/21a29f7f9bb5.ogg",
+  "text": "My home is on my back.",
+  "duration": 2.19
+ },
+ "fossil/22745f08c92b": {
+  "file": "fossil/22745f08c92b.ogg",
+  "text": "Then they gave it to Rex.",
+  "duration": 2.19
+ },
+ "fossil/2294f9630db9": {
+  "file": "fossil/2294f9630db9.ogg",
+  "text": "Which word rhymes with car?",
+  "duration": 2.51
+ },
+ "fossil/246d1cee4696": {
+  "file": "fossil/246d1cee4696.ogg",
+  "text": "I swim where it is icy.",
+  "duration": 2.29
+ },
+ "fossil/2545461d250f": {
+  "file": "fossil/2545461d250f.ogg",
+  "text": "I fly when it is dark.",
+  "duration": 2.01
+ },
+ "fossil/25abd796338f": {
+  "file": "fossil/25abd796338f.ogg",
+  "text": "Spike rides up the hill.",
+  "duration": 2.23
+ },
+ "fossil/26a4df9f313f": {
+  "file": "fossil/26a4df9f313f.ogg",
+  "text": "The dog is white.",
+  "duration": 1.52
+ },
+ "fossil/2730b3125b95": {
+  "file": "fossil/2730b3125b95.ogg",
+  "text": "What colour is the ball?",
+  "duration": 2.03
+ },
+ "fossil/283caa424dc9": {
+  "file": "fossil/283caa424dc9.ogg",
+  "text": "Rex ran and got it back.",
+  "duration": 2.37
+ },
+ "fossil/2a025f2b8e26": {
+  "file": "fossil/2a025f2b8e26.ogg",
+  "text": "I say cluck.",
+  "duration": 1.48
+ },
+ "fossil/2a5819fe0f3a": {
+  "file": "fossil/2a5819fe0f3a.ogg",
+  "text": "I wag my tail.",
+  "duration": 1.96
+ },
+ "fossil/2b0535d9503a": {
+  "file": "fossil/2b0535d9503a.ogg",
+  "text": "I live deep in the sea.",
+  "duration": 2.19
+ },
+ "fossil/2c7b6405ea99": {
+  "file": "fossil/2c7b6405ea99.ogg",
+  "text": "I have soft wool.",
+  "duration": 1.68
+ },
+ "fossil/2cec945a2876": {
+  "file": "fossil/2cec945a2876.ogg",
+  "text": "Dot sees a star at night.",
+  "duration": 2.41
+ },
+ "fossil/2d43a7665be0": {
+  "file": "fossil/2d43a7665be0.ogg",
+  "text": "He gives",
+  "duration": 0.97
+ },
+ "fossil/32979e948f59": {
+  "file": "fossil/32979e948f59.ogg",
+  "text": "How many stones does Spike have now?",
+  "duration": 2.88
+ },
+ "fossil/33a8b5ddc868": {
+  "file": "fossil/33a8b5ddc868.ogg",
+  "text": "Have another go.",
+  "duration": 1.46
+ },
+ "fossil/35b73fed10f8": {
+  "file": "fossil/35b73fed10f8.ogg",
+  "text": "Dot looked under the bed.",
+  "duration": 2.07
+ },
+ "fossil/36ff9ca3b2ad": {
+  "file": "fossil/36ff9ca3b2ad.ogg",
+  "text": "Spike put on his boots.",
+  "duration": 2.23
+ },
+ "fossil/37400116a972": {
+  "file": "fossil/37400116a972.ogg",
+  "text": "Spike stopped to tie his lace.",
+  "duration": 2.53
+ },
+ "fossil/37f9badae205": {
+  "file": "fossil/37f9badae205.ogg",
+  "text": "Rex gets his big hat.",
+  "duration": 2.15
+ },
+ "fossil/382b99718bfd": {
+  "file": "fossil/382b99718bfd.ogg",
+  "text": "I have fins.",
+  "duration": 1.62
+ },
+ "fossil/390a5dd2cac8": {
+  "file": "fossil/390a5dd2cac8.ogg",
+  "text": "What is the opposite of heavy?",
+  "duration": 2.47
+ },
+ "fossil/393c32bf6731": {
+  "file": "fossil/393c32bf6731.ogg",
+  "text": "Dot is hot.",
+  "duration": 1.32
+ },
+ "fossil/3ad3375af75f": {
+  "file": "fossil/3ad3375af75f.ogg",
+  "text": "What is the opposite of big?",
+  "duration": 2.27
+ },
+ "fossil/3c091e02c8da": {
+  "file": "fossil/3c091e02c8da.ogg",
+  "text": "I say moo.",
+  "duration": 1.5
+ },
+ "fossil/3ced7832c7c6": {
+  "file": "fossil/3ced7832c7c6.ogg",
+  "text": "Who gets the bit of cake?",
+  "duration": 2.03
+ },
+ "fossil/3cf28b33c5e1": {
+  "file": "fossil/3cf28b33c5e1.ogg",
+  "text": "thirty-eight",
+  "duration": 1.11
+ },
+ "fossil/3f88b10856ff": {
+  "file": "fossil/3f88b10856ff.ogg",
+  "text": "I am very slow.",
+  "duration": 1.96
+ },
+ "fossil/400f3236bdb0": {
+  "file": "fossil/400f3236bdb0.ogg",
+  "text": "Which word rhymes with night?",
+  "duration": 2.47
+ },
+ "fossil/405e32ce6c6f": {
+  "file": "fossil/405e32ce6c6f.ogg",
+  "text": "Where is the frog now?",
+  "duration": 2.05
+ },
+ "fossil/41252d86f71c": {
+  "file": "fossil/41252d86f71c.ogg",
+  "text": "The night air was chilly.",
+  "duration": 2.29
+ },
+ "fossil/42714b5428a5": {
+  "file": "fossil/42714b5428a5.ogg",
+  "text": "Rex wants a snack.",
+  "duration": 1.88
+ },
+ "fossil/42efdd720cb1": {
+  "file": "fossil/42efdd720cb1.ogg",
+  "text": "forty-three",
+  "duration": 1.11
+ },
+ "fossil/433027022d81": {
+  "file": "fossil/433027022d81.ogg",
+  "text": "A hen sits on a nest.",
+  "duration": 2.25
+ },
+ "fossil/4335eeff40c6": {
+  "file": "fossil/4335eeff40c6.ogg",
+  "text": "thirty-six",
+  "duration": 1.2
+ },
+ "fossil/43b5e0087589": {
+  "file": "fossil/43b5e0087589.ogg",
+  "text": "twenty-seven",
+  "duration": 1.34
+ },
+ "fossil/44db1576d944": {
+  "file": "fossil/44db1576d944.ogg",
+  "text": "It blew the hat off Dot.",
+  "duration": 2.05
+ },
+ "fossil/4519ee58831b": {
+  "file": "fossil/4519ee58831b.ogg",
+  "text": "She makes a wish.",
+  "duration": 1.62
+ },
+ "fossil/45203bdce92f": {
+  "file": "fossil/45203bdce92f.ogg",
+  "text": "What is the opposite of open?",
+  "duration": 2.51
+ },
+ "fossil/455eff11ae2e": {
+  "file": "fossil/455eff11ae2e.ogg",
+  "text": "I spin a web.",
+  "duration": 1.62
+ },
+ "fossil/45d62dbaaa0c": {
+  "file": "fossil/45d62dbaaa0c.ogg",
+  "text": "Then it jumps in the pond.",
+  "duration": 2.25
+ },
+ "fossil/467b98769439": {
+  "file": "fossil/467b98769439.ogg",
+  "text": "How many does each dino get?",
+  "duration": 2.37
+ },
+ "fossil/47757d8d3dda": {
+  "file": "fossil/47757d8d3dda.ogg",
+  "text": "What is the opposite of above?",
+  "duration": 2.39
+ },
+ "fossil/4860e44481f0": {
+  "file": "fossil/4860e44481f0.ogg",
+  "text": "more.",
+  "duration": 0.81
+ },
+ "fossil/4bf6c083b134": {
+  "file": "fossil/4bf6c083b134.ogg",
+  "text": "You can ride on me.",
+  "duration": 1.9
+ },
+ "fossil/4c1c7441c946": {
+  "file": "fossil/4c1c7441c946.ogg",
+  "text": "I am a bird that cannot fly.",
+  "duration": 2.63
+ },
+ "fossil/4d71a60344a1": {
+  "file": "fossil/4d71a60344a1.ogg",
+  "text": "The nest has an egg.",
+  "duration": 1.88
+ },
+ "fossil/4d7812af23a9": {
+  "file": "fossil/4d7812af23a9.ogg",
+  "text": "What is in the nest?",
+  "duration": 1.58
+ },
+ "fossil/4db2c1df4610": {
+  "file": "fossil/4db2c1df4610.ogg",
+  "text": "five",
+  "duration": 0.79
+ },
+ "fossil/4f53c9226ddc": {
+  "file": "fossil/4f53c9226ddc.ogg",
+  "text": "Spike planted a seed.",
+  "duration": 2.21
+ },
+ "fossil/4f5912ddc9da": {
+  "file": "fossil/4f5912ddc9da.ogg",
+  "text": "I carry my baby in a pouch.",
+  "duration": 2.53
+ },
+ "fossil/4fded106d020": {
+  "file": "fossil/4fded106d020.ogg",
+  "text": "thirty-seven",
+  "duration": 1.22
+ },
+ "fossil/51b0a4c08c35": {
+  "file": "fossil/51b0a4c08c35.ogg",
+  "text": "Hello! I'm Professor Fossil. Shall we play a game?",
+  "duration": 5.82
+ },
+ "fossil/54990cef76d9": {
+  "file": "fossil/54990cef76d9.ogg",
+  "text": "She wakes up.",
+  "duration": 1.28
+ },
+ "fossil/54b6399676d7": {
+  "file": "fossil/54b6399676d7.ogg",
+  "text": "The path was full of mud.",
+  "duration": 2.25
+ },
+ "fossil/55846f5654dd": {
+  "file": "fossil/55846f5654dd.ogg",
+  "text": "It is hot.",
+  "duration": 1.24
+ },
+ "fossil/55b647f51bc7": {
+  "file": "fossil/55b647f51bc7.ogg",
+  "text": "forty-six",
+  "duration": 1.19
+ },
+ "fossil/565409acabd6": {
+  "file": "fossil/565409acabd6.ogg",
+  "text": "Spike has",
+  "duration": 1.09
+ },
+ "fossil/581c18fcfb53": {
+  "file": "fossil/581c18fcfb53.ogg",
+  "text": "twenty-two",
+  "duration": 1.09
+ },
+ "fossil/5838721b6eb4": {
+  "file": "fossil/5838721b6eb4.ogg",
+  "text": "shells.",
+  "duration": 1.01
+ },
+ "fossil/592f3ce14a53": {
+  "file": "fossil/592f3ce14a53.ogg",
+  "text": "thirty-two",
+  "duration": 1.07
+ },
+ "fossil/5a00f4b697df": {
+  "file": "fossil/5a00f4b697df.ogg",
+  "text": "a missing weight.",
+  "duration": 1.4
+ },
+ "fossil/5b972464a18c": {
+  "file": "fossil/5b972464a18c.ogg",
+  "text": "Rex did not eat lunch.",
+  "duration": 2.23
+ },
+ "fossil/5bbb82667849": {
+  "file": "fossil/5bbb82667849.ogg",
+  "text": "Spike found a pink shell.",
+  "duration": 2.27
+ },
+ "fossil/5bd3e637f6f8": {
+  "file": "fossil/5bd3e637f6f8.ogg",
+  "text": "Who found the sock?",
+  "duration": 1.76
+ },
+ "fossil/5c4e4658c606": {
+  "file": "fossil/5c4e4658c606.ogg",
+  "text": "Why does his tummy rumble?",
+  "duration": 2.33
+ },
+ "fossil/5ce651f4c65f": {
+  "file": "fossil/5ce651f4c65f.ogg",
+  "text": "Rex has",
+  "duration": 1.15
+ },
+ "fossil/5cf896e678bd": {
+  "file": "fossil/5cf896e678bd.ogg",
+  "text": "fifteen",
+  "duration": 0.99
+ },
+ "fossil/6004daab5c0a": {
+  "file": "fossil/6004daab5c0a.ogg",
+  "text": "I am very big and grey.",
+  "duration": 2.43
+ },
+ "fossil/61cd6056f2e1": {
+  "file": "fossil/61cd6056f2e1.ogg",
+  "text": "I start as a caterpillar.",
+  "duration": 2.37
+ },
+ "fossil/631cf56c0c75": {
+  "file": "fossil/631cf56c0c75.ogg",
+  "text": "twenty-five",
+  "duration": 1.19
+ },
+ "fossil/649dca5875b2": {
+  "file": "fossil/649dca5875b2.ogg",
+  "text": "dinos.",
+  "duration": 1.03
+ },
+ "fossil/64be45773969": {
+  "file": "fossil/64be45773969.ogg",
+  "text": "Where does the bug land?",
+  "duration": 1.96
+ },
+ "fossil/65ccbdc481fb": {
+  "file": "fossil/65ccbdc481fb.ogg",
+  "text": "I swim all day.",
+  "duration": 1.86
+ },
+ "fossil/66bce968faef": {
+  "file": "fossil/66bce968faef.ogg",
+  "text": "Rex has a big hat.",
+  "duration": 1.8
+ },
+ "fossil/66e02074c531": {
+  "file": "fossil/66e02074c531.ogg",
+  "text": "Which word rhymes with bee?",
+  "duration": 2.45
+ },
+ "fossil/67b37f702d8c": {
+  "file": "fossil/67b37f702d8c.ogg",
+  "text": "I have a long trunk.",
+  "duration": 2.0
+ },
+ "fossil/67f1e6dbcb83": {
+  "file": "fossil/67f1e6dbcb83.ogg",
+  "text": "Who drew the star?",
+  "duration": 1.6
+ },
+ "fossil/680c6fbaa7f5": {
+  "file": "fossil/680c6fbaa7f5.ogg",
+  "text": "I can buzz.",
+  "duration": 1.44
+ },
+ "fossil/68931efe65b3": {
+  "file": "fossil/68931efe65b3.ogg",
+  "text": "It is wet.",
+  "duration": 1.22
+ },
+ "fossil/6ce3b6ae5fba": {
+  "file": "fossil/6ce3b6ae5fba.ogg",
+  "text": "eggs.",
+  "duration": 0.99
+ },
+ "fossil/6ec9b82e999b": {
+  "file": "fossil/6ec9b82e999b.ogg",
+  "text": "I swim on the pond.",
+  "duration": 1.98
+ },
+ "fossil/6efd75c94cfb": {
+  "file": "fossil/6efd75c94cfb.ogg",
+  "text": "She cuts a bit.",
+  "duration": 1.52
+ },
+ "fossil/6f917a299462": {
+  "file": "fossil/6f917a299462.ogg",
+  "text": "What colour is the dog?",
+  "duration": 1.88
+ },
+ "fossil/70949f2fa265": {
+  "file": "fossil/70949f2fa265.ogg",
+  "text": "Well worked out!",
+  "duration": 1.24
+ },
+ "fossil/70c6adb61515": {
+  "file": "fossil/70c6adb61515.ogg",
+  "text": "eighteen",
+  "duration": 0.93
+ },
+ "fossil/725768789970": {
+  "file": "fossil/725768789970.ogg",
+  "text": "Spike has a kite.",
+  "duration": 1.86
+ },
+ "fossil/74dc778d8a4d": {
+  "file": "fossil/74dc778d8a4d.ogg",
+  "text": "He gave it water each day.",
+  "duration": 2.29
+ },
+ "fossil/760bcf443775": {
+  "file": "fossil/760bcf443775.ogg",
+  "text": "What makes both sides weigh the same?",
+  "duration": 2.84
+ },
+ "fossil/78bc0e770492": {
+  "file": "fossil/78bc0e770492.ogg",
+  "text": "What is the opposite of day?",
+  "duration": 2.21
+ },
+ "fossil/79613a3ce9d7": {
+  "file": "fossil/79613a3ce9d7.ogg",
+  "text": "The big dinosaur has a long neck.",
+  "duration": 2.69
+ },
+ "fossil/7c52b08e670b": {
+  "file": "fossil/7c52b08e670b.ogg",
+  "text": "What does Rex put on?",
+  "duration": 2.07
+ },
+ "fossil/7d4d83c10349": {
+  "file": "fossil/7d4d83c10349.ogg",
+  "text": "Spike makes a den.",
+  "duration": 1.92
+ },
+ "fossil/7e5c865342db": {
+  "file": "fossil/7e5c865342db.ogg",
+  "text": "Then she goes to bed.",
+  "duration": 1.8
+ },
+ "fossil/7f508b1b71e3": {
+  "file": "fossil/7f508b1b71e3.ogg",
+  "text": "Dot likes to eat jam cake.",
+  "duration": 2.49
+ },
+ "fossil/829975755d5b": {
+  "file": "fossil/829975755d5b.ogg",
+  "text": "Look for the one that glows.",
+  "duration": 2.27
+ },
+ "fossil/83982a5c8bd6": {
+  "file": "fossil/83982a5c8bd6.ogg",
+  "text": "It gets stuck in a tree.",
+  "duration": 2.21
+ },
+ "fossil/83dd32496d20": {
+  "file": "fossil/83dd32496d20.ogg",
+  "text": "I say woof.",
+  "duration": 1.5
+ },
+ "fossil/844cfd262065": {
+  "file": "fossil/844cfd262065.ogg",
+  "text": "We worked it out together!",
+  "duration": 1.88
+ },
+ "fossil/85246f3d9508": {
+  "file": "fossil/85246f3d9508.ogg",
+  "text": "twenty-one",
+  "duration": 1.07
+ },
+ "fossil/852f8ba796a2": {
+  "file": "fossil/852f8ba796a2.ogg",
+  "text": "The cat is black.",
+  "duration": 1.66
+ },
+ "fossil/85307f821d1b": {
+  "file": "fossil/85307f821d1b.ogg",
+  "text": "Which coins make",
+  "duration": 1.17
+ },
+ "fossil/85bbc6690b26": {
+  "file": "fossil/85bbc6690b26.ogg",
+  "text": "I have two claws.",
+  "duration": 1.96
+ },
+ "fossil/871ff9d0bdbb": {
+  "file": "fossil/871ff9d0bdbb.ogg",
+  "text": "twenty-four",
+  "duration": 1.09
+ },
+ "fossil/874517f07b41": {
+  "file": "fossil/874517f07b41.ogg",
+  "text": "The left side has",
+  "duration": 1.74
+ },
+ "fossil/885c39aca07c": {
+  "file": "fossil/885c39aca07c.ogg",
+  "text": "nineteen",
+  "duration": 0.97
+ },
+ "fossil/88bb39fd607d": {
+  "file": "fossil/88bb39fd607d.ogg",
+  "text": "I say quack.",
+  "duration": 1.42
+ },
+ "fossil/88ddff0da7c9": {
+  "file": "fossil/88ddff0da7c9.ogg",
+  "text": "forty",
+  "duration": 0.85
+ },
+ "fossil/8a13a01d705b": {
+  "file": "fossil/8a13a01d705b.ogg",
+  "text": "fourteen",
+  "duration": 0.95
+ },
+ "fossil/8e4bff31238a": {
+  "file": "fossil/8e4bff31238a.ogg",
+  "text": "Mum puts in",
+  "duration": 1.34
+ },
+ "fossil/8e649fe5fc5d": {
+  "file": "fossil/8e649fe5fc5d.ogg",
+  "text": "eggs hatch.",
+  "duration": 1.32
+ },
+ "fossil/8e681ab640bd": {
+  "file": "fossil/8e681ab640bd.ogg",
+  "text": "The hen is red.",
+  "duration": 1.54
+ },
+ "fossil/8ef93c386bc6": {
+  "file": "fossil/8ef93c386bc6.ogg",
+  "text": "Rex has a red ball.",
+  "duration": 2.05
+ },
+ "fossil/900e4fab6e94": {
+  "file": "fossil/900e4fab6e94.ogg",
+  "text": "Rex kicks the ball very high.",
+  "duration": 2.43
+ },
+ "fossil/91af44eb8ba8": {
+  "file": "fossil/91af44eb8ba8.ogg",
+  "text": "I have eight arms.",
+  "duration": 1.86
+ },
+ "fossil/935738511f66": {
+  "file": "fossil/935738511f66.ogg",
+  "text": "What is the opposite of early?",
+  "duration": 2.53
+ },
+ "fossil/93745b1854e2": {
+  "file": "fossil/93745b1854e2.ogg",
+  "text": "I make honey.",
+  "duration": 1.46
+ },
+ "fossil/937753bdc72a": {
+  "file": "fossil/937753bdc72a.ogg",
+  "text": "Which word rhymes with snow?",
+  "duration": 2.55
+ },
+ "fossil/943e08233219": {
+  "file": "fossil/943e08233219.ogg",
+  "text": "twenty-eight",
+  "duration": 1.09
+ },
+ "fossil/945abf7e54bc": {
+  "file": "fossil/945abf7e54bc.ogg",
+  "text": "She gives it to Rex.",
+  "duration": 1.96
+ },
+ "fossil/9460ca584e91": {
+  "file": "fossil/9460ca584e91.ogg",
+  "text": "He uses long sticks.",
+  "duration": 2.21
+ },
+ "fossil/94f21c78f54e": {
+  "file": "fossil/94f21c78f54e.ogg",
+  "text": "She found it there.",
+  "duration": 1.68
+ },
+ "fossil/955429933849": {
+  "file": "fossil/955429933849.ogg",
+  "text": "leaves.",
+  "duration": 1.03
+ },
+ "fossil/96d6d2ec0911": {
+  "file": "fossil/96d6d2ec0911.ogg",
+  "text": "Dot has",
+  "duration": 1.07
+ },
+ "fossil/97172809df70": {
+  "file": "fossil/97172809df70.ogg",
+  "text": "My neck is very long.",
+  "duration": 2.03
+ },
+ "fossil/973894ed1dd2": {
+  "file": "fossil/973894ed1dd2.ogg",
+  "text": "I hop and say ribbit.",
+  "duration": 2.21
+ },
+ "fossil/974e63feb4f1": {
+  "file": "fossil/974e63feb4f1.ogg",
+  "text": "thirty-three",
+  "duration": 1.17
+ },
+ "fossil/97a98812f393": {
+  "file": "fossil/97a98812f393.ogg",
+  "text": "What is the opposite of hot?",
+  "duration": 2.29
+ },
+ "fossil/982f9425c440": {
+  "file": "fossil/982f9425c440.ogg",
+  "text": "Who got the hat back?",
+  "duration": 1.68
+ },
+ "fossil/987a978b499e": {
+  "file": "fossil/987a978b499e.ogg",
+  "text": "pence?",
+  "duration": 0.97
+ },
+ "fossil/988256b9554b": {
+  "file": "fossil/988256b9554b.ogg",
+  "text": "What is the opposite of up?",
+  "duration": 2.05
+ },
+ "fossil/9909c5ffbda7": {
+  "file": "fossil/9909c5ffbda7.ogg",
+  "text": "forty-four",
+  "duration": 1.07
+ },
+ "fossil/99a1138b07a8": {
+  "file": "fossil/99a1138b07a8.ogg",
+  "text": "She swims in the pond.",
+  "duration": 2.19
+ },
+ "fossil/9cb7c2296cc2": {
+  "file": "fossil/9cb7c2296cc2.ogg",
+  "text": "How many eggs are in the nest now?",
+  "duration": 2.69
+ },
+ "fossil/9d018583577c": {
+  "file": "fossil/9d018583577c.ogg",
+  "text": "Which word rhymes with chair?",
+  "duration": 2.55
+ },
+ "fossil/9d2540abe8bc": {
+  "file": "fossil/9d2540abe8bc.ogg",
+  "text": "Spike drew a star on it.",
+  "duration": 2.23
+ },
+ "fossil/9e2cef510675": {
+  "file": "fossil/9e2cef510675.ogg",
+  "text": "Rex lost his sock.",
+  "duration": 1.92
+ },
+ "fossil/9eada52bb89e": {
+  "file": "fossil/9eada52bb89e.ogg",
+  "text": "How many leaves does Dot have now?",
+  "duration": 2.77
+ },
+ "fossil/9f8f7eec5dea": {
+  "file": "fossil/9f8f7eec5dea.ogg",
+  "text": "four",
+  "duration": 0.77
+ },
+ "fossil/a00bbe560e6b": {
+  "file": "fossil/a00bbe560e6b.ogg",
+  "text": "seven",
+  "duration": 0.91
+ },
+ "fossil/a03653eb6abb": {
+  "file": "fossil/a03653eb6abb.ogg",
+  "text": "I have long ears.",
+  "duration": 1.9
+ },
+ "fossil/a18081d2dd02": {
+  "file": "fossil/a18081d2dd02.ogg",
+  "text": "What time is it?",
+  "duration": 1.58
+ },
+ "fossil/a3672b139fa5": {
+  "file": "fossil/a3672b139fa5.ogg",
+  "text": "to a pal.",
+  "duration": 1.24
+ },
+ "fossil/a49923334913": {
+  "file": "fossil/a49923334913.ogg",
+  "text": "Where does Spike have a drink?",
+  "duration": 2.55
+ },
+ "fossil/a76ce335f23d": {
+  "file": "fossil/a76ce335f23d.ogg",
+  "text": "leaves between",
+  "duration": 1.64
+ },
+ "fossil/a988436adfa1": {
+  "file": "fossil/a988436adfa1.ogg",
+  "text": "stones.",
+  "duration": 1.07
+ },
+ "fossil/aa0823decf07": {
+  "file": "fossil/aa0823decf07.ogg",
+  "text": "I can hop.",
+  "duration": 1.32
+ },
+ "fossil/aa8c41330509": {
+  "file": "fossil/aa8c41330509.ogg",
+  "text": "zero",
+  "duration": 0.85
+ },
+ "fossil/ad782ecdac77": {
+  "file": "fossil/ad782ecdac77.ogg",
+  "text": "two",
+  "duration": 0.68
+ },
+ "fossil/b03ad7b7cfe8": {
+  "file": "fossil/b03ad7b7cfe8.ogg",
+  "text": "Now his tummy rumbles.",
+  "duration": 2.33
+ },
+ "fossil/b0a2cbe43d5e": {
+  "file": "fossil/b0a2cbe43d5e.ogg",
+  "text": "Soon a green shoot came up.",
+  "duration": 2.37
+ },
+ "fossil/b173e7d7689a": {
+  "file": "fossil/b173e7d7689a.ogg",
+  "text": "What is the opposite of fast?",
+  "duration": 2.33
+ },
+ "fossil/b2a55c8983d3": {
+  "file": "fossil/b2a55c8983d3.ogg",
+  "text": "Why did the seed grow?",
+  "duration": 2.03
+ },
+ "fossil/b4ddce182ecf": {
+  "file": "fossil/b4ddce182ecf.ogg",
+  "text": "nine",
+  "duration": 0.77
+ },
+ "fossil/b50e1eaed3e1": {
+  "file": "fossil/b50e1eaed3e1.ogg",
+  "text": "Why did Dot shut the window?",
+  "duration": 2.55
+ },
+ "fossil/b521f9394fab": {
+  "file": "fossil/b521f9394fab.ogg",
+  "text": "twelve",
+  "duration": 0.89
+ },
+ "fossil/b5360a25b046": {
+  "file": "fossil/b5360a25b046.ogg",
+  "text": "He drops",
+  "duration": 0.97
+ },
+ "fossil/b5b24b26952b": {
+  "file": "fossil/b5b24b26952b.ogg",
+  "text": "Rex and Spike had a race.",
+  "duration": 2.43
+ },
+ "fossil/b7d93209feaa": {
+  "file": "fossil/b7d93209feaa.ogg",
+  "text": "Then",
+  "duration": 0.77
+ },
+ "fossil/b802f384302c": {
+  "file": "fossil/b802f384302c.ogg",
+  "text": "three",
+  "duration": 0.74
+ },
+ "fossil/b8cf0d6125fa": {
+  "file": "fossil/b8cf0d6125fa.ogg",
+  "text": "We splash in puddles after rain.",
+  "duration": 2.75
+ },
+ "fossil/b91d85b68a08": {
+  "file": "fossil/b91d85b68a08.ogg",
+  "text": "twenty-six",
+  "duration": 1.2
+ },
+ "fossil/b9299e737f73": {
+  "file": "fossil/b9299e737f73.ogg",
+  "text": "At the top he has a drink.",
+  "duration": 2.25
+ },
+ "fossil/b994f35b362a": {
+  "file": "fossil/b994f35b362a.ogg",
+  "text": "I like to purr.",
+  "duration": 1.66
+ },
+ "fossil/bad18523d686": {
+  "file": "fossil/bad18523d686.ogg",
+  "text": "Rex gets it down.",
+  "duration": 1.96
+ },
+ "fossil/bae8cd9904d4": {
+  "file": "fossil/bae8cd9904d4.ogg",
+  "text": "How many shells does Rex have now?",
+  "duration": 2.8
+ },
+ "fossil/bc6481d6fd51": {
+  "file": "fossil/bc6481d6fd51.ogg",
+  "text": "Rex got to the gate first.",
+  "duration": 2.43
+ },
+ "fossil/be1bf2297e7a": {
+  "file": "fossil/be1bf2297e7a.ogg",
+  "text": "Which word rhymes with sun?",
+  "duration": 2.51
+ },
+ "fossil/bec9703f7a45": {
+  "file": "fossil/bec9703f7a45.ogg",
+  "text": "six",
+  "duration": 0.79
+ },
+ "fossil/bed4b06e3b70": {
+  "file": "fossil/bed4b06e3b70.ogg",
+  "text": "Which word rhymes with dog?",
+  "duration": 2.47
+ },
+ "fossil/bf8744c9bff0": {
+  "file": "fossil/bf8744c9bff0.ogg",
+  "text": "forty-seven",
+  "duration": 1.22
+ },
+ "fossil/c03951bdeb10": {
+  "file": "fossil/c03951bdeb10.ogg",
+  "text": "I say meow.",
+  "duration": 1.48
+ },
+ "fossil/c0d94d09a927": {
+  "file": "fossil/c0d94d09a927.ogg",
+  "text": "sixteen",
+  "duration": 1.01
+ },
+ "fossil/c1763d5aef02": {
+  "file": "fossil/c1763d5aef02.ogg",
+  "text": "She eats",
+  "duration": 0.93
+ },
+ "fossil/c1777d8e8486": {
+  "file": "fossil/c1777d8e8486.ogg",
+  "text": "seventeen",
+  "duration": 1.11
+ },
+ "fossil/c18b79be6208": {
+  "file": "fossil/c18b79be6208.ogg",
+  "text": "The slow tortoise still got home first.",
+  "duration": 3.1
+ },
+ "fossil/c24f5cff02c0": {
+  "file": "fossil/c24f5cff02c0.ogg",
+  "text": "thirteen",
+  "duration": 0.93
+ },
+ "fossil/c27fd9577f86": {
+  "file": "fossil/c27fd9577f86.ogg",
+  "text": "He digs up",
+  "duration": 1.2
+ },
+ "fossil/c29853001262": {
+  "file": "fossil/c29853001262.ogg",
+  "text": "twenty-nine",
+  "duration": 1.13
+ },
+ "fossil/c40505f3002a": {
+  "file": "fossil/c40505f3002a.ogg",
+  "text": "Who got to the gate first?",
+  "duration": 2.17
+ },
+ "fossil/c54450b325c1": {
+  "file": "fossil/c54450b325c1.ogg",
+  "text": "thirty",
+  "duration": 0.91
+ },
+ "fossil/c5c53c7dea68": {
+  "file": "fossil/c5c53c7dea68.ogg",
+  "text": "thirty-five",
+  "duration": 1.17
+ },
+ "fossil/c5f6408cd11f": {
+  "file": "fossil/c5f6408cd11f.ogg",
+  "text": "What is the opposite of happy?",
+  "duration": 2.53
+ },
+ "fossil/c62474db3edd": {
+  "file": "fossil/c62474db3edd.ogg",
+  "text": "Rex wrapped a present for his friend.",
+  "duration": 2.79
+ },
+ "fossil/c8b66326fa97": {
+  "file": "fossil/c8b66326fa97.ogg",
+  "text": "Which word rhymes with blue?",
+  "duration": 2.49
+ },
+ "fossil/c8c7e1164c1b": {
+  "file": "fossil/c8c7e1164c1b.ogg",
+  "text": "He finds a shell.",
+  "duration": 1.74
+ },
+ "fossil/c9f58ba64fd9": {
+  "file": "fossil/c9f58ba64fd9.ogg",
+  "text": "Dot made a card.",
+  "duration": 1.86
+ },
+ "fossil/cb1b4933da9c": {
+  "file": "fossil/cb1b4933da9c.ogg",
+  "text": "At night we count the stars.",
+  "duration": 2.49
+ },
+ "fossil/cb4540cc4850": {
+  "file": "fossil/cb4540cc4850.ogg",
+  "text": "What is the opposite of noisy?",
+  "duration": 2.63
+ },
+ "fossil/cc5a0c506761": {
+  "file": "fossil/cc5a0c506761.ogg",
+  "text": "eleven",
+  "duration": 0.91
+ },
+ "fossil/ccc5cd36c514": {
+  "file": "fossil/ccc5cd36c514.ogg",
+  "text": "He kicks it up.",
+  "duration": 1.38
+ },
+ "fossil/cffa50a32cb1": {
+  "file": "fossil/cffa50a32cb1.ogg",
+  "text": "and",
+  "duration": 0.72
+ },
+ "fossil/d076a4194ff4": {
+  "file": "fossil/d076a4194ff4.ogg",
+  "text": "I say neigh.",
+  "duration": 1.4
+ },
+ "fossil/d12a090d4570": {
+  "file": "fossil/d12a090d4570.ogg",
+  "text": "Frogs can jump.",
+  "duration": 1.64
+ },
+ "fossil/d22c7d88a5b0": {
+  "file": "fossil/d22c7d88a5b0.ogg",
+  "text": "Put the words in order.",
+  "duration": 2.07
+ },
+ "fossil/d479fa0ef925": {
+  "file": "fossil/d479fa0ef925.ogg",
+  "text": "eight",
+  "duration": 0.7
+ },
+ "fossil/d488263ae02e": {
+  "file": "fossil/d488263ae02e.ogg",
+  "text": "thirty-four",
+  "duration": 1.09
+ },
+ "fossil/d5b4de113e5e": {
+  "file": "fossil/d5b4de113e5e.ogg",
+  "text": "I can see a tree.",
+  "duration": 1.96
+ },
+ "fossil/d89cac8c7a6c": {
+  "file": "fossil/d89cac8c7a6c.ogg",
+  "text": "Dot has a cake.",
+  "duration": 1.68
+ },
+ "fossil/d97262dbd104": {
+  "file": "fossil/d97262dbd104.ogg",
+  "text": "Where does Dot swim?",
+  "duration": 2.25
+ },
+ "fossil/da4b4e0c9a73": {
+  "file": "fossil/da4b4e0c9a73.ogg",
+  "text": "A bug lands on her nose.",
+  "duration": 2.27
+ },
+ "fossil/dcd4f7347d89": {
+  "file": "fossil/dcd4f7347d89.ogg",
+  "text": "The wind was strong.",
+  "duration": 2.05
+ },
+ "fossil/dd3562449147": {
+  "file": "fossil/dd3562449147.ogg",
+  "text": "ten",
+  "duration": 0.72
+ },
+ "fossil/deea3eef06f8": {
+  "file": "fossil/deea3eef06f8.ogg",
+  "text": "forty-eight",
+  "duration": 1.05
+ },
+ "fossil/e2addd8b48fc": {
+  "file": "fossil/e2addd8b48fc.ogg",
+  "text": "Who am I?",
+  "duration": 1.3
+ },
+ "fossil/e2c250d801a2": {
+  "file": "fossil/e2c250d801a2.ogg",
+  "text": "It had rained all night.",
+  "duration": 2.07
+ },
+ "fossil/e2f4592d6001": {
+  "file": "fossil/e2f4592d6001.ogg",
+  "text": "A frog sits on a log.",
+  "duration": 2.27
+ },
+ "fossil/e381d44de4f9": {
+  "file": "fossil/e381d44de4f9.ogg",
+  "text": "I eat leaves from tall trees.",
+  "duration": 2.55
+ },
+ "fossil/e3a53657fa51": {
+  "file": "fossil/e3a53657fa51.ogg",
+  "text": "A nest has",
+  "duration": 1.28
+ },
+ "fossil/e4d75a8e745a": {
+  "file": "fossil/e4d75a8e745a.ogg",
+  "text": "Which word goes with the picture?",
+  "duration": 2.53
+ },
+ "fossil/e5f26d0bdba0": {
+  "file": "fossil/e5f26d0bdba0.ogg",
+  "text": "What is the opposite of before?",
+  "duration": 2.49
+ },
+ "fossil/ea8f5683e9dd": {
+  "file": "fossil/ea8f5683e9dd.ogg",
+  "text": "Spike digs in the sand.",
+  "duration": 2.23
+ },
+ "fossil/eb134cbe1f1f": {
+  "file": "fossil/eb134cbe1f1f.ogg",
+  "text": "Which word rhymes with cake?",
+  "duration": 2.51
+ },
+ "fossil/ef766aa56edc": {
+  "file": "fossil/ef766aa56edc.ogg",
+  "text": "The right side has",
+  "duration": 1.8
+ },
+ "fossil/f00087f26101": {
+  "file": "fossil/f00087f26101.ogg",
+  "text": "forty-five",
+  "duration": 1.17
+ },
+ "fossil/f0df6b7d3263": {
+  "file": "fossil/f0df6b7d3263.ogg",
+  "text": "forty-one",
+  "duration": 0.97
+ },
+ "fossil/f2aeaa9e5c0d": {
+  "file": "fossil/f2aeaa9e5c0d.ogg",
+  "text": "He played all morning.",
+  "duration": 2.0
+ },
+ "fossil/f5b6e2e363e8": {
+  "file": "fossil/f5b6e2e363e8.ogg",
+  "text": "We watched the volcano from far away.",
+  "duration": 2.9
+ },
+ "fossil/f5dad3eb2ab6": {
+  "file": "fossil/f5dad3eb2ab6.ogg",
+  "text": "What is the opposite of first?",
+  "duration": 2.33
+ },
+ "fossil/f6293c234874": {
+  "file": "fossil/f6293c234874.ogg",
+  "text": "of them.",
+  "duration": 1.07
+ },
+ "fossil/f715fa1c4392": {
+  "file": "fossil/f715fa1c4392.ogg",
+  "text": "Which word rhymes with door?",
+  "duration": 2.45
+ },
+ "fossil/f7792abecdf9": {
+  "file": "fossil/f7792abecdf9.ogg",
+  "text": "Where is the kite stuck?",
+  "duration": 2.25
+ },
+ "fossil/f784d753f255": {
+  "file": "fossil/f784d753f255.ogg",
+  "text": "He puts it on.",
+  "duration": 1.5
+ },
+ "fossil/f8b23923f3d6": {
+  "file": "fossil/f8b23923f3d6.ogg",
+  "text": "What does Spike find?",
+  "duration": 2.23
+ },
+ "fossil/f949352fde7f": {
+  "file": "fossil/f949352fde7f.ogg",
+  "text": "I have big eyes.",
+  "duration": 1.76
+ },
+ "fossil/f969cdf081b5": {
+  "file": "fossil/f969cdf081b5.ogg",
+  "text": "I sleep upside down.",
+  "duration": 2.11
+ },
+ "fossil/f9e0588d420f": {
+  "file": "fossil/f9e0588d420f.ogg",
+  "text": "twenty-three",
+  "duration": 1.19
+ },
+ "fossil/fa1b33b9012e": {
+  "file": "fossil/fa1b33b9012e.ogg",
+  "text": "Dot naps in the sun.",
+  "duration": 2.25
+ },
+ "fossil/fb589fcfb6e5": {
+  "file": "fossil/fb589fcfb6e5.ogg",
+  "text": "Why did Spike put on boots?",
+  "duration": 2.59
+ },
+ "fossil/fb9d488a855c": {
+  "file": "fossil/fb9d488a855c.ogg",
+  "text": "Dot picks green leaves for her lunch.",
+  "duration": 2.67
+ },
+ "fossil/fbcd07010ab4": {
+  "file": "fossil/fbcd07010ab4.ogg",
+  "text": "I hoot at night.",
+  "duration": 1.48
+ },
+ "fossil/fc955a19ae4f": {
+  "file": "fossil/fc955a19ae4f.ogg",
+  "text": "twenty",
+  "duration": 0.95
+ },
+ "fossil/fd901c97c1f3": {
+  "file": "fossil/fd901c97c1f3.ogg",
+  "text": "I jump on my strong back legs.",
+  "duration": 2.57
+ },
+ "fossil/fd9b47875a1e": {
+  "file": "fossil/fd9b47875a1e.ogg",
+  "text": "Rex has a cat and a dog.",
+  "duration": 2.51
+ },
+ "fossil/fdd15d6fb946": {
+  "file": "fossil/fdd15d6fb946.ogg",
+  "text": "forty-nine",
+  "duration": 1.11
+ },
+ "fossil/fe05bcdcdc49": {
+  "file": "fossil/fe05bcdcdc49.ogg",
+  "text": "one",
+  "duration": 0.74
+ },
  "granny/2be6078b4bc4": {
   "file": "granny/2be6078b4bc4.ogg",
   "text": "Hello, dear. I like to knit.",
@@ -814,6 +2159,11 @@
   "text": "Grass. Grass is a plant with lots of tiny roots. The roots hold the dirt together.",
   "duration": 5.81
  },
+ "pip/5de1d04900c4": {
+  "file": "pip/5de1d04900c4.ogg",
+  "text": "Amber. Amber is sticky tree sap that went hard over millions of years. It glows like honey.",
+  "duration": 6.47
+ },
  "pip/5ec8d8303a5b": {
   "file": "pip/5ec8d8303a5b.ogg",
   "text": "Your own cottage. How lovely!",
@@ -1124,6 +2474,11 @@
   "text": "Lovely building!",
   "duration": 1.11
  },
+ "pip/9163fcf62d9e": {
+  "file": "pip/9163fcf62d9e.ogg",
+  "text": "Fern block. Ferns are very old plants. Ferns grew on Earth when dinosaurs were about.",
+  "duration": 6.25
+ },
  "pip/92cd1be368b2": {
   "file": "pip/92cd1be368b2.ogg",
   "text": "Mossy bricks. Moss is a tiny soft plant. It likes to grow on old bricks in damp, shady places.",
@@ -1244,6 +2599,11 @@
   "text": "What a lovely spot for it!",
   "duration": 1.55
  },
+ "pip/a262b3b6c364": {
+  "file": "pip/a262b3b6c364.ogg",
+  "text": "Win bones from Professor Fossil in the sky and build three dinosaurs.",
+  "duration": 4.17
+ },
  "pip/a2bc867436e8": {
   "file": "pip/a2bc867436e8.ogg",
   "text": "That looks lovely. Let's build something.",
@@ -1309,6 +2669,11 @@
   "text": "That made someone happy!",
   "duration": 1.55
  },
+ "pip/ac6ac5c908e8": {
+  "file": "pip/ac6ac5c908e8.ogg",
+  "text": "Fossil stone. A fossil is the shape of a very old plant or animal left in rock.",
+  "duration": 5.62
+ },
  "pip/add46ba1fbf7": {
   "file": "pip/add46ba1fbf7.ogg",
   "text": "A little water and sunshine helps plants grow.",
@@ -1328,6 +2693,11 @@
   "file": "pip/b00485805376.ogg",
   "text": "This is the village. Lots of neighbours live here!",
   "duration": 3.49
+ },
+ "pip/b09edddc5bec": {
+  "file": "pip/b09edddc5bec.ogg",
+  "text": "Speckled shell. Many bird eggs have speckles on the shell. The spots can help them to hide.",
+  "duration": 6.23
  },
  "pip/b0a101eba162": {
   "file": "pip/b0a101eba162.ogg",
