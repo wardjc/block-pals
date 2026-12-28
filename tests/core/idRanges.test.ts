@@ -16,7 +16,7 @@ describe('block id ranges and the atlas, with the caves blocks added', () => {
     expect([...MYTHICAL]).toEqual([40, 41, 42, 43, 44, 45, 46, 47]);
     for (let id = 56; id <= 64; id++) expect(ids, `id ${id}`).toContain(id);
     for (let id = 65; id <= 71; id++) expect(ids, `id ${id}`).not.toContain(id);
-    expect(ids.filter(id => id >= 65)).toEqual([72, 73, 74, 80, 81, 82, 83]); // the sky blocks, then the dinosaur blocks
+    expect(ids.filter(id => id >= 65)).toEqual([72, 73, 74, 75, 80, 81, 82, 83]); // the sky blocks, the spring, then the dinosaur blocks
     expect([BlockId.Diamond, BlockId.Amber]).toEqual([74, 80]);
     expect(BlockId.MagicMirror).toBe(47);
   });
