@@ -91,6 +91,11 @@ import { ChristmasTree, isChristmasTime, treeFits, treeSpot } from './render/chr
 import { Beacon, beaconScreen, markerShown } from './render/beacon';
 import { EdgeMarker } from './ui/marker';
 import { WizardScreen } from './ui/wizard';
+import { ShopScreen } from './ui/shop';
+import { SHOP_IDS, type ShopId } from './core/shops';
+import { ShopGift } from './game/shopTrade';
+import { busyHands, shopkeeperBox, shopkeeperFaced, shopkeeperHit, shopkeeperInSight } from './game/shopkeepers';
+import { SHOP_GIFT_LINE, SHOP_LINES, shopTexts } from './content/shopWords';
 import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type EntityType } from './input/entityPick';
 import { WIZARD_REACH } from './input/tap';
 import { startPwaUpdates } from './pwa';
@@ -255,6 +260,7 @@ scene.add(pip);
 const villagerDefs = sky ? TOWNSFOLK : VILLAGERS;
 const greetHouses = sky?.town.houses ?? village.houses;
 const villagers: Array<{ model: ReturnType<typeof makeVillagerModel>; cell: Cell; stroller?: Stroller }> = [];
+const shopkeepers = new Map<ShopId, ReturnType<typeof makeVillagerModel>>();
 for (const def of VILLAGERS) {
   const house = village.houses.find(h => h.id === def.house);
   if (!house) continue;
@@ -264,6 +270,8 @@ for (const def of VILLAGERS) {
   model.rotation.y = Math.atan2(house.doorInside[0] - nx, house.doorInside[2] - nz);
   scene.add(model);
   villagers.push({ model, cell: house.npcSpot });
+  const shop = SHOP_IDS.find(s => s === def.id);
+  if (shop) shopkeepers.set(shop, model);
 }
 // At home they stroll near their houses; each keeps its stroller's live cell.
 const stroll = new VillageStroll(world, atHome ? VILLAGERS.flatMap(def => {
@@ -571,7 +579,7 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function playOverlayOpen(): boolean {
-  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open || newsCard.open;
+  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || shopScreen.isOpen || chestReveal.open || newsCard.open;
 }
 
 function syncOverlays(): void {
@@ -759,6 +767,41 @@ game.wizardInFront = () => {
   if (d > Math.PI) d = Math.PI * 2 - d;
   return d < Math.PI / 3;
 };
+
+// The shops (home only): Bramble's bakery and Captain Pebble's block shop.
+const shopGift = new ShopGift();
+const shopScreen = new ShopScreen(document.getElementById('ui')!, {
+  inventory: game.inventory,
+  save: () => { saveNow(); renderHud(); },
+  iconFor: stackIcon,
+  say: (shop, text) => {
+    if (hud.breakOpen || isAudioLocked()) return;
+    orloSpoke(); // Pip waits for the shopkeeper as he does for Orlo
+    voice.say(text, shop, { holdForAudio: true });
+  },
+  onOpenChange: open => { if (open) { clearTimeout(bubbleTimer); hud.hideBubble(); } syncOverlays(); },
+  sfx: { tap: () => sfx.tap(), gift: () => sfx.gift(), nudge: () => sfx.nudge() },
+});
+/** The shopkeeper's own model, wherever it is now. */
+const shopkeeperModel = (shop: ShopId) => (atHome ? shopkeepers.get(shop) : undefined);
+/** Where he can be tapped or faced: nowhere while he is out strolling and our player is building, planting or aiming. */
+const shopkeeperSpot = (shop: ShopId) => {
+  const model = shopkeeperModel(shop);
+  const out = villagers.find(v => v.model === model)?.stroller?.atSpot === false;
+  return model && !(out && busyHands(game.effectiveSelected())) ? model.position : undefined;
+};
+function openShop(shop: ShopId): void {
+  if (!shopkeeperModel(shop) || pickerOpen() || playOverlayOpen() || hud.breakOpen || homeFade.running) return;
+  const gift = shop === 'bramble' && shopGift.claim(game.inventory);
+  if (gift) { saveNow(); renderHud(); }
+  voice.prefetch(shopTexts(shop), shop);
+  shopScreen.open(shop, gift);
+}
+game.on(e => { if (e.type === 'shop') openShop(e.shop); });
+game.shopInFront = () => SHOP_IDS.find(shop => {
+  const at = shopkeeperSpot(shop);
+  return !!at && shopkeeperFaced(at, game.player.pos, game.player.heading) && shopkeeperInSight(world, at, game.player.pos);
+}) ?? null;
 
 let portraits: ReturnType<typeof renderHeroPortraits> | undefined;
 const heroPortrait = (id: HeroId): string => {
@@ -990,6 +1033,10 @@ const entityAt = (clientX: number, clientY: number): { type: EntityType; id: num
   if (wizardPickable) boxes.push({ ...activeWizard.box(), type: 'wizard' });
   // The arch likewise: only within the range where a wall in front of it would be seen.
   if (archCell && Math.hypot(archCell[0] - cam.x, archCell[2] - cam.z) <= PICK_RANGE - 4) boxes.push(...arch.boxes());
+  for (const shop of SHOP_IDS) {
+    const at = shopkeeperSpot(shop);
+    if (at && Math.hypot(at.x - cam.x, at.z - cam.z) <= PICK_RANGE - 4) boxes.push(shopkeeperBox(shop, at));
+  }
   const hit = pickEntityAlongRay(r.origin, r.dir, boxes, r.t);
   if (hit || !wizardPickable) return hit;
   const rect = canvas.getBoundingClientRect();
@@ -1037,6 +1084,8 @@ function handleGesture(events: GestureEvent[]): void {
           ? { id: b.id, dist: weaponDistance(pf, b), cell: [Math.floor(b.x), b.y, Math.floor(b.z)] as Cell, position: b }
           : null;
         archWalk.cancel(); // whatever he taps now is what he wants
+        const shopId = tappedOn?.type === 'shop' ? SHOP_IDS[tappedOn.id] : undefined;
+        const shopAt = shopId && shopkeeperModel(shopId)?.position;
         game.applyIntent(resolveTap(
           scene.pick(ev.x, ev.y), game.effectiveSelected(), game.player.feetCell(), world, occupied(),
           {
@@ -1047,6 +1096,7 @@ function handleGesture(events: GestureEvent[]): void {
               ? { id: animal.id, dist: Math.hypot(animal.x - pf.x, animal.z - pf.z), cell: [Math.floor(animal.x), animal.y, Math.floor(animal.z)] }
               : null,
             archHit: tappedOn?.type === 'arch',
+            shopHit: shopId && shopAt ? shopkeeperHit(shopId, shopAt, pf) : null,
             wizardHit: tappedOn?.type === 'wizard' && ws
               ? { dist: Math.max(Math.hypot(ws[0] + 0.5 - pf.x, ws[2] + 0.5 - pf.z), Math.abs(ws[1] - pf.y) > 1.5 ? WIZARD_REACH + 1 : 0), cell: ws }
               : null,
@@ -1197,7 +1247,7 @@ const isHintKey = (k: LineKey): k is HintKey => (HINT_ORDER as readonly string[]
 let hintClock = 0;
 let reactionsWarmed = false;
 const REACTION_KEYS: readonly LineKey[] = [
-  'harvested', 'ateApple', 'ateCarrot', 'atePotato', 'drankMilk', 'fedAnimal', 'animalFull', 'petAnimal', 'gotEgg', 'gotMilk', 'gotWool',
+  'harvested', 'ateApple', 'ateCarrot', 'atePotato', 'drankMilk', 'ateBread', 'ateCake', 'ateBiscuit', 'fedAnimal', 'animalFull', 'petAnimal', 'gotEgg', 'gotMilk', 'gotWool',
   'plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch',
   'cheerHalf', 'cheeredUp', 'grumpGift', 'friendHelps',
 ];
@@ -1265,6 +1315,7 @@ function updateVillage(dt: number): void {
   }
   updateUnderground(dt, cell, leadPaused(paused, breakOpen));
   if (paused) return;
+  shopGift.tick(dt);
   const locked = isAudioLocked();
   if (sky && !locked && !townSaid && !townWarmed) {
     townWarmed = true;
@@ -1371,6 +1422,22 @@ function updateVillage(dt: number): void {
         renderHud();
         saveNow();
       }
+    }
+    // A shopkeeper's hello: Bramble's gift if he is stuck, else (once) the news that there is a shop.
+    const shop = SHOP_IDS.find(s => s === hello);
+    const newsHint = shop === 'bramble' ? 'bakeryShop' : 'blockShop';
+    if (shop === 'bramble' && shopGift.claim(game.inventory)) {
+      text = SHOP_GIFT_LINE;
+      icon = ItemId.Coin;
+      word = undefined;
+      sfx.gift();
+      renderHud();
+      saveNow();
+    } else if (shop && !hasHint(flags, newsHint)) {
+      text = SHOP_LINES[shop].news;
+      icon = ItemId.Coin;
+      addHint(flags, newsHint);
+      saveNow();
     }
     lastHello[hello] = text;
     currentHello = { text, speaker: def.speaker };
@@ -1863,6 +1930,17 @@ if (debugOn) {
       },
       entityAt: (x: number, y: number) => entityAt(x, y),
     }),
+    shop: () => ({
+      open: (shop: ShopId) => openShop(shop),
+      isOpen: shopScreen.isOpen,
+      which: shopScreen.shop,
+      side: shopScreen.currentSide,
+      screenOf: (shop: ShopId) => {
+        const at = shopkeeperModel(shop)?.position;
+        return at ? scene.screenOf(at.x, at.y + 1, at.z) : null;
+      },
+      position: (shop: ShopId) => { const at = shopkeeperModel(shop)?.position; return at ? { x: at.x, y: at.y, z: at.z } : null; },
+    }),
     giveGem: (n: number) => { game.inventory.add(ItemId.Gem, n); renderHud(); return game.inventory.count(ItemId.Gem); },
     horizon: () => ({ ...scene.horizonStats(), tower: tower.beacon }),
     setHorizon: (on: boolean) => scene.setHorizonEnabled(on),
@@ -1965,6 +2043,9 @@ function frame(now: number): void {
   } else if (wizardScreen.isOpen) {
     game.player.setStick(0, 0);
     wizardScreen.padInput(stick, pressed);
+  } else if (shopScreen.isOpen) {
+    game.player.setStick(0, 0);
+    shopScreen.padInput(stick, pressed);
   } else if (craftScreen.isOpen) {
     game.player.setStick(0, 0);
     craftScreen.padInput(stick, pressed);

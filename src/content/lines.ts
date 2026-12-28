@@ -29,6 +29,9 @@ export type LineKey =
   | 'ateCarrot'
   | 'atePotato'
   | 'drankMilk'
+  | 'ateBread'
+  | 'ateCake'
+  | 'ateBiscuit'
   | 'holdOutFood'
   | 'fedAnimal'
   | 'animalFull'
@@ -254,6 +257,24 @@ export const LINES: Record<LineKey, string[]> = {
     'A lovely drink of milk!',
     'Milk is good for you.',
     'Milk from the cow. How lovely!',
+  ],
+  ateBread: [
+    'That bread was lovely and soft!',
+    'Lovely bread! Thank you for sharing.',
+    'Fresh bread is so tasty!',
+    'What a good bit of bread!',
+  ],
+  ateCake: [
+    'Cake! What a lovely treat!',
+    'That cake looked very tasty!',
+    'A slice of cake, how lovely!',
+    'What a sweet treat that was!',
+  ],
+  ateBiscuit: [
+    'That was a crunchy biscuit!',
+    'Crunch! What a good biscuit!',
+    'A biscuit is a lovely little treat!',
+    'That biscuit went down well!',
   ],
   holdOutFood: [
     'Pick some food and go near the animals.',
@@ -502,6 +523,9 @@ export const LINE_ICONS: Record<LineKey, string> = {
   ateCarrot: '🥕',
   atePotato: '🥔',
   drankMilk: '🥛',
+  ateBread: '🍞',
+  ateCake: '🍰',
+  ateBiscuit: '🍪',
   holdOutFood: '🐔',
   fedAnimal: '💛',
   animalFull: '😴',

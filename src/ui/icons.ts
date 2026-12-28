@@ -118,6 +118,26 @@ export const itemIcons: Record<ItemId, string> = {
     line('M7 22Q37 23 46 48M12 15Q43 17 51 40M21 9Q44 12 53 30M6 38Q12 30 22 25M11 47Q19 35 32 31M19 52Q27 42 39 38M29 55Q35 48 44 44') +
     line('M15 20L21 21M13 38L17 35', '#ffe6ea'),
   ),
+  [ItemId.Bread]: svg(
+    path('#d98e45', 'M8 30C4 14 18 10 32 10S60 14 56 30L53 33V52Q53 56 48 56H16Q11 56 11 52V33Z') +
+    path('#f3c27a', 'M16 34H48V51H16Z') +
+    line('M20 18L24 26M31 17L35 26M42 18L46 25', '#ffdfa3', 4),
+  ),
+  [ItemId.Cake]: svg(
+    path('#f3c27a', 'M9 32H55V54Q55 58 51 58H13Q9 58 9 54Z') + line('M11 45H53', coral, 5) +
+    path('#ffd1dc', 'M9 24Q9 20 14 20H50Q55 20 55 24V33Q50 40 45 33Q39 40 32 33Q25 40 19 33Q14 40 9 33Z') +
+    path(coral, 'M32 7C24 7 24 20 32 20S40 7 32 7Z') + line('M32 8Q33 4 37 3', ink, 3),
+  ),
+  [ItemId.Biscuit]: svg(
+    '<circle cx="32" cy="32" r="25" fill="#e9b266"/>' +
+    dot(23, 22, 4, '#7a4a2a') + dot(41, 25, 4.5, '#7a4a2a') + dot(29, 39, 4.5, '#7a4a2a') + dot(43, 43, 3.5, '#7a4a2a') +
+    dot(18, 36, 3, '#7a4a2a') + line('M16 22Q20 14 29 12', '#ffdfa3', 4),
+  ),
+  [ItemId.Coin]: svg(
+    `<circle cx="32" cy="32" r="26" fill="${gold}"/>` +
+    '<circle cx="32" cy="32" r="18" fill="#ffdf7e" stroke="#c98a1c"/>' +
+    path(gold, 'M32 20L36 28L45 29L38 35L40 44L32 39L24 44L26 35L19 29L28 28Z') + shine(17, 18),
+  ),
   [ItemId.BubbleBlaster]: svg(
     path('#bda0ef', 'M12 30L34 23L41 40L26 44L23 57H9L14 43Q3 38 12 30Z') +
     path(aqua, 'M29 21L38 17L49 41L39 45Z') + dot(19, 35, 4, gold) +

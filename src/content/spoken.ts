@@ -3,6 +3,7 @@ import { DINO_NUMBER_MAX, FOSSIL_LINES, dinoPhraseTexts } from './dinoWords.ts';
 import { factLines } from './facts.ts';
 import { LINES } from './lines.ts';
 import { NEWS } from './news.ts';
+import { shopTexts } from './shopWords.ts';
 import { FERN_LINES, TOWNSFOLK, VILLAGERS, VILLAGER_LINES } from './villagers.ts';
 import { WIZARD_LINES, numberQuestionPart, wizardPartTexts, wizardQuestionTexts } from './wizard.ts';
 
@@ -15,6 +16,7 @@ export function spokenLines(): Record<string, string[]> {
   for (const v of [...VILLAGERS, ...TOWNSFOLK]) {
     const own = [...(out[v.speaker] ?? []), ...VILLAGER_LINES[v.id]];
     if (v.id === 'fern') own.push(...FERN_LINES.seedGift, ...FERN_LINES.moreSeeds);
+    if (v.id === 'bramble' || v.id === 'pebble') own.push(...shopTexts(v.id));
     out[v.speaker] = [...new Set(own)];
   }
   // Orlo the wizard: his lines and the fragments his counting sentences are stitched from.

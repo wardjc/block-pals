@@ -6,7 +6,7 @@ const ids = Object.values(ItemId).filter((v): v is ItemId => typeof v === 'numbe
 
 describe('items', () => {
   test('item ids are stable', () => {
-    expect(ids).toEqual([100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 120, 121, 122, 123]);
+    expect(ids).toEqual([100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 120, 121, 122, 123, 124]);
     expect(ItemId.WheatSeed).toBe(100);
     expect(ItemId.CarrotSeed).toBe(101);
     expect(ItemId.PotatoSeed).toBe(102);
@@ -19,6 +19,7 @@ describe('items', () => {
     expect(ItemId.Milk).toBe(109);
     expect(ItemId.Wool).toBe(110);
     expect(ItemId.Gem).toBe(123); // the caves step (one stack with the grumps' gems)
+    expect([ItemId.Bread, ItemId.Cake, ItemId.Biscuit, ItemId.Coin]).toEqual([111, 112, 113, 124]);
     expect(Math.min(...ids)).toBeGreaterThanOrEqual(100);
   });
 
@@ -37,9 +38,9 @@ describe('items', () => {
     }
   });
 
-  test('edible set is apple, carrot, potato, milk', () => {
+  test('edible set is apple, carrot, potato, milk and the baked foods', () => {
     const edible = ids.filter(id => ITEMS[id].edible);
-    expect(edible).toEqual([ItemId.Apple, ItemId.Carrot, ItemId.Potato, ItemId.Milk]);
+    expect(edible).toEqual([ItemId.Apple, ItemId.Carrot, ItemId.Potato, ItemId.Milk, ItemId.Bread, ItemId.Cake, ItemId.Biscuit]);
   });
 
   test('FEEDS is exactly apple, carrot, potato, wheat and every animal kind gives a registered item', () => {
@@ -59,7 +60,7 @@ describe('items', () => {
   test('isItemId and isStackId', () => {
     expect(isItemId(100)).toBe(true);
     expect(isItemId(110)).toBe(true);
-    expect(isItemId(111)).toBe(false);
+    expect(isItemId(114)).toBe(false);
     expect(isItemId(5)).toBe(false);
     expect(isItemId(1.5)).toBe(false);
     expect(isStackId(BlockId.Wood)).toBe(true);
