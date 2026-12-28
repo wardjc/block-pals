@@ -52,6 +52,15 @@ async function reloadTwiceNoShift(page: Page): Promise<void> {
 test.describe('old saves move into the big world', () => {
   test('the v2 extremes: every edit, the player, crops, trees and animals at +48; the v2 key untouched and backed up; no second shift', async ({ page }) => {
     test.setTimeout(180_000);
+    // Keep the migration's own write: a later autosave may already hold a crop grown one stage on.
+    await page.addInitScript(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string): void {
+        const w = window as unknown as { __firstV3?: string };
+        if (key === 'blockpals.save.v3') w.__firstV3 ??= value;
+        set.call(this, key, value);
+      };
+    });
     const raw = fixture('v2-extremes.json');
     const v2 = JSON.parse(raw) as { edits: Edit[]; player: { x: number; y: number; z: number }; crops: number[][]; trees: number[][]; animals: number[][] };
     await load(page, 'blockpals.save.v2', raw);
@@ -60,7 +69,9 @@ test.describe('old saves move into the big world', () => {
     expect(k.v2).toBe(raw);
     expect(k.v2backup).toBe(raw);
     expect(k.v1).toBeNull();
-    const v3 = JSON.parse(k.v3!) as { version: number; origin: number[]; migratedFrom?: number; edits: Edit[]; player: { x: number; y: number; z: number }; crops: number[][]; trees: number[][]; animals: number[][] };
+    const first = await page.evaluate(() => (window as unknown as { __firstV3?: string }).__firstV3);
+    expect(first).toBeDefined();
+    const v3 = JSON.parse(first!) as { version: number; origin: number[]; migratedFrom?: number; edits: Edit[]; player: { x: number; y: number; z: number }; crops: number[][]; trees: number[][]; animals: number[][] };
     expect(v3.version).toBe(3);
     expect(v3.origin).toEqual([48, 48, 48]);
     // The migration's own write: everything at +48 exactly.

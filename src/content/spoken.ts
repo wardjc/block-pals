@@ -1,5 +1,6 @@
 import { factLines } from './facts.ts';
 import { LINES } from './lines.ts';
+import { NEWS } from './news.ts';
 import { FERN_LINES, TOWNSFOLK, VILLAGERS, VILLAGER_LINES } from './villagers.ts';
 import { WIZARD_LINES, wizardPartTexts, wizardQuestionTexts } from './wizard.ts';
 
@@ -8,7 +9,7 @@ import { WIZARD_LINES, wizardPartTexts, wizardQuestionTexts } from './wizard.ts'
  * The voice exporter and the clip tests both read this, so a new line cannot be forgotten.
  */
 export function spokenLines(): Record<string, string[]> {
-  const out: Record<string, string[]> = { pip: [...new Set([...Object.values(LINES).flat(), ...factLines()])] };
+  const out: Record<string, string[]> = { pip: [...new Set([...Object.values(LINES).flat(), ...factLines(), ...NEWS.map(n => n.line)])] };
   for (const v of [...VILLAGERS, ...TOWNSFOLK]) {
     const own = [...(out[v.speaker] ?? []), ...VILLAGER_LINES[v.id]];
     if (v.id === 'fern') own.push(...FERN_LINES.seedGift, ...FERN_LINES.moreSeeds);
