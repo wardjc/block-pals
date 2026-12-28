@@ -87,7 +87,7 @@ export class Overhead {
   /** `at` is followed, so the picture stays with someone who is walking. */
   update(dt: number): void {
     for (const [key, s] of this.sprites) {
-      s.sprite.position.set(s.at.x, s.at.y + 2.45 + (key.endsWith('wave') ? 0.45 : 0), s.at.z);
+      s.sprite.position.set(s.at.x, s.at.y + 2.85 + (key.endsWith('wave') ? 0.45 : 0), s.at.z);
       if ((s.left -= dt) <= 0) this.drop(key);
     }
   }

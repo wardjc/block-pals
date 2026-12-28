@@ -105,8 +105,11 @@ test('screenshots: Willow, her cat, and the card on a small screen', async ({ pa
   }, cat);
   const at = { x: cat[0] + 0.5, y: cat[1], z: cat[2] + 0.5 };
   await frames(page, 20);
-  const p = await lookAt(page, { ...at, y: at.y - 0.5 }, 0.5);
+  await lookAt(page, at, 0.6);
+  await page.evaluate(() => { const d = window.__debug as unknown as FriendDbg; const c = d.camera(); d.setCamera(c.yaw + 0.7, 0.6); });
+  await frames(page, 30);
   await shot(page, 'cat-waiting-1200x750');
+  const p = await lookAt(page, { ...at, y: at.y - 0.5 }, 0.5);
   await page.touchscreen.tap(p.x, p.y);
   await expect.poll(() => page.evaluate(() => (window.__debug as unknown as FriendDbg).friendship().cat)).toBeNull();
   await goInto(page, 'granny');

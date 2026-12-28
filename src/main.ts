@@ -835,7 +835,7 @@ const villagerCard = new VillagerCard(document.getElementById('ui')!, {
     folkPortraits ??= renderPortraits(scene.renderer, VILLAGERS.map(v => [v.id, () => {
       const stand = new THREE.Group();
       stand.add(makeVillagerModel(v.id));
-      stand.scale.setScalar(0.85); // room for Bramble's tall hat
+      stand.scale.setScalar(0.8); // room for Bramble's tall hat
       return stand;
     }] as const));
     return folkPortraits.get(who)!;

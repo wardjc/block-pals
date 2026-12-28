@@ -1475,9 +1475,4 @@ img.job-thing, img.vcard-pic { image-rendering: pixelated; }
 .job-badge .job-thing { width: 46px; height: 46px; }
 .job-badge .job-verb > svg { width: 26px; height: 26px; }
 .job-badge.ready { border-color: #2f8a49; background: #e3f8e6; }
-@media (max-width: 400px) {
-  /* The close button keeps its own corner: the portrait moves left of it. */
-  .vcard-head { align-self: flex-start; margin-left: 40px; }
-  .vcard-hearts { margin-left: -20px; }
-  .vcard-job .vcard-what { padding: 6px; gap: 4px; }
-}
+.vcard .vcard-job .vcard-what { max-width: 100%; }

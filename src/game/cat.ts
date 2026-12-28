@@ -15,6 +15,9 @@ export function catCanSit(world: World, [x, y, z]: Cell): boolean {
   return true;
 }
 
+const inTheOpen = (world: World, [x, y, z]: Cell): boolean =>
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => Math.abs(world.topSolidY(x + dx, z + dz) + 1 - y) <= 1);
+
 /**
  * A spot for the cat: outside every house, within CAT_RANGE of Willow's, on the surface and walkable
  * from her door. Null when he has built all the way round.
@@ -26,7 +29,8 @@ export function catSpot(world: World, house: Rect, door: Cell, others: readonly 
     const d = distance(house, x, z);
     if (d < CLOSEST || d > CAT_RANGE || others.some(r => distance(r, x, z) < 1)) continue;
     const cell: Cell = [x, world.topSolidY(x, z) + 1, z];
-    if (Math.abs(cell[1] - door[1]) > 4 || !catCanSit(world, cell)) continue;
+    // Never down a cave ramp or a pit: about the level of her door, with no walls of ground round her.
+    if (cell[1] < door[1] - 1 || cell[1] > door[1] + 4 || !catCanSit(world, cell) || !inTheOpen(world, cell)) continue;
     if (findPath(world, door, cell, SEARCH_NODES)) return cell;
   }
   return null;
