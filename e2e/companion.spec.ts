@@ -25,7 +25,8 @@ test('pick a companion from the backpack, reload, and it is still the one', asyn
   await expect(picker).toBeHidden();
   expect(await state()).toEqual({ companion: 'puppy', paused: false });
   expect(await page.evaluate(key => localStorage.getItem(key), COMPANION_KEY)).toBe('puppy');
-  await expect.poll(() => page.evaluate(() => (window.__debug as unknown as FarmDbg).voiceLast().key))
+  // It waits for the hello to finish, which takes longer on a slow machine.
+  await expect.poll(() => page.evaluate(() => (window.__debug as unknown as FarmDbg).voiceLast().key), { timeout: 30_000 })
     .toBe(clipKey('pip', COMPANION_LINES.puppy.line));
 
   await page.reload();

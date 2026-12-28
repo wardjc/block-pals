@@ -7,7 +7,8 @@ export type CompanionId = typeof COMPANION_IDS[number];
 type Animal = Exclude<CompanionId, 'pip'>;
 type Part = THREE.BufferGeometry[];
 
-const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+// Dimmed a little: these pale coats would otherwise burn out to white in the outdoor sun.
+const material = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xcfcfcf });
 const sides = [-1, 1];
 const milk = 0xfffaf1;
 const cocoa = 0x392636;
