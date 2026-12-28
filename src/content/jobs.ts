@@ -1,5 +1,6 @@
 import { BlockId } from '../core/blocks';
 import { ItemId, type StackId } from '../core/items';
+import { JOB_LINES } from './friendWords.ts';
 import type { HomeVillagerId } from './villagers.ts';
 
 /**
@@ -17,22 +18,22 @@ export interface JobDef {
 
 export const JOBS: Record<HomeVillagerId, readonly JobDef[]> = {
   bramble: [
-    { kind: 'bring', id: ItemId.Wheat, n: 3, say: 'Could you bring me three wheat, please?' },
-    { kind: 'bring', id: ItemId.Egg, n: 2, say: 'Could you bring me two eggs, please?' },
-    { kind: 'bring', id: ItemId.Milk, n: 2, say: 'Could you bring me two milks, please?' },
+    { kind: 'bring', id: ItemId.Wheat, n: 3, say: JOB_LINES.bramble[0] },
+    { kind: 'bring', id: ItemId.Egg, n: 2, say: JOB_LINES.bramble[1] },
+    { kind: 'bring', id: ItemId.Milk, n: 2, say: JOB_LINES.bramble[2] },
   ],
   pebble: [
-    { kind: 'bring', id: BlockId.Stone, n: 5, say: 'Could you bring five stone blocks, friend?' },
-    { kind: 'bring', id: BlockId.Sand, n: 3, say: 'Could you bring three sand blocks, friend?' },
+    { kind: 'bring', id: BlockId.Stone, n: 5, say: JOB_LINES.pebble[0] },
+    { kind: 'bring', id: BlockId.Sand, n: 3, say: JOB_LINES.pebble[1] },
   ],
   fern: [
-    { kind: 'plant', id: ItemId.WheatSeed, n: 3, say: 'Could you plant three seeds for me?' },
-    { kind: 'pick', id: ItemId.Carrot, n: 3, say: 'Could you pick three carrots for me?' },
-    { kind: 'feed', n: 2, say: 'Could you feed two animals for me?' },
+    { kind: 'plant', id: ItemId.WheatSeed, n: 3, say: JOB_LINES.fern[0] },
+    { kind: 'pick', id: ItemId.Carrot, n: 3, say: JOB_LINES.fern[1] },
+    { kind: 'feed', n: 2, say: JOB_LINES.fern[2] },
   ],
   willow: [
-    { kind: 'bring', id: ItemId.Wool, n: 1, say: 'Could you bring me one wool, dear?' },
-    { kind: 'cat', n: 1, say: 'My cat has wandered off. Can you find her?' },
-    { kind: 'bring', id: ItemId.Apple, n: 1, say: 'Could you bring me one apple, dear?' },
+    { kind: 'bring', id: ItemId.Wool, n: 1, say: JOB_LINES.willow[0] },
+    { kind: 'cat', n: 1, say: JOB_LINES.willow[1] },
+    { kind: 'bring', id: ItemId.Apple, n: 1, say: JOB_LINES.willow[2] },
   ],
 };
