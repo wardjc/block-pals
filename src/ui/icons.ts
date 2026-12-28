@@ -147,6 +147,19 @@ export const itemIcons: Record<ItemId, string> = {
     dot(23, 22, 4, '#7a4a2a') + dot(41, 25, 4.5, '#7a4a2a') + dot(29, 39, 4.5, '#7a4a2a') + dot(43, 43, 3.5, '#7a4a2a') +
     dot(18, 36, 3, '#7a4a2a') + line('M16 22Q20 14 29 12', '#ffdfa3', 4),
   ),
+  [ItemId.Bucket]: svg(
+    line('M13 24C13 2 51 2 51 24', '#8d97ab', 5) +
+    path('#c9d2e3', 'M9 22H55L49 56Q48 60 43 60H21Q16 60 15 56Z') +
+    path('#8d97ab', 'M9 22Q9 14 32 14Q55 14 55 22Q55 30 32 30Q9 30 9 22Z') + line('M17 36L20 52', 'white', 4) +
+    line('M14 46Q32 52 50 46', '#8d97ab'),
+  ),
+  [ItemId.FullBucket]: svg(
+    line('M13 24C13 2 51 2 51 24', '#8d97ab', 5) +
+    path('#c9d2e3', 'M9 22H55L49 56Q48 60 43 60H21Q16 60 15 56Z') +
+    path('#4cc3f7', 'M9 22Q9 14 32 14Q55 14 55 22Q55 30 32 30Q9 30 9 22Z') + line('M19 21Q24 18 30 19', 'white', 3) +
+    line('M14 46Q32 52 50 46', '#8d97ab') +
+    path('#4cc3f7', 'M32 32C32 32 23 42 23 47C23 59 41 59 41 47C41 42 32 32 32 32Z') + shine(30, 46),
+  ),
   [ItemId.Coin]: svg(
     `<circle cx="32" cy="32" r="26" fill="${gold}"/>` +
     '<circle cx="32" cy="32" r="18" fill="#ffdf7e" stroke="#c98a1c"/>' +

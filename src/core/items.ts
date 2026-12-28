@@ -31,6 +31,9 @@ export enum ItemId {
   Gem = 123,
   /** Shop money: an ordinary bag item. Only a purchase takes it; never placed, eaten, fed or planted. */
   Coin = 124,
+  /** The bucket, empty and full: one thing with two faces (see bucket.ts). Never used up, sold, eaten, fed or placed. */
+  Bucket = 125,
+  FullBucket = 126,
 }
 
 /** A bag stack: a block or an item. */
@@ -76,6 +79,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   [ItemId.WaterSquirter]: weapon(ItemId.WaterSquirter, 'water squirter', '💦', 'water'),
   [ItemId.Gem]: def(ItemId.Gem, 'gem', '💎', 'gift', false),
   [ItemId.Coin]: def(ItemId.Coin, 'coin', '🪙', 'gift', false),
+  [ItemId.Bucket]: def(ItemId.Bucket, 'bucket', '🪣', 'tool', false),
+  [ItemId.FullBucket]: def(ItemId.FullBucket, 'full bucket', '💧', 'tool', false),
 };
 
 export const isItemId = (n: number): n is ItemId => Number.isInteger(n) && Object.hasOwn(ITEMS, n);

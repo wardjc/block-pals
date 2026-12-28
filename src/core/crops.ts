@@ -51,9 +51,11 @@ export function cue(stage: number): 'water' | 'sun' | 'both' {
   return stage <= 0 ? 'water' : stage === 1 ? 'sun' : 'both';
 }
 
-/** How fast a plant grows here. 1 today; the water step may return more near water. */
-export function growthRateAt(_world: World, _cell: Cell): number {
-  return 1;
+/** Half as fast again beside a spring or its stream. It never dries out: without water, the ordinary speed. */
+export const WATERED_RATE = 1.5;
+
+export function growthRateAt(_world: World, cell: Cell, water?: { watered(cell: Cell): boolean } | null): number {
+  return water?.watered(cell) ? WATERED_RATE : 1;
 }
 
 const SOIL = new Set<BlockId>([BlockId.Grass, BlockId.Dirt, BlockId.Farmland]);
