@@ -150,7 +150,7 @@ function stampHome(world: World, site: Site): Pick<FossilIsle, 'home' | 'wizardS
   const at = (u: number, v: number, h = 0): Cell3 => [cx + dz * u - dx * v, y + h, cz + dx * u - dz * v];
   const set = (u: number, v: number, h: number, id: BlockId): void => world.set(...at(u, v, h), id);
 
-  // A hollow rock shell with clipped corners and a stepped dome. Glass lights both sides of the room.
+  // A hollow pale rock shell, a fossil here and there, with clipped corners and a stepped dome. Glass lights both sides of the room.
   for (let v = -5; v <= -1; v++) {
     for (let u = -3; u <= 3; u++) {
       const side = Math.abs(u) === 3;
@@ -165,7 +165,8 @@ function stampHome(world: World, site: Site): Pick<FossilIsle, 'home' | 'wizardS
         const window = side && v === -3 && (h === 1 || h === 2);
         const lamp = Math.abs(u) === 1 && v === -3 && h === 3;
         const lintel = v === -1 && (u === -1 || u === 0);
-        set(u, v, h, lamp ? BlockId.Lamp : window ? BlockId.Glass : lintel ? BlockId.DoorFrame : BlockId.FossilStone);
+        set(u, v, h, lamp ? BlockId.Lamp : window ? BlockId.Glass : lintel ? BlockId.DoorFrame
+          : (u + 2 * v + 3 * h) % 5 === 0 ? BlockId.FossilStone : BlockId.PathStone);
       }
     }
   }

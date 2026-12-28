@@ -1,13 +1,16 @@
 import { levelFor, makeTrackPuzzle, type NumberPuzzle, type Puzzle, type PuzzleTrack, type Sym, type Thing } from '../core/puzzles';
 import { ItemId } from '../core/items';
+import { BLOCKS, type BlockId } from '../core/blocks';
+import { BONES_PER_SKELETON, SKELETONS } from '../core/dino';
 import { CHOOSE_GAME, questionParts, type WizardKey } from '../content/wizard';
 import type { Picture } from '../content/wizardWords';
 import type { Action } from '../input/mapping';
 import { createDebouncer } from '../input/tap';
 import { PuzzleSession, type HintLevel } from '../game/puzzleSession';
 import {
-  WIZARD_STOCK, buy, canBuy, claimGift, puzzleReward, recordSolve, trackClean, type Bag, type WizardStock, type WizardState,
+  WIZARD_STOCK, buy, canBuy, claimGift, dinoReward, puzzleReward, recordSolve, trackClean, type Bag, type DinoReward, type WizardStock, type WizardState,
 } from '../game/wizardTrade';
+import { dinosaurPrompt, coinCards } from './dinoPuzzle';
 import { itemIcons } from './icons';
 import { svgPicture } from './picture';
 
@@ -59,7 +62,8 @@ export interface WizardDeps {
   /** Clock in ms (debounce); injectable for tests. */
   now?: () => number;
   /** The wizard hops. */
-  celebrate(): void;
+  celebrate(complete?: boolean): void;
+  fossil?: { portrait(): string; bonesChanged(): void; stop(): void };
   /** Pauses the game while open. */
   onOpenChange(open: boolean): void;
   sfx?: { tap(): void; gift(): void; nudge(): void; solved(): void };
@@ -125,6 +129,8 @@ export class WizardScreen {
   private openedAt = -Infinity;
   private readonly allow = createDebouncer(150);
   private readonly stock: WizardStock;
+  private readonly portrait = el('img', 'wiz-fossil-portrait');
+  private prize: DinoReward | null = null;
 
   constructor(host: HTMLElement, private readonly deps: WizardDeps) {
     this.stock = deps.stock ?? WIZARD_STOCK;
@@ -141,8 +147,14 @@ export class WizardScreen {
       if (this.now() - this.openedAt < GHOST_CLICK_MS) { e.stopPropagation(); e.preventDefault(); }
     }, true);
     const head = el('div', 'wiz-head');
-    const orlo = button('wiz-orlo', '🧙', 'Orlo');
-    orlo.appendChild(el('span', 'wiz-glim', '✨'));
+    const fossil = deps.fossil;
+    const orlo = button('wiz-orlo', fossil ? undefined : '🧙', fossil ? 'Professor Fossil' : 'Orlo');
+    if (fossil) {
+      this.root.classList.add('fossil-screen');
+      this.portrait.alt = '';
+      this.portrait.draggable = false;
+      orlo.appendChild(this.portrait);
+    } else orlo.appendChild(el('span', 'wiz-glim', '✨'));
     orlo.addEventListener('click', () => this.repeat());
     const speak = button('wiz-speak', '🔊', 'Hear again');
     speak.addEventListener('click', () => this.repeat());
@@ -153,7 +165,8 @@ export class WizardScreen {
     this.tradeTab.dataset.tab = 'trade';
     this.puzzleTab.dataset.tab = 'puzzle';
     this.tabs.append(this.tradeTab, this.puzzleTab);
-    head.append(orlo, this.tabs, speak, this.switchDoor, this.gems);
+    if (fossil) head.append(orlo, speak);
+    else head.append(orlo, this.tabs, speak, this.switchDoor, this.gems);
     const close = button('wiz-close', '✖', 'Close');
     close.addEventListener('click', () => this.close());
     this.root.append(head, this.body, close);
@@ -177,7 +190,11 @@ export class WizardScreen {
     this.deps.onOpenChange(true);
     // The gift is the first thing he sees; with no gem (and the gift had) the puzzles are more use.
     const s = this.deps.state();
-    this.tab(s.gift && this.gemCount() === 0 ? 'puzzle' : 'trade', true);
+    if (this.deps.fossil) {
+      if (!this.portrait.src) this.portrait.src = this.deps.fossil.portrait();
+      this.track = 'dino';
+      this.tab('puzzle', true);
+    } else this.tab(s.gift && this.gemCount() === 0 ? 'puzzle' : 'trade', true);
     this.root.focus();
   }
 
@@ -189,11 +206,14 @@ export class WizardScreen {
     this.track = null;
     this.sessionNow = null;
     this.nextIn = 0;
-    this.deps.speak.line('bye');
+    this.prize = null;
+    if (this.deps.fossil) this.deps.fossil.stop();
+    else this.deps.speak.line('bye');
     this.deps.onOpenChange(false);
   }
 
   tab(t: Tab, force = false): void {
+    if (this.deps.fossil && t === 'trade') return;
     if (!this.open_ || (!force && t === this.tab_ && (t === 'trade' || this.sessionNow))) return;
     this.tab_ = t;
     this.focus = 0;
@@ -224,10 +244,10 @@ export class WizardScreen {
     }
     const s = this.sessionNow;
     if (!s || s.solved) return;
-    const before = `${s.hint()}:${s.faded.size}`;
+    const hint = s.hint(), faded = s.faded.size;
     s.update(dt);
     // Redrawn only when something shows differently (a rebuild under his finger would lose the tap).
-    if (s.solved || `${s.hint()}:${s.faded.size}` !== before) this.afterMove();
+    if (s.solved || s.hint() !== hint || s.faded.size !== faded) this.afterMove();
   }
 
   // ---- trade ----
@@ -303,6 +323,7 @@ export class WizardScreen {
   // ---- puzzles ----
 
   private showDoors(): void {
+    if (this.deps.fossil) return;
     this.sessionNow = null;
     this.nextIn = 0;
     this.track = null;
@@ -344,6 +365,7 @@ export class WizardScreen {
       this.puzzleTab.classList.add('on');
     }
     this.nextIn = 0;
+    this.prize = null;
     const track = this.track ??= 'everyday';
     const recent = this.recent[track];
     recent.unshift(p);
@@ -421,12 +443,17 @@ export class WizardScreen {
 
   private solved(s: PuzzleSession): void {
     if (this.nextIn > 0) return;
+    this.nextIn = NEXT_PUZZLE_SECONDS;
     const w = this.deps.state();
     const track = this.track ?? 'everyday';
     recordSolve(w, s, track);
-    const reward = puzzleReward(this.deps.inventory, this.stock, track, w);
+    const prize = this.prize = track === 'dino' ? dinoReward(this.deps.inventory, w, this.stock) : null;
+    const reward = prize ? prize.block : puzzleReward(this.deps.inventory, this.stock, track, w);
+    const complete = prize?.bone != null && prize.bone % BONES_PER_SKELETON === 0;
     this.deps.save();
-    this.deps.celebrate();
+    if (prize?.bone != null) this.deps.fossil?.bonesChanged();
+    if (complete) this.nextIn += 1;
+    this.deps.celebrate(complete);
     this.deps.sfx?.solved();
     this.deps.speak.line(s.helped ? 'helped' : 'solved');
     this.render();
@@ -434,7 +461,27 @@ export class WizardScreen {
     void this.body.offsetWidth;
     this.body.classList.add('sparkle');
     if (reward) this.gotBlock(reward.kind, this.body.querySelector<HTMLElement>('.wiz-puzzle') ?? undefined);
-    this.nextIn = NEXT_PUZZLE_SECONDS;
+  }
+
+  private renderPrize(prize: DinoReward): HTMLElement {
+    const row = el('div', 'wiz-dino-prize');
+    row.setAttribute('role', 'status');
+    if (prize.block) {
+      const { kind, n } = prize.block;
+      const img = el('img', 'wiz-dino-block');
+      img.src = this.deps.iconFor(kind);
+      img.alt = '';
+      row.append(img, el('span', '', `×${n} ${BLOCKS[kind as BlockId].name}`));
+    }
+    if (prize.bone !== null) {
+      const bone = prize.bone;
+      const skeleton = SKELETONS[Math.floor((bone - 1) / BONES_PER_SKELETON)];
+      const complete = bone % BONES_PER_SKELETON === 0;
+      const badge = el('span', 'wiz-dino-bone', complete ? `🦴 ${skeleton} complete! ✨` : `🦴 Bone for the ${skeleton}`);
+      badge.classList.toggle('complete', complete);
+      row.appendChild(badge);
+    }
+    return row;
   }
 
   private renderPuzzle(): void {
@@ -496,6 +543,7 @@ export class WizardScreen {
     } else {
       this.renderNewGame(card, s);
     }
+    if (this.prize?.block || this.prize?.bone != null) card.appendChild(this.renderPrize(this.prize));
     this.body.replaceChildren(card);
   }
 
@@ -519,11 +567,17 @@ export class WizardScreen {
     if (p.kind === 'count' || p.kind === 'match' || p.kind === 'pattern') return;
     card.classList.add('wiz-learning-game');
     const ask = button('wiz-ask', undefined, 'Hear the question');
-    if ('picture' in p && p.picture) ask.appendChild(this.wordPicture(p.picture));
-    if ('display' in p) ask.appendChild(el('span', 'wiz-question', p.display));
-    if (p.kind === 'spell') {
+    if (this.deps.fossil && 'display' in p) ask.setAttribute('aria-label', `Hear the question. ${p.display}`);
+    const picturePrompt = dinosaurPrompt(p);
+    if (picturePrompt) ask.appendChild(picturePrompt);
+    else {
+      if ('picture' in p && p.picture) ask.appendChild(this.wordPicture(p.picture));
+      if ('display' in p) ask.appendChild(el('span', 'wiz-question', p.display));
+    }
+    if (p.kind === 'spell' || p.kind === 'order') {
       const tiles = el('span', 'wiz-letter-slots');
-      for (let i = 0; i < p.word.length; i++) {
+      const length = p.kind === 'spell' ? p.word.length : p.words.length;
+      for (let i = 0; i < length; i++) {
         tiles.appendChild(el('span', 'wiz-letter-slot', p.options[s.letters[i]] ?? ''));
       }
       ask.appendChild(tiles);
@@ -532,8 +586,13 @@ export class WizardScreen {
     card.appendChild(ask);
     if ('counters' in p && p.counters) card.appendChild(this.counterButtons(s, p.counters));
     if ('groups' in p && p.groups) card.appendChild(this.objectGroups(p.groups));
-    const faces = p.options.map(option => {
+    const faces = p.options.map((option, i) => {
+      if (p.kind === 'coins') return coinCards(p.coins[i]);
       const face = el('span', 'wiz-answer');
+      if (p.kind === 'clock') {
+        const { hour, minute } = p.times[i];
+        face.appendChild(el('span', 'wiz-digital-time', `${hour}:${String(minute).padStart(2, '0')}`));
+      }
       if (typeof option === 'object') {
         if (option.picture) face.appendChild(this.wordPicture(option.picture));
         if (option.text) face.appendChild(el('span', 'wiz-answer-text', option.text));
@@ -599,7 +658,7 @@ export class WizardScreen {
     const keyboardTarget = focused instanceof HTMLElement && this.body.contains(focused)
       ? WizardScreen.keyOf(focused) : null;
     this.switchDoor.hidden = this.tab_ !== 'puzzle' || !this.sessionNow;
-    this.gems.replaceChildren(svgPicture(itemIcons[ItemId.Gem], 'wiz-gem'), el('span', 'wiz-digit', String(this.gemCount())));
+    if (!this.deps.fossil) this.gems.replaceChildren(svgPicture(itemIcons[ItemId.Gem], 'wiz-gem'), el('span', 'wiz-digit', String(this.gemCount())));
     this.body.classList.remove('sparkle');
     if (this.tab_ === 'trade') this.renderTrade();
     else this.renderPuzzle();

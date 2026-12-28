@@ -21,6 +21,7 @@ export interface DinoSumPuzzle extends Asked {
   answer: number;
   /** Story and share: the thing being counted. */
   picture?: Picture;
+  story?: { n: number; sign: '' | '+' | '−' }[];
   share?: { total: number; between: number };
   /** The unknown is one more weight on the right. */
   balance?: { left: number[]; right: number[] };
@@ -33,6 +34,7 @@ export interface ClockPuzzle extends Asked {
   kind: 'clock';
   speech: string[];
   clock: ClockTime;
+  times: ClockTime[];
   options: WordOption[];
   answer: number;
 }
@@ -90,16 +92,18 @@ function makeStory(level: number, rng: Rng): DinoSumPuzzle {
   const start = int(rng, 2, cap - 2);
   const gainFirst = level === 0 || (level !== 1 && pick(rng, [true, false]));
   let total = start;
+  const story: NonNullable<DinoSumPuzzle['story']> = [{ n: start, sign: '' }];
   const lines: Array<[[string, string], number]> = [[theme.start, start]];
   for (let i = 0; i < (level >= 4 ? 2 : 1); i++) {
     const step = storyStep(rng, total, cap, i === 0 ? gainFirst : pick(rng, [true, false]));
     total += step.gain ? step.n : -step.n;
+    story.push({ n: step.n, sign: step.gain ? '+' : '−' });
     lines.push([step.gain ? theme.gain : theme.lose, step.n]);
   }
   const display = `${lines.map(([[a, b], n]) => `${a} ${n} ${b}`).join(' ')} ${theme.ask}`;
   const speech = [...lines.flatMap(([[a, b], n]) => [a, n, b]), theme.ask];
   const picture = { image: theme.image, label: theme.start[1].replace('.', '') };
-  return { kind: 'story', level, display, speech, picture, ...numberCards(rng, total) };
+  return { kind: 'story', level, display, speech, picture, story, ...numberCards(rng, total) };
 }
 
 // ---- equal sharing: always exact ----
@@ -176,11 +180,10 @@ function makeClock(level: number, rng: Rng): ClockPuzzle {
   const minutes = minutesFor(level);
   const clock = { hour: int(rng, 1, 12), minute: pick(rng, minutes) };
   const near = [-1, 0, 1].flatMap(d => [...new Set(minutes)].map(minute => ({ hour: ((clock.hour + d + 11) % 12) + 1, minute })));
-  const right = timeText(clock);
-  const texts = shuffle(rng, [right, ...some(rng, near.map(timeText).filter(t => t !== right), 2)]);
+  const times = shuffle(rng, [clock, ...some(rng, near.filter(t => t.hour !== clock.hour || t.minute !== clock.minute), 2)]);
   return {
     kind: 'clock', level, display: CLOCK_ASK, speech: [CLOCK_ASK], clock,
-    options: texts.map(text => ({ text })), answer: texts.indexOf(right),
+    options: times.map(t => ({ text: timeText(t) })), times, answer: times.indexOf(clock),
   };
 }
 

@@ -3,7 +3,12 @@ import { HERO_IDS, HERO_MODELS, type HeroId } from './variants';
 
 /** Render the cards once, using the existing WebGL context and a transparent render target. */
 export function renderHeroPortraits(renderer: THREE.WebGLRenderer): Map<HeroId, string> {
-  const width = 256, height = 384;
+  return renderPortraits(renderer, HERO_IDS.map(id => [id, HERO_MODELS[id]]));
+}
+
+export function renderPortraits<K>(
+  renderer: THREE.WebGLRenderer, models: ReadonlyArray<readonly [K, () => THREE.Object3D]>, width = 256, height = 384,
+): Map<K, string> {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -24,12 +29,12 @@ export function renderHeroPortraits(renderer: THREE.WebGLRenderer): Map<HeroId, 
   camera.position.set(2.15, 1.65, 6);
   camera.lookAt(0, 1, 0);
 
-  const portraits = new Map<HeroId, string>();
+  const portraits = new Map<K, string>();
   try {
     renderer.setRenderTarget(target);
     renderer.setClearColor(0, 0);
-    for (const id of HERO_IDS) {
-      const model = HERO_MODELS[id]();
+    for (const [id, make] of models) {
+      const model = make();
       scene.add(model);
       renderer.clear();
       renderer.render(scene, camera);

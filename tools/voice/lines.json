@@ -316,6 +316,7 @@
     "Speckled shell. Many bird eggs have speckles on the shell. The spots can help them to hide.",
     "Fern block. Ferns are very old plants. Ferns grew on Earth when dinosaurs were about.",
     "Diamond. Most diamonds formed deep under the ground, long, long ago. Volcanoes carried them up near the top.",
+    "Play Professor Fossil’s puzzles in the sky and find bones for three dinosaur skeletons.",
     "Dinosaurs have a town in the sky, through the star arch."
   ],
   "bramble": [
@@ -892,6 +893,11 @@
     "forty-seven",
     "forty-eight",
     "forty-nine",
-    "fifty"
+    "fifty",
+    "Hello! I’m Professor Fossil. Shall we play a game?",
+    "Have another go.",
+    "Look for the one that glows.",
+    "Well worked out!",
+    "We worked it out together!"
   ]
 }

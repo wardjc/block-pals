@@ -2,7 +2,7 @@ import type { WizardState } from '../game/wizardTrade';
 import { SKY_WORLD } from './bounds';
 import type { Inventory } from './inventory';
 import {
-  BAD_SKY_KEY, LAND_KEY, PRIZE_BLOCK_IDS, SAVE_KEY, SKY_KEY, cleanFarm, inspectSave, isPrizeBlock, isRecord, readKey, spares, preserveBad, storeSave, validEdit, validShape,
+  BAD_SKY_KEY, LAND_KEY, PRIZE_BLOCK_IDS, SAVE_KEY, SKY_KEY, cleanFarm, inspectSave, isPrizeBlock, isRecord, readKey, spares, preserveBad, storeSave, validEdit, validShape, withDinoProgress,
   type SaveData,
 } from './save';
 import { skyOpen, type StarWins } from './skyGate';
@@ -187,7 +187,8 @@ const prizesIn = (edits: SkySave['edits']): Partial<Record<number, number>> => {
 /**
  * Saves the sky and the shared bag together: the sky key first, then v3. The v3 write is the ordinary storeSave (all its
  * guards stay), given the STORED home save with only the bag (inventory, items and both orders) replaced, so every home
- * field, savedAt included, comes back unchanged. If v3 is refused or throws, the sky key is put back as it was (removed
+ * field, savedAt included, comes back unchanged. The one addition is `wizard`: Professor Fossil's wins and bones are made
+ * here, so those fields (only those) are raised to the live ones. If v3 is refused or throws, the sky key is put back as it was (removed
  * if there was none) and this returns false, so neither key is ever ahead of the other.
  *
  * Refuses (false, nothing written) when a sky save from a newer build is stored, when the storage cannot be read, or
@@ -195,7 +196,7 @@ const prizesIn = (edits: SkySave['edits']): Partial<Record<number, number>> => {
  * stored home save can be read. `sky` is cleaned like a loaded one (edits against the block table), and a higher stored
  * `gen` is never lowered.
  */
-export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, bag: Inventory): boolean {
+export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, bag: Inventory, wizard?: WizardState): boolean {
   if (!storage) return false;
   try {
     const next = inspectSky(JSON.stringify(sky));
@@ -224,6 +225,9 @@ export function storeSky(storage: Storage | null, sky: SkySave, home: SaveData, 
     const itemOrder = bag.itemOrder();
     const data: SaveData = { ...base, inventory: bag.toJSON(), order: bag.order() };
     if (itemOrder.length > 0) { data.items = items; data.itemOrder = itemOrder; } else { delete data.items; delete data.itemOrder; }
+
+    const progress = wizard && withDinoProgress(base.wizard, wizard);
+    if (progress) data.wizard = progress;
 
     const was = prizesIn(stored?.data.edits ?? []);
     const now = prizesIn(out.edits);

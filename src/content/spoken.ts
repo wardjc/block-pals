@@ -1,4 +1,4 @@
-import { DINO_NUMBER_MAX, dinoPhraseTexts } from './dinoWords.ts';
+import { DINO_NUMBER_MAX, FOSSIL_LINES, dinoPhraseTexts } from './dinoWords.ts';
 import { factLines } from './facts.ts';
 import { LINES } from './lines.ts';
 import { NEWS } from './news.ts';
@@ -20,6 +20,6 @@ export function spokenLines(): Record<string, string[]> {
   out.wizard = [...new Set([...Object.values(WIZARD_LINES).flat(), ...wizardPartTexts(), ...wizardQuestionTexts()])];
   // Professor Fossil: his question phrases and the numbers they are stitched with.
   const numbers = Array.from({ length: DINO_NUMBER_MAX + 1 }, (_, n) => numberQuestionPart(n));
-  out.fossil = [...new Set([...dinoPhraseTexts(), ...numbers])];
+  out.fossil = [...new Set([...dinoPhraseTexts(), ...numbers, ...Object.values(FOSSIL_LINES)])];
   return out;
 }

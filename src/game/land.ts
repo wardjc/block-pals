@@ -1,6 +1,6 @@
 import { SKY_GEN, SKY_WORLD } from '../core/bounds';
 import {
-  SAVE_KEY, applySave, inspectSave, readKey, serialise, storeSave,
+  SAVE_KEY, applySave, inspectSave, readKey, serialise, storeSave, withDinoProgress,
   type Applied, type SaveData, type SaveFlags, type SavedAnimalTuple,
 } from '../core/save';
 import type { SavedGrumps } from '../core/grumpSave';
@@ -216,9 +216,9 @@ export function makeLandSave(o: {
     };
   };
   return {
-    save: () => tab.check() && storeSky(storage, sky(), home, game.inventory),
+    save: () => tab.check() && storeSky(storage, sky(), home, game.inventory, wizard),
     owed: () => skyNeedsRetry(storage),
-    snapshot: () => JSON.stringify(withBag(storedHome(storage) ?? home, game.inventory)),
+    snapshot: () => JSON.stringify(withBag(storedHome(storage) ?? home, game.inventory, wizard)),
     skySnapshot: () => JSON.stringify(sky()),
   };
 }
@@ -228,8 +228,9 @@ const storedHome = (storage: Storage | null): SaveData | null => {
   return r?.ok ? inspectSave(r.raw, [3])?.data ?? null : null;
 };
 
-function withBag(home: SaveData, bag: Inventory): SaveData {
+function withBag(home: SaveData, bag: Inventory, live: WizardState): SaveData {
   const { items: _i, itemOrder: _o, ...rest } = home;
   const itemOrder = bag.itemOrder();
-  return { ...rest, inventory: bag.toJSON(), order: bag.order(), ...(itemOrder.length > 0 ? { items: bag.itemsToJSON(), itemOrder } : {}) };
+  const wizard = withDinoProgress(home.wizard, live);
+  return { ...rest, ...(wizard && { wizard }), inventory: bag.toJSON(), order: bag.order(), ...(itemOrder.length > 0 ? { items: bag.itemsToJSON(), itemOrder } : {}) };
 }

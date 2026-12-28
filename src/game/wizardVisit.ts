@@ -24,17 +24,17 @@ export class WizardVisit {
   private everEntered = false;
   private firstPending = false;
 
-  constructor(private readonly now: () => number = () => performance.now()) {}
+  constructor(private readonly now: () => number = () => performance.now(), private readonly floorReach = FLOOR_REACH) {}
 
-  private static inside(c: Cell, tower: { greetRect: Rect; groundY: number }): boolean {
+  private inside(c: Cell, tower: { greetRect: Rect; groundY: number }): boolean {
     const r = tower.greetRect;
-    return c[0] >= r.x0 && c[0] <= r.x1 && c[2] >= r.z0 && c[2] <= r.z1 && Math.abs(c[1] - tower.groundY) <= FLOOR_REACH;
+    return c[0] >= r.x0 && c[0] <= r.x1 && c[2] >= r.z0 && c[2] <= r.z1 && Math.abs(c[1] - tower.groundY) <= this.floorReach;
   }
 
   /** Call every frame. Returns 'hello' when the wizard should greet him now. */
   update(playerCell: Cell, tower: { greetRect: Rect; groundY: number }, busy: boolean): 'hello' | null {
     const t = this.now();
-    const inZone = WizardVisit.inside(playerCell, tower);
+    const inZone = this.inside(playerCell, tower);
     this.inZone = inZone;
 
     // He walked away while the hello may still be playing: stop it.

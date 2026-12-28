@@ -442,6 +442,13 @@ function toSaved(w: WizardState): SavedWizardV3 {
   return out;
 }
 
+/** The stored wizard fields with Professor Fossil's progress brought up to date: all that a win on the islands adds, never lowered. */
+export function withDinoProgress(saved: SavedWizardV3 | undefined, live: WizardState): SavedWizardV3 | undefined {
+  const { dino, bones, dinoBlocks } = mergeWizard(wizardState(cleanWizard(live)), wizardState(cleanWizard(saved)));
+  if (!dino && !bones && !dinoBlocks) return saved;
+  return { ...saved, ...(dino && { dino }), ...(bones && { bones }), ...(dinoBlocks && { dinoBlocks }) };
+}
+
 /**
  * What a write keeps when a save is already stored: a true flag stays true, a counter never goes
  * down (so the puzzle level never drops, even from a stale tab) and stored hints are kept.

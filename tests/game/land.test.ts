@@ -251,6 +251,28 @@ describe('what a save writes', () => {
     expect(v3.wizard.starBlocks).toEqual(allStars);
     expect(JSON.parse(store.getItem(SKY_KEY)!)).toMatchObject({ edits: [[64, 12, 72, 0]], savedAt: 3_000_000 });
   });
+  it('in the sky: Professor Fossil\'s wins and bones are kept, never lowered, and nothing else of the wizard changes', async () => {
+    store.setItem(LAND_KEY, 'sky');
+    const o = await open(), p = play(o);
+    Object.assign(o.loaded!.wizard, { dino: { solved: 3, clean: 2 }, bones: 3, dinoBlocks: { [BlockId.Amber]: 2 }, solved: 99 });
+    p.game.inventory.add(BlockId.Amber, 2);
+    expect(p.save.save()).toBe(true);
+    const won = { dino: { solved: 3, clean: 2 }, bones: 3, dinoBlocks: { [BlockId.Amber]: 2 } };
+    const stored = () => JSON.parse(store.getItem(SAVE_KEY)!);
+    expect(stored().wizard).toMatchObject({ ...won, starBlocks: allStars });
+    expect(stored().wizard.solved ?? 0).toBe(homeSave().wizard?.solved ?? 0);
+    expect(JSON.parse(p.save.snapshot()).wizard).toMatchObject(won); // the grown-ups' copy has them too
+    // Both the next trip and the home land start from them.
+    expect((await open()).loaded!.wizard).toMatchObject(won);
+    store.setItem(LAND_KEY, 'home');
+    expect((await open()).loaded!.wizard).toMatchObject(won);
+    // An older page still open with fewer never takes any away.
+    Object.assign(o.loaded!.wizard, { dino: { solved: 1, clean: 1 }, bones: 1 });
+    store.setItem(LAND_KEY, 'sky');
+    p.save.save();
+    expect(stored().wizard).toMatchObject({ dino: won.dino, bones: 3 });
+    expect(stored().inventory[BlockId.Amber]).toBe(2);
+  });
   it('sky plants catch up on return, and home plants from when he left home', async () => {
     store.setItem(LAND_KEY, 'sky');
     play(await open()).save.save();

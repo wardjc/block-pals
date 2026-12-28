@@ -204,3 +204,11 @@ export function dinoPhraseTexts(): string[] {
     ...Object.values(SHARE_PARTS), ...Object.values(BALANCE_PARTS), CLOCK_ASK, ...Object.values(COIN_PARTS),
   ])];
 }
+
+export const FOSSIL_LINES = {
+  hello: 'Hello! I’m Professor Fossil. Shall we play a game?',
+  tryAgain: 'Have another go.',
+  hint1: 'Look for the one that glows.',
+  solved: 'Well worked out!',
+  helped: 'We worked it out together!',
+} as const;
