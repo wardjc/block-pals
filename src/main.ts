@@ -26,7 +26,8 @@ import { CaveDiscovery } from './game/underground';
 import { HomeFade } from './ui/homeFade';
 import { routeHome } from './core/home';
 import { lightDistances } from './core/caveDress';
-import { fernGift } from './game/fern';
+import { fernGift, fernGiftDue } from './game/fern';
+import { VillageStroll, type Stroller } from './game/stroll';
 import { Herd } from './game/animals';
 import { mulberry32 } from './core/rng';
 import { AnimalView, ANIMAL_VIEW_RANGE } from './render/animals';
@@ -43,7 +44,7 @@ import { GamepadInput } from './input/gamepad';
 import { loadMapping } from './input/mapping';
 import { GestureClassifier, type GestureEvent } from './input/gesture';
 import { createDebouncer, resolveHold, resolveTap } from './input/tap';
-import { animatePalTrot, animatePlayerWalk, idleVillager, makeWalkState, makeEmblem, makePalModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
+import { animatePalTrot, animatePlayerWalk, followStroller, idleVillager, makeWalkState, makeEmblem, makePalModel, makeVillagerModel, placeEmblem, setEatPose } from './render/characters';
 import { makeHeroModel, type HeroId } from './render/variants';
 import { loadHero, saveHero } from './render/heroSetting';
 import { renderHeroPortraits } from './render/heroPortraits';
@@ -243,7 +244,7 @@ scene.add(pip);
 // Neighbours stand in their houses facing the door, off the door line. They are not solid (like Pip).
 const villagerDefs = sky ? TOWNSFOLK : VILLAGERS;
 const greetHouses = sky?.town.houses ?? village.houses;
-const villagers: Array<{ model: ReturnType<typeof makeVillagerModel>; cell: Cell }> = [];
+const villagers: Array<{ model: ReturnType<typeof makeVillagerModel>; cell: Cell; stroller?: Stroller }> = [];
 for (const def of VILLAGERS) {
   const house = village.houses.find(h => h.id === def.house);
   if (!house) continue;
@@ -253,6 +254,16 @@ for (const def of VILLAGERS) {
   model.rotation.y = Math.atan2(house.doorInside[0] - nx, house.doorInside[2] - nz);
   scene.add(model);
   villagers.push({ model, cell: house.npcSpot });
+}
+// At home they stroll near their houses; each keeps its stroller's live cell.
+const stroll = new VillageStroll(world, atHome ? VILLAGERS.flatMap(def => {
+  const h = village.houses.find(o => o.id === def.house);
+  return h ? [{ id: def.id, home: h.npcSpot, door: h.doorInside, rect: h.rect }] : [];
+}) : []);
+for (const s of stroll.strollers) {
+  const v = villagers[VILLAGERS.findIndex(def => def.id === s.resident.id)];
+  v.stroller = s;
+  v.cell = s.cell;
 }
 let mossyHatCell: Cell | null = null;
 if (sky) {
@@ -352,12 +363,15 @@ const greetOnce = (): void => {
   tryWelcome();
 };
 
-/** Where people stand (him, Pip, the neighbours): the animals keep out of these. */
-const peopleCells = (): Cell[] => {
+/**
+ * Where people stand (him, Pip, the neighbours): the animals keep out of these. `building` leaves out a
+ * neighbour who has strolled: he can build or dig there and they move.
+ */
+const peopleCells = (building = false): Cell[] => {
   const [x, y, z] = game.player.feetCell();
   const [px, py, pz] = pal.feetCell();
   const cells: Cell[] = [[x, y, z], [x, y + 1, z], [px, py, pz], [px, py + 1, pz]];
-  for (const v of villagers) cells.push(v.cell, [v.cell[0], v.cell[1] + 1, v.cell[2]]);
+  for (const v of villagers) if (!building || (v.stroller?.atSpot ?? true)) cells.push(v.cell, [v.cell[0], v.cell[1] + 1, v.cell[2]]);
   playTogether?.addVisitorCells(cells);
   if (mossyHatCell) cells.push(mossyHatCell);
   if (atHome) cells.push(...wizardView.cells());
@@ -365,7 +379,7 @@ const peopleCells = (): Cell[] => {
   return cells;
 };
 /** Everyone, animals too: nothing can be built into an animal and the ground under one is never dug. */
-const occupied = (): Cell[] => [...peopleCells(), ...herd.occupiedCells(), ...(game.dinos?.occupiedCells() ?? []), ...play.system.occupiedCells()];
+const occupied = (): Cell[] => [...peopleCells(true), ...herd.occupiedCells(), ...(game.dinos?.occupiedCells() ?? []), ...play.system.occupiedCells()];
 game.setOccupied(occupied);
 
 // Real-time growth: one clock, one rule (never negative, capped). A sleeping tab sees one capped step.
@@ -1322,6 +1336,17 @@ function updateVillage(dt: number): void {
   }
 }
 
+/** The neighbours' strolls (src/game/stroll.ts). One with a hello or a gift waiting for him stays in. */
+function updateStroll(dt: number): void {
+  stroll.update(dt, {
+    player: game.player.pos,
+    paused: game.paused || hud.blockingOverlayOpen || homeFade.running,
+    quiet: hud.breakOpen || wizardScreen.isOpen || lead.state === 'leading',
+    keepHome: id => !greet.hasGreeted(id as VillagerId) || (id === 'fern' && fernGiftDue(flags, game.farm.seedsAndGrowing())),
+  });
+  for (const v of villagers) if (v.stroller) followStroller(v.model, v.stroller, dt);
+}
+
 /** First visits underground (saved at once) and Pip's cave lines, said when he is free to talk. */
 function updateUnderground(dt: number, cell: Cell, paused: boolean): void {
   for (const ev of discovery.update(cell, game.isDeep())) {
@@ -1612,6 +1637,8 @@ if (debugOn) {
     }),
     flags: () => ({ ...flags }),
     leadState: () => lead.state,
+    villagers: () => stroll.strollers.map(s => ({ id: s.resident.id, x: s.x, y: s.y, z: s.z, state: s.state })),
+    strollNow: (id: string) => stroll.send(id),
     drawCalls: () => scene.renderer.info.render.calls,
     stats: () => {
       const gl = scene.renderer.getContext();
@@ -1924,6 +1951,7 @@ function frame(now: number): void {
   prevPlayerX = p.x; prevPlayerZ = p.z;
   updateEating(); // after the walk swing: while he munches the arms belong to the munch (legs still walk)
   updateVillage(dt);
+  updateStroll(dt);
   pal.update(world, game.player, helperDt(game.paused || hud.blockingOverlayOpen, dt));
   for (const v of villagers) idleVillager(v.model, now / 1000);
   // The puzzle's hint clock stands still while the break bubble is up.
