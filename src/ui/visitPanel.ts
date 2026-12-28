@@ -11,7 +11,7 @@ export const VISIT_WORDS = {
 const HINTS: Record<ConnectHint, string> = {
   hidden: 'One device kept its address private, so they could not find each other. Allow the camera on both devices, then try again.',
   apart: 'The two devices seem to be on different networks. Put both on the same Wi-Fi (not mobile data), then try again.',
-  blocked: 'Both devices are on the same network, but it is not letting them talk to each other. Guest Wi-Fi often does this. Try the main Wi-Fi, or a phone’s hotspot.',
+  blocked: 'Both devices are on the same network, but they could not reach each other. Please try once more. If it keeps happening, the Wi-Fi may be keeping them apart, as guest Wi-Fi often does: try the main Wi-Fi, or a phone’s hotspot.',
 };
 export const connectWords = (hint: ConnectHint): string => HINTS[hint];
 

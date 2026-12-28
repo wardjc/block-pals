@@ -68,7 +68,9 @@ export function answerVisit(offerCode: string, createPeer: PeerFactory = browser
   const rtc = new RtcChannel(createPeer({ iceServers: [] }), false);
   let local = '';
   const code = rtc.gather(async () => {
-    await rtc.peer.setRemoteDescription(offer.description);
+    // The host speaks first once it has code 2. Left to choose, this side would start now, while nobody can answer, and
+    // then call less and less often: after a slow scan the next call could come too late.
+    await rtc.peer.setRemoteDescription({ type: 'offer', sdp: offer.description.sdp?.replace('a=setup:actpass', 'a=setup:active') });
     return rtc.peer.createAnswer();
   }).then(description => {
     local = description.sdp ?? '';

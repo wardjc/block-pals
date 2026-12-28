@@ -5,6 +5,8 @@ const LABEL = 'block-pals';
 const HIGH_WATER = 256 * 1024;
 const MAX_QUEUE = 32;
 const WAIT_MS = 20_000;
+/** A new connection may say it has failed for a moment and then work: only a failure that lasts this long counts. */
+export const FAILED_MS = 5_000;
 
 type Send = { data: string; bytes: number; resolve: () => void; reject: (reason: Error) => void };
 
@@ -19,6 +21,7 @@ export class RtcChannel implements Transport {
   private established = false;
   private channel?: RTCDataChannel;
   private timer?: ReturnType<typeof setTimeout>;
+  private failing?: ReturnType<typeof setTimeout>;
   private failure?: Error;
   private resolveOpen!: (transport: Transport) => void;
   private rejectOpen!: (error: Error) => void;
@@ -34,9 +37,17 @@ export class RtcChannel implements Transport {
       const state = peer.connectionState;
       const ice = peer.iceConnectionState;
       const failed = state === 'failed' || ice === 'failed';
-      if (state === 'closed' || ice === 'closed' || (failed && !this.established)) {
+      if (state === 'closed' || ice === 'closed') {
         this.stop(new Error('Visit connection ended'));
         return;
+      }
+      // While code 2 is being scanned one side is already calling and the other cannot answer yet. Chrome then
+      // reports 'failed' just as the answer arrives, even though the next call gets through.
+      if (!failed || this.established) {
+        clearTimeout(this.failing);
+        this.failing = undefined;
+      } else {
+        this.failing ??= setTimeout(() => this.stop(new Error('Visit connection ended')), FAILED_MS);
       }
       const online = !failed && state !== 'disconnected' && ice !== 'disconnected';
       if (online === this.online) return;
@@ -71,6 +82,7 @@ export class RtcChannel implements Transport {
     const opened = () => {
       this.established = true;
       clearTimeout(this.timer);
+      clearTimeout(this.failing);
       this.resolveOpen(this);
     };
     channel.bufferedAmountLowThreshold = HIGH_WATER - MAX_MESSAGE_BYTES;
@@ -199,6 +211,7 @@ export class RtcChannel implements Transport {
     if (this.failure) return;
     this.failure = error;
     clearTimeout(this.timer);
+    clearTimeout(this.failing);
     this.life.abort();
     this.rejectOpen(error);
     for (const next of this.sends.splice(0)) next.reject(error);
