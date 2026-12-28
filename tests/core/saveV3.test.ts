@@ -190,6 +190,23 @@ describe('save v3: damaged, newer and unreadable', () => {
     // Readable again, but this page started blind and the v2 key holds his world: still never written.
     expect(storeSave(localStorage, serialise(new Game(generateWorld(2026)), 2026))).toBe(false);
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    // Nor by any later autosave of the same page: a blank world here would hide his real one.
+    for (let i = 0; i < 3; i++) expect(storeSave(localStorage, serialise(new Game(generateWorld(2026)), 2026))).toBe(false);
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+  });
+
+  test('a stored save that cannot be read for a moment is never written over', () => {
+    const his = JSON.stringify(v3({ edits: [[100, 60, 100, BlockId.Planks]] }));
+    localStorage.setItem(SAVE_KEY, his);
+    expect(readSave(localStorage)).not.toBeNull();
+    const real = Storage.prototype.getItem;
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, k: string) {
+      if (k === SAVE_KEY) throw new Error('blocked');
+      return real.call(this, k);
+    });
+    expect(storeSave(localStorage, serialise(new Game(generateWorld(2026)), 2026))).toBe(false);
+    spy.mockRestore();
+    expect(localStorage.getItem(SAVE_KEY)).toBe(his);
   });
 
   test('a higher stored gen is not lowered', () => {

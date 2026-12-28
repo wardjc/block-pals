@@ -14,6 +14,9 @@ import { buildSectionGeometry, CHUNK_SIZE, SECTION_HEIGHT, type ChunkGeometry } 
 import { EYE_HEIGHT } from '../../src/render/scene';
 import { caveWorld, SEEDS, timedCaveWorld } from '../helpers/caveWorld';
 
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
+
 /**
  * Budgets for the deep world (plan Task 23): the numbers in the plan's performance table, measured
  * on the real generated world with its caves. Printed so the plan can record them.
