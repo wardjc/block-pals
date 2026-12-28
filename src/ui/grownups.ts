@@ -7,8 +7,11 @@ import { saveMapping, type ButtonMapping } from '../input/mapping';
 import { createTransferSection } from './transferSection';
 import { VIEW_SETTINGS, type ViewSetting } from '../render/viewDistance';
 import { saveViewSetting } from '../render/viewSetting';
+import { SPEED_PLACES, type SpeedPlace, type SpeedReport } from '../game/speedLog';
 
 const VIEW_LABELS: Record<ViewSetting, string> = { auto: 'Auto', near: 'Near', medium: 'Medium', far: 'Far' };
+
+const PLACE_LABELS: Record<SpeedPlace, string> = { home: 'Home', islands: 'Sky islands', town: 'Dinosaur town' };
 
 const UPDATE_TEXT: Record<UpdateState, string> = {
   unknown: 'Updates have not been checked yet.',
@@ -46,6 +49,8 @@ export interface GrownUpsDeps {
   onViewSettingSaved?(s: ViewSetting): void;
   changeCharacter?: { portrait(): string; open(): void };
   playTogether?(role: 'door' | 'visit'): void;
+  /** How smoothly the last half minute of play ran in each place, and the size of the picture drawn. */
+  speed?: { report(place: SpeedPlace): SpeedReport | null; picture(): string };
   reload?: () => void;
   /** Test seam for the checksum. */
   sha256?: (text: string) => Promise<string>;
@@ -224,6 +229,31 @@ export class GrownUps {
     return row;
   }
 
+  /** How smoothly the game has been running, to read out or photograph. */
+  private speedSection(speed: NonNullable<GrownUpsDeps['speed']>): HTMLElement {
+    const box = el('div', 'gu-speed');
+    box.append(
+      el('h3', 'gu-sub', 'Speed'),
+      el('p', 'gu-note', 'The last half minute of play in each place. 30 or more pictures a second looks smooth.'),
+    );
+    for (const place of SPEED_PLACES) {
+      const r = speed.report(place);
+      const row = el('div', 'gu-speed-row');
+      row.dataset.place = place;
+      row.append(el('strong', '', PLACE_LABELS[place]));
+      if (r) {
+        const n = (v: number): string => Math.round(v).toLocaleString('en-GB');
+        row.append(
+          el('span', 'gu-speed-main', `${n(r.fps)} pictures a second, ${r.jerks} ${r.jerks === 1 ? 'jerk' : 'jerks'} in ${r.seconds} s`),
+          el('small', '', `Longest ${n(r.worstMs)} ms · game ${r.workMs.toFixed(1)} ms · ${n(r.triangles)} triangles · ${n(r.draws)} draws · view ${n(r.view)}`),
+        );
+      } else row.append(el('span', 'gu-speed-main', 'Not played yet'));
+      box.append(row);
+    }
+    box.append(el('small', '', `Picture size ${speed.picture()}`));
+    return box;
+  }
+
   private showPanel(note = ''): void {
     const token = ++this.session;
     this.stopGateTimer();
@@ -298,6 +328,8 @@ export class GrownUps {
     }
     card.appendChild(views);
     markView();
+
+    if (this.deps.speed) card.appendChild(this.speedSection(this.deps.speed));
 
     const character = this.deps.changeCharacter;
     if (character) {

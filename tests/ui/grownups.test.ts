@@ -97,3 +97,31 @@ describe('grown-up gate', () => {
     expect(reload).toHaveBeenCalled();
   });
 });
+
+describe('the speed section', () => {
+  test('shows each place, with the numbers where he has played', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const gu = new GrownUps(root, {
+      usage: new UsageTracker(null), storage: null,
+      captureButton: () => new Promise(() => {}), cancelCapture: () => {},
+      getMapping: () => ({ ...DEFAULT_MAPPING }), onMappingSaved: () => {}, stopAutosave: () => {}, onOpenChange: () => {},
+      now: () => t,
+      speed: {
+        report: p => p === 'home' ? { seconds: 30, fps: 27.6, jerks: 1, worstMs: 140.2, workMs: 4.26, triangles: 31_234.4, draws: 61.7, view: 64 } : null,
+        picture: () => '1800 × 1080',
+      },
+    });
+    openGate(gu);
+    const [a, b] = root.querySelector('.gu-sum')!.textContent!.match(/\d+/g)!.map(Number);
+    const keys = [...root.querySelectorAll<HTMLButtonElement>('.gu-key')];
+    for (const d of String(a + b)) keys.find(k => k.textContent === d)!.click();
+    keys.find(k => k.textContent === 'OK')!.click();
+    const row = (p: string): string => root.querySelector(`.gu-speed-row[data-place="${p}"]`)!.textContent!;
+    expect(row('home')).toContain('28 pictures a second, 1 jerk in 30 s');
+    expect(row('home')).toContain('Longest 140 ms · game 4.3 ms · 31,234 triangles · 62 draws · view 64');
+    expect(row('islands')).toContain('Not played yet');
+    expect(row('town')).toContain('Not played yet');
+    expect(root.querySelector('.gu-speed')!.textContent).toContain('1800 × 1080');
+  });
+});
