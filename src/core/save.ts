@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import type { WizardState } from '../game/wizardTrade';
 import { BLOCKS, BlockId, isCarriable } from './blocks';
 import { BONES_MAX, DINO_BLOCKS } from './dino';
+import { FOLK, PRESENTS, cleanFriendship, friendState, mergeFriendship, type FriendState, type Friendship } from './friendSave';
 import { LEGACY_WORLD, ORIGIN, V2_WORLD, WORLD } from './bounds';
 import { GrowthClock, STAGE_MS, TREE_STAGE_MS } from './growth';
 import { Inventory, MAX_STACK } from './inventory';
@@ -143,11 +144,13 @@ export interface SaveData extends Omit<SaveDataV2, 'version' | 'wizard'> {
   friends?: SavedFriend[];
   /** Cheered-up count, spawn timer, spawn interval, first met. Timers are never counted down offline. */
   grumpStats?: SavedGrumpStats;
+  /** Hearts, presents and the current job (additive, optional; see friendSave.ts). Absent means no hearts yet. */
+  friendship?: Friendship;
 }
 
 export function serialise(
   game: Game, seed: number, flags: SaveFlags = { ledToVillage: false }, now: number = Date.now(), animals?: SavedAnimalTuple[],
-  wizard?: WizardState, grumps?: SavedGrumps,
+  wizard?: WizardState, grumps?: SavedGrumps, friendship?: Friendship,
 ): SaveData {
   // Records first: this brings any pending plant growth into the world before the edits are read.
   const farm = game.farm.records();
@@ -186,6 +189,8 @@ export function serialise(
     if (grumps.friends.length > 0) data.friends = grumps.friends.map(e => [...e] as SavedFriend);
     if (!isDefaultStats(grumps.stats)) data.grumpStats = [...grumps.stats] as SavedGrumpStats;
   }
+  const kept = cleanFriendship(friendship);
+  if (kept) data.friendship = kept;
   return data;
 }
 
@@ -612,6 +617,8 @@ export function inspectSave(
     if (parsed.migratedFrom === 1 || parsed.migratedFrom === 2) data.migratedFrom = parsed.migratedFrom;
     // The grumps step only ever wrote v3 saves, so only a v3 save may carry its fields.
     Object.assign(data, cleanGrumpFields(parsed));
+    const friendship = cleanFriendship(parsed.friendship);
+    if (friendship) data.friendship = friendship;
     return { data, skipped, bagSkipped, from: 3 };
   } catch {
     return null;
@@ -638,6 +645,8 @@ export interface Applied {
   wizard: WizardState;
   /** Grumps, friends and the spawner's numbers, defaults when the save has none. Restored as saved, never counted down. */
   grumps: SavedGrumps;
+  /** Friendship, empty when the save has none. */
+  friendship: FriendState;
   /** Time to grow while the game was closed: never negative, never more than 8 hours. */
   offlineMs: number;
 }
@@ -687,6 +696,7 @@ export function applySave(data: SaveData, now: number = Date.now(), generated?: 
     animals: (data.animals ?? []).map(a => [...a] as SavedAnimalTuple),
     wizard: wizardState(cleanWizard(data.wizard)),
     grumps: grumpsOf(cleanGrumpFields(data as unknown as Record<string, unknown>)),
+    friendship: friendState(data.friendship),
     // No savedAt (an older save): nothing extra grows. A future savedAt or a backwards clock gives 0.
     offlineMs: isFinite_(data.savedAt) ? new GrowthClock(data.savedAt).step(now) : 0,
   };
@@ -809,6 +819,20 @@ function keepPrizeBlocks(
 }
 
 /**
+ * A present given in another tab is not in a stale tab's bag: it is put back, so a present is never
+ * un-given. (Worked out from this tab's bag each time, so writing twice never gives it twice.)
+ */
+function keepPresents(next: SaveData, mine: Friendship | undefined, theirs: Friendship | undefined): Partial<SaveData> {
+  const owed = FOLK.filter(who => theirs?.gifts?.[who] && !mine?.gifts?.[who]);
+  if (owed.length === 0) return {};
+  const bag = Inventory.fromJSON(next.inventory, next.order, next.items, next.itemOrder);
+  for (const who of owed) bag.add(PRESENTS[who].id, PRESENTS[who].n);
+  const out: Partial<SaveData> = { inventory: bag.toJSON(), order: bag.order() };
+  if (bag.itemOrder().length > 0) { out.items = bag.itemsToJSON(); out.itemOrder = bag.itemOrder(); }
+  return out;
+}
+
+/**
  * Writes v3 to its own key. Never touches the v1 or v2 key. It refuses (returns false, writes
  * nothing) when: a save from a newer build (version above 3) is stored; the stored v3 cannot be
  * read; this page started without being able to read the storage and the storage now holds a save
@@ -844,6 +868,8 @@ export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyP
     let flags = data.flags;
     let grumpProgress: Pick<SaveData, 'friends' | 'grumpStats'> = {};
     let prizeFields: Partial<Pick<SaveData, 'inventory' | 'edits' | 'order'>> = {};
+    let friendship = data.friendship;
+    let presents: ReturnType<typeof keepPresents> = {};
     const localSnapshots = prizeSnapshots(data);
     if (existing.raw !== null) {
       const stored = parseExisting(existing.raw);
@@ -866,13 +892,16 @@ export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyP
           prizeFields = keepPrizeBlocks(data, checked.data, behind, opts?.skyPrizes);
           if (opts) delete prizeFields.edits;
         }
+        friendship = mergeFriendship(data.friendship, checked.data.friendship);
+        presents = keepPresents({ ...data, ...prizeFields }, data.friendship, checked.data.friendship);
       }
       if (checked?.data.wizard) {
         const merged = mergeWizard(wizardState(cleanWizard(data.wizard)), wizardState(checked.data.wizard));
         if (!sameWizard(merged, defaultWizard())) wizard = toSaved(merged);
       }
     }
-    const out: SaveData = { ...data, ...grumpProgress, ...prizeFields, gen, flags };
+    const out: SaveData = { ...data, ...grumpProgress, ...prizeFields, ...presents, gen, flags };
+    if (friendship) out.friendship = friendship;
     if (wizard) out.wizard = wizard; else delete out.wizard;
     storage.setItem(SAVE_KEY, JSON.stringify(out));
     session.prizeSnapshots = localSnapshots;
