@@ -6,6 +6,7 @@ import {
 import type { SavedGrumps } from '../core/grumpSave';
 import type { Inventory } from '../core/inventory';
 import { isStandable, settleCell, type Cell } from '../core/pathfind';
+import { inFossilIsle } from '../core/fossilIsle';
 import { inSkyTown } from '../core/skyTown';
 import type { SkyLayout } from '../core/sky';
 import { skyOpen, type StarWins } from '../core/skyGate';
@@ -98,14 +99,18 @@ async function openSky(
   const { animals: _a, grumps: _g, friends: _f, grumpStats: _s, crops: _c, trees: _t, savedAt: _at, ...shared } = home;
   const loaded = applySave({ ...shared, edits: sky.edits, player: sky.player, crops: sky.crops, trees: sky.trees, savedAt: sky.savedAt }, now(), generated);
   const savedFeet: Cell = [Math.floor(sky.player.x), Math.floor(sky.player.y), Math.floor(sky.player.z)];
-  if (sky.gen < SKY_GEN && inSkyTown(generated.sky.town, savedFeet) && !isStandable(loaded.world, savedFeet)) {
-    const [x, y, z] = settleCell(loaded.world, generated.sky.town.square);
+  const { town, fossil } = generated.sky;
+  let setDown: Cell | undefined;
+  if (sky.gen < 2 && inSkyTown(town, savedFeet)) setDown = town.square;
+  else if (sky.gen < 3 && fossil && inFossilIsle(fossil, savedFeet)) setDown = fossil.centre;
+  if (setDown && !isStandable(loaded.world, savedFeet)) {
+    const [x, y, z] = settleCell(loaded.world, setDown);
     loaded.spawn = { x: x + 0.5, y, z: z + 0.5 };
   }
   // Making the islands takes seconds. If he travelled in another tab meanwhile, this bag is old and must not be written.
   if (moved()) throw new LandMoved();
   // Written once before he is let in, so he is never in a land that cannot save. It is what was stored (its own gen and
-  // place too), so if the page closes now, the next load still moves him clear of a newly built town.
+  // place too), so if the page closes now, the next load still moves him clear of the new terrain.
   if (!storeSky(storage, sky, home, loaded.inventory)) throw new Error('the sky could not be saved');
   return { land: 'sky', seed, generated, loaded, sky: generated.sky };
 }
