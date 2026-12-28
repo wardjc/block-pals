@@ -49,6 +49,8 @@ const priceRow = (n: number): HTMLElement => {
   return row;
 };
 
+const PICK_SETTLE_MS = 700;
+
 export class ShopScreen {
   private readonly root = el('div', 'shop-screen');
   private readonly keeper = button('shop-keeper', 'Shopkeeper');
@@ -60,6 +62,7 @@ export class ShopScreen {
   private side_: Side = 'buy';
   private open_ = false;
   private picked: Deal | null = null;
+  private pickedAt = -Infinity;
   private short = 0;
   private lastLine = '';
   private openedAt = -Infinity;
@@ -180,15 +183,16 @@ export class ShopScreen {
     if (!deal) return;
     this.deps.sfx?.tap();
     this.picked = deal;
+    this.pickedAt = this.now();
     this.short = 0;
     this.say(this.side_ === 'buy' ? priceLine(deal) : payLine(deal));
     this.render();
   }
 
-  /** The big tick: the trade, all or nothing. */
+  /** The big tick: the trade, all or nothing. A quick double press that picked the card never pays as well. */
   confirm(): void {
     const deal = this.picked;
-    if (!this.open_ || !deal || !this.allow('tick', this.now())) return;
+    if (!this.open_ || !deal || this.now() - this.pickedAt < PICK_SETTLE_MS || !this.allow('tick', this.now())) return;
     const lines = SHOP_LINES[this.shop_];
     const r: ShopResult = this.side_ === 'buy' ? buy(this.deps.inventory, deal) : sell(this.deps.inventory, deal);
     if (r.ok) {
@@ -225,7 +229,8 @@ export class ShopScreen {
 
   private render(): void {
     const focused = document.activeElement;
-    const keep = focused instanceof HTMLElement && this.root.contains(focused) ? focused.dataset.id : undefined;
+    const inside = focused instanceof HTMLElement && this.root.contains(focused);
+    const keep = inside ? focused.dataset.id : undefined;
     this.coins.replaceChildren(coin(), countPicture(this.deps.inventory.count(COIN)));
     const deals = this.deals();
     if (deals.length === 0) {
@@ -251,6 +256,8 @@ export class ShopScreen {
       const next = this.body.querySelector<HTMLElement>(`[data-id="${keep}"]`) ?? this.body.querySelector<HTMLElement>('.shop-card');
       next?.focus({ preventScroll: true });
     }
+    // The tick he pressed has gone: keep the keyboard (Escape) inside the shop.
+    if (inside && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true });
     this.refreshFocus();
   }
 

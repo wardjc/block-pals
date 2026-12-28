@@ -94,7 +94,7 @@ import { WizardScreen } from './ui/wizard';
 import { ShopScreen } from './ui/shop';
 import { SHOP_IDS, type ShopId } from './core/shops';
 import { ShopGift } from './game/shopTrade';
-import { shopkeeperBox, shopkeeperFaced, shopkeeperHit } from './game/shopkeepers';
+import { busyHands, shopkeeperBox, shopkeeperFaced, shopkeeperHit, shopkeeperInSight } from './game/shopkeepers';
 import { SHOP_GIFT_LINE, SHOP_LINES, shopTexts } from './content/shopWords';
 import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type EntityType } from './input/entityPick';
 import { WIZARD_REACH } from './input/tap';
@@ -784,6 +784,12 @@ const shopScreen = new ShopScreen(document.getElementById('ui')!, {
 });
 /** The shopkeeper's own model, wherever it is now. */
 const shopkeeperModel = (shop: ShopId) => (atHome ? shopkeepers.get(shop) : undefined);
+/** Where he can be tapped or faced: nowhere while he is out strolling and our player is building, planting or aiming. */
+const shopkeeperSpot = (shop: ShopId) => {
+  const model = shopkeeperModel(shop);
+  const out = villagers.find(v => v.model === model)?.stroller?.atSpot === false;
+  return model && !(out && busyHands(game.effectiveSelected())) ? model.position : undefined;
+};
 function openShop(shop: ShopId): void {
   if (!shopkeeperModel(shop) || pickerOpen() || playOverlayOpen() || hud.breakOpen || homeFade.running) return;
   const gift = shop === 'bramble' && shopGift.claim(game.inventory);
@@ -793,8 +799,8 @@ function openShop(shop: ShopId): void {
 }
 game.on(e => { if (e.type === 'shop') openShop(e.shop); });
 game.shopInFront = () => SHOP_IDS.find(shop => {
-  const model = shopkeeperModel(shop);
-  return !!model && shopkeeperFaced(model.position, game.player.pos, game.player.heading);
+  const at = shopkeeperSpot(shop);
+  return !!at && shopkeeperFaced(at, game.player.pos, game.player.heading) && shopkeeperInSight(world, at, game.player.pos);
 }) ?? null;
 
 let portraits: ReturnType<typeof renderHeroPortraits> | undefined;
@@ -1028,7 +1034,7 @@ const entityAt = (clientX: number, clientY: number): { type: EntityType; id: num
   // The arch likewise: only within the range where a wall in front of it would be seen.
   if (archCell && Math.hypot(archCell[0] - cam.x, archCell[2] - cam.z) <= PICK_RANGE - 4) boxes.push(...arch.boxes());
   for (const shop of SHOP_IDS) {
-    const at = shopkeeperModel(shop)?.position;
+    const at = shopkeeperSpot(shop);
     if (at && Math.hypot(at.x - cam.x, at.z - cam.z) <= PICK_RANGE - 4) boxes.push(shopkeeperBox(shop, at));
   }
   const hit = pickEntityAlongRay(r.origin, r.dir, boxes, r.t);
