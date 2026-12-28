@@ -86,7 +86,7 @@ const button = (cls: string, text?: string, label?: string): HTMLButtonElement =
 };
 
 /** A digit with that many dots under it (at most 20), the way the craft screen shows counts. */
-function countPicture(n: number, cls = 'wiz-count'): HTMLElement {
+export function countPicture(n: number, cls = 'wiz-count'): HTMLElement {
   const wrap = el('span', cls);
   wrap.append(el('span', 'wiz-digit', String(n)));
   const dots = el('span', 'wiz-dots');

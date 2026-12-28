@@ -6,6 +6,7 @@ import type { Cell } from '../core/pathfind';
 import { isStandable } from '../core/pathfind';
 import { canCollect, canPlace, withinPickReach, withinReach } from '../core/placement';
 import type { World } from '../core/world';
+import type { ShopId } from '../core/shops';
 
 /** What a quick tap does (spec §7a): walk or build. A tap never digs. */
 export type TapIntent =
@@ -23,6 +24,8 @@ export type TapIntent =
   | { kind: 'petFriend'; friend: number }
   /** Opens the wizard's screen (spec §7g). Costs nothing, places nothing. */
   | { kind: 'talk' }
+  /** Opens a shopkeeper's screen. Costs nothing, places nothing. */
+  | { kind: 'shop'; shop: ShopId }
   /** The star arch: he goes to it and through, or Pip says how to light it. Costs nothing, places nothing. */
   | { kind: 'arch' }
   /** A closed treasure chest in reach: it opens (whatever is selected). Never builds against it. */
@@ -52,6 +55,9 @@ export interface AnimalHit { id: number; dist: number; cell?: Cell }
 /** The wizard under the finger: how far he is from the player, and his feet cell. */
 export interface WizardHit { dist: number; cell: Cell }
 
+/** A shopkeeper under the finger: which shop, how far they are, and their feet cell. */
+export interface ShopHit { shop: ShopId; dist: number; cell: Cell }
+
 /** A grump or friend under the finger: its id, how far it is from the player, and its feet cell. */
 export interface BodyHit { id: number; dist: number; cell: Cell; position?: { x: number; y: number; z: number } }
 
@@ -60,6 +66,7 @@ export interface TapExtras {
   friendHit?: BodyHit | null;
   animalHit?: AnimalHit | null;
   wizardHit?: WizardHit | null;
+  shopHit?: ShopHit | null;
   /** The finger is on the star arch itself. */
   archHit?: boolean;
   /** Whether a cell is a plant or part of an apple tree. Defaults to "the block is a plant". */
@@ -141,6 +148,10 @@ export function resolveTap(
   const wizard = extras.wizardHit;
   if (wizard) {
     return wizard.dist <= WIZARD_REACH ? { kind: 'talk' } : { kind: 'walk', to: besideWizard(world, wizard.cell, playerFeet) };
+  }
+  const shop = extras.shopHit;
+  if (shop) {
+    return shop.dist <= WIZARD_REACH ? { kind: 'shop', shop: shop.shop } : { kind: 'walk', to: besideWizard(world, shop.cell, playerFeet) };
   }
   if (extras.archHit) return { kind: 'arch' };
   const friend = extras.friendHit;

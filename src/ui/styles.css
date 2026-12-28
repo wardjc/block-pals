@@ -1355,3 +1355,65 @@ html, body {
 .wiz-dino-block { width: 36px; height: 36px; image-rendering: pixelated; }
 .wiz-dino-bone { background: #fff0bd; border-radius: 12px; padding: 7px; }
 .wiz-dino-bone.complete { background: #ffdf84; box-shadow: 0 0 16px #ffce61; animation: wiz-glow 1.4s ease-in-out 2; }
+
+/* The shops (Bramble and Captain Pebble), built like the wizard's trade screen. */
+.shop-screen {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  box-sizing: border-box; padding: 12px; overflow: hidden; touch-action: none; user-select: none; pointer-events: auto;
+  background: linear-gradient(160deg, #ffe9c7 0%, #fff6dd 55%, #d9f1d0 100%);
+}
+.shop-screen[hidden] { display: none; }
+.shop-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; padding-right: 108px; }
+.shop-screen button { flex-shrink: 0; cursor: pointer; font-family: system-ui, sans-serif; line-height: 1; }
+.shop-keeper { display: grid; place-items: center; width: 104px; height: 104px; padding: 0; border: 5px solid #f2c84b; border-radius: 50%; background: #fffdf4; font-size: 60px; }
+.shop-face > svg { width: 68px; height: 68px; }
+.shop-tab { display: flex; align-items: center; justify-content: center; gap: 2px; width: 156px; height: 104px; padding: 0; border: 6px solid transparent; border-radius: 28px; background: #fffbea; box-shadow: 0 6px 0 #d8c79a; }
+.shop-tab.on { border-color: #ff9d00; background: #fff3c4; }
+.shop-tab .shop-coin > svg, .shop-bag > svg { width: 52px; height: 52px; }
+.shop-arrow > svg { display: block; width: 32px; height: 32px; }
+.shop-speak { width: 96px; height: 96px; border: 0; border-radius: 24px; background: #fffbea; box-shadow: 0 5px 0 #d8c79a; font-size: 52px; }
+.shop-coins { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 6px 14px; border-radius: 22px; background: #fffdf4; }
+.shop-coins > .shop-coin > svg { width: 52px; height: 52px; }
+.shop-coins.pulse { animation: wiz-pulse 0.7s ease 1; }
+.shop-close { position: absolute; top: 12px; right: 12px; width: 96px; height: 96px; border: 4px solid rgba(0, 0, 0, 0.2); border-radius: 20px; background: #ff8a7a; color: #fff; font-size: 56px; }
+.shop-body { flex: 1; display: flex; width: 100%; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.shop-body > * { margin: auto; }
+.shop-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 700px; padding: 6px 4px 12px; }
+.shop-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; width: 150px; min-height: 160px; padding: 10px 4px; border: 6px solid transparent; border-radius: 26px; background: #fffdf4; box-shadow: 0 6px 0 #d8c79a; }
+.shop-card.picked { border-color: #ff9d00; background: #fff3c4; }
+.shop-goods { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.shop-pic { display: block; width: 68px; height: 68px; pointer-events: none; }
+img.shop-pic { image-rendering: pixelated; }
+.shop-pic > svg { width: 100%; height: 100%; }
+.shop-many, .shop-price { display: flex; align-items: center; gap: 4px; }
+.shop-coin > svg { display: block; width: 34px; height: 34px; }
+.shop-times, .shop-plus { font: 900 26px/1 system-ui, sans-serif; color: #556; }
+.shop-price .wiz-dots, .shop-many .wiz-dots, .shop-coins .wiz-dots { max-width: 66px; }
+.shop-coins .wiz-dots { max-width: 130px; }
+.shop-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; box-sizing: border-box; min-height: 128px; max-width: 100%; padding: 10px 18px; border-radius: 30px; background: #fffdf4; box-shadow: 0 6px 0 #d8c79a; }
+.shop-bar.empty { visibility: hidden; }
+.shop-bar.wobble { animation: wiz-wobble 0.5s ease; }
+.shop-swap, .shop-short { display: flex; align-items: center; gap: 10px; }
+.shop-short { padding: 6px 12px; border: 4px dashed #ff9d00; border-radius: 20px; }
+.shop-tick { width: 112px; height: 104px; border: 0; border-radius: 28px; background: #47c26a; box-shadow: 0 6px 0 #2f8a49; color: #fff; font-size: 68px; }
+.shop-screen .focus, .shop-screen button:focus-visible { outline: 6px solid #3b6fe0; outline-offset: 2px; }
+.shop-empty { padding: 24px; border: 5px dashed #d8c79a; border-radius: 40px; opacity: 0.6; }
+.shop-empty-bag > svg { display: block; width: 160px; height: 160px; }
+@media (max-width: 620px), (max-height: 699px) {
+  .shop-screen { padding: 8px; gap: 6px; }
+  .shop-head { gap: 8px; padding-right: 96px; }
+  .shop-keeper { display: none; }
+  .shop-tab { width: 112px; height: 88px; }
+  .shop-tab .shop-coin > svg, .shop-tab .shop-bag > svg { width: 36px; height: 36px; }
+  .shop-tab .shop-arrow > svg { width: 22px; height: 22px; }
+  .shop-speak { width: 88px; height: 88px; font-size: 44px; }
+  .shop-coins { margin-left: 0; }
+  .shop-close { top: 8px; right: 8px; width: 88px; height: 88px; }
+  .shop-grid { gap: 8px; }
+  .shop-card { width: 106px; min-height: 126px; padding: 6px 2px; gap: 4px; }
+  .shop-card .shop-pic { width: 52px; height: 52px; }
+  .shop-bar { min-height: 108px; gap: 8px; padding: 8px; }
+  .shop-bar .shop-pic { width: 44px; height: 44px; }
+  .shop-bar .shop-arrow { display: none; }
+  .shop-tick { width: 96px; height: 88px; font-size: 56px; }
+}

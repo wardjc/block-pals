@@ -136,7 +136,7 @@ describe('munch button', () => {
     return s;
   };
 
-  test('is shown for apple, carrot, potato, milk and for nothing else', () => {
+  test('is shown for apple, carrot, potato, milk and the baked foods, and for nothing else', () => {
     const { root, hud } = make();
     const btn = root.querySelector<HTMLButtonElement>('.munch-btn')!;
     expect(btn.hidden).toBe(true);
@@ -145,7 +145,7 @@ describe('munch button', () => {
       hud.render(state(id));
       return !btn.hidden;
     });
-    expect(shown).toEqual([ItemId.Apple, ItemId.Carrot, ItemId.Potato, ItemId.Milk]);
+    expect(shown).toEqual([ItemId.Apple, ItemId.Carrot, ItemId.Potato, ItemId.Milk, ItemId.Bread, ItemId.Cake, ItemId.Biscuit]);
   });
 
   test('is a picture-only 96 px target', () => {
