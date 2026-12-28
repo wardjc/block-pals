@@ -91,7 +91,7 @@ The farm works with pictures, sounds and the voice. Nothing on it needs reading,
 
 - **The east hill.** The pasture levels the hill on the east side (x 58 to 90, z 45 to 61). If he has built anything there, it keeps its place but may float above the flattened ground.
 - **Not tried on the tablet yet.** All the tests pass in a desktop browser, but the frame rate, the size of the touch targets, the sounds and the new voice clips have not been tried on the Galaxy Tab A8. Please use the checklist below.
-- Eating, animals and farm growth have no coins, shops, hearts or quests yet (those are steps 3 and 4). Villagers have a favourite food stored but it does nothing yet. Flowing water and the bucket come later (the pool beside the plot is reserved for that).
+- Eating, animals and farm growth have no coins, shops, hearts or quests yet (those are steps 3 and 4). Villagers have a favourite food stored but it does nothing yet. Flowing water and the bucket are described further down.
 
 ### Step 2 checks on the Tab A8
 
@@ -281,3 +281,7 @@ bases, friendly bad guys, music, science quests and two-player on one screen.
 The details are in the
 [design document](docs/superpowers/specs/2026-11-05-block-pals-design.md)
 (see section 7d for the Village).
+
+## Flowing water and the bucket
+
+Three planks make a **bucket**, once. With it selected, a quick tap on any water fills it, and a tap on the ground or the side of a block pours a **spring**. Water runs from the spring down to the floor, spreads a few blocks, and pours over edges. Tap the spring with the empty bucket to scoop it up again (or press and hold to dig it away). Nothing drowns, nothing floods and nothing is washed away: he, the animals and the villagers walk straight through it, and ponds are never lowered. Plants near a spring or its stream grow half as fast again. The streams are worked out from the springs each time, so only the springs are saved.
