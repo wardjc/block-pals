@@ -2,7 +2,7 @@ import { BLOCKS, BlockId, isCarriable } from './blocks';
 
 /**
  * Things that are not blocks. Ids start at 100 so one number identifies anything in the bag and
- * no block id (all below 100) ever changes. 111 to 119 are kept for step 3's baked foods.
+ * no block id (all below 100) ever changes. 111 to 113 are the baked foods (114 to 119 stay spare).
  */
 export enum ItemId {
   WheatSeed = 100,
@@ -16,6 +16,10 @@ export enum ItemId {
   Egg,
   Milk,
   Wool,
+  /** Bought at the bakery. */
+  Bread = 111,
+  Cake = 112,
+  Biscuit = 113,
   /** The three friendly weapons (grumps step). Never consumed, eaten, fed or placed. */
   BubbleBlaster = 120,
   MagicWand = 121,
@@ -23,9 +27,10 @@ export enum ItemId {
   /**
    * A shiny gem (spec 7f, 7g, 7h): dug from gem stone in the caves, found in treasure chests and,
    * later, left by cheered-up grumps. One stack, one id: the wizard takes it for his magic blocks.
-   * 111 to 119 stay for baked foods, 120 to 122 for the grumps step's friendly weapons.
    */
   Gem = 123,
+  /** Shop money: an ordinary bag item. Only a purchase takes it; never placed, eaten, fed or planted. */
+  Coin = 124,
 }
 
 /** A bag stack: a block or an item. */
@@ -63,10 +68,14 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   [ItemId.Egg]: def(ItemId.Egg, 'egg', '🥚', 'gift', false),
   [ItemId.Milk]: def(ItemId.Milk, 'milk', '🥛', 'food', true),
   [ItemId.Wool]: def(ItemId.Wool, 'wool', '🧶', 'gift', false),
+  [ItemId.Bread]: def(ItemId.Bread, 'bread', '🍞', 'food', true),
+  [ItemId.Cake]: def(ItemId.Cake, 'cake', '🍰', 'food', true),
+  [ItemId.Biscuit]: def(ItemId.Biscuit, 'biscuit', '🍪', 'food', true),
   [ItemId.BubbleBlaster]: weapon(ItemId.BubbleBlaster, 'bubble blaster', '🫧', 'bubble'),
   [ItemId.MagicWand]: weapon(ItemId.MagicWand, 'magic wand', '🪄', 'wand'),
   [ItemId.WaterSquirter]: weapon(ItemId.WaterSquirter, 'water squirter', '💦', 'water'),
   [ItemId.Gem]: def(ItemId.Gem, 'gem', '💎', 'gift', false),
+  [ItemId.Coin]: def(ItemId.Coin, 'coin', '🪙', 'gift', false),
 };
 
 export const isItemId = (n: number): n is ItemId => Number.isInteger(n) && Object.hasOwn(ITEMS, n);

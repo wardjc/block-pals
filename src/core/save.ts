@@ -57,7 +57,7 @@ const SAVE_ORIGIN: [number, number, number] = [ORIGIN.x, ORIGIN.y, ORIGIN.z];
 
 /** Hint names the farm and the caves (digDown, gemFound) may save; anything else in a save is ignored. */
 export const HINT_NAMES: readonly string[] = ['plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch', 'digDown', 'gemFound',
-  'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade'];
+  'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade', 'bakeryShop', 'blockShop'];
 /** More crop or tree records than this in a save are ignored (the plants still exist as blocks). */
 export const MAX_FARM_RECORDS = 2000;
 

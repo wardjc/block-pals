@@ -73,7 +73,7 @@ describe('Inventory with items', () => {
     expect(inv.add(BlockId.Air)).toBe(0);
     expect(inv.add(BlockId.Bedrock)).toBe(0);
     expect(inv.add(999 as never)).toBe(0);
-    expect(inv.add(111 as never)).toBe(0);
+    expect(inv.add(114 as never)).toBe(0);
     expect(inv.slots()).toEqual([]);
   });
 });

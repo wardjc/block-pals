@@ -65,6 +65,9 @@ export function reactionKey(food: ItemId): LineKey {
     case ItemId.Apple: return 'ateApple';
     case ItemId.Carrot: return 'ateCarrot';
     case ItemId.Potato: return 'atePotato';
+    case ItemId.Bread: return 'ateBread';
+    case ItemId.Cake: return 'ateCake';
+    case ItemId.Biscuit: return 'ateBiscuit';
     default: return 'drankMilk';
   }
 }

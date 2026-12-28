@@ -1183,7 +1183,7 @@ const isHintKey = (k: LineKey): k is HintKey => (HINT_ORDER as readonly string[]
 let hintClock = 0;
 let reactionsWarmed = false;
 const REACTION_KEYS: readonly LineKey[] = [
-  'harvested', 'ateApple', 'ateCarrot', 'atePotato', 'drankMilk', 'fedAnimal', 'animalFull', 'petAnimal', 'gotEgg', 'gotMilk', 'gotWool',
+  'harvested', 'ateApple', 'ateCarrot', 'atePotato', 'drankMilk', 'ateBread', 'ateCake', 'ateBiscuit', 'fedAnimal', 'animalFull', 'petAnimal', 'gotEgg', 'gotMilk', 'gotWool',
   'plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch',
   'cheerHalf', 'cheeredUp', 'grumpGift', 'friendHelps',
 ];

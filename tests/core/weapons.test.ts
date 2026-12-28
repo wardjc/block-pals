@@ -7,7 +7,7 @@ describe('friendly weapons and the gem (grumps chunk A, task 1)', () => {
   test('weapon ids are 120 to 122, Gem stays 123, and nothing collides', () => {
     expect([ItemId.BubbleBlaster, ItemId.MagicWand, ItemId.WaterSquirter, ItemId.Gem]).toEqual([120, 121, 122, 123]);
     for (const id of [120, 121, 122, 123]) expect(Object.hasOwn(BLOCKS, id)).toBe(false);
-    for (let id = 111; id <= 119; id++) expect(isItemId(id)).toBe(false); // baked foods stay reserved
+    for (let id = 114; id <= 119; id++) expect(isItemId(id)).toBe(false); // spare
     expect(ITEMS[ItemId.Gem]).toMatchObject({ name: 'gem', icon: '💎', kind: 'gift', edible: false });
   });
 
