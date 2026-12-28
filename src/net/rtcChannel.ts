@@ -1,3 +1,4 @@
+import { ConnectTrace } from './connectTrace';
 import { MAX_MESSAGE_BYTES, wireBytes } from './protocol';
 import type { Transport } from './transport';
 
@@ -23,6 +24,8 @@ export class RtcChannel implements Transport {
   private timer?: ReturnType<typeof setTimeout>;
   private failing?: ReturnType<typeof setTimeout>;
   private failure?: Error;
+  readonly trace: ConnectTrace;
+  private readonly sampling: ReturnType<typeof setInterval>;
   private resolveOpen!: (transport: Transport) => void;
   private rejectOpen!: (error: Error) => void;
   readonly connected = new Promise<Transport>((resolve, reject) => {
@@ -32,11 +35,14 @@ export class RtcChannel implements Transport {
 
   constructor(readonly peer: RTCPeerConnection, host: boolean) {
     void this.connected.catch(() => {});
+    this.trace = new ConnectTrace(host ? 'door' : 'visitor');
+    this.sampling = setInterval(() => void this.trace.sample(peer), 1_000);
     const options = { signal: this.life.signal };
     const stateChanged = () => {
       const state = peer.connectionState;
       const ice = peer.iceConnectionState;
       const failed = state === 'failed' || ice === 'failed';
+      this.trace.state(ice);
       if (state === 'closed' || ice === 'closed') {
         this.stop(new Error('Visit connection ended'));
         return;
@@ -46,7 +52,8 @@ export class RtcChannel implements Transport {
       if (!failed || this.established) {
         clearTimeout(this.failing);
         this.failing = undefined;
-      } else {
+      } else if (host) {
+        // The visitor waits instead: it cannot know when its code is scanned, and an arriving call revives it.
         this.failing ??= setTimeout(() => this.stop(new Error('Visit connection ended')), FAILED_MS);
       }
       const online = !failed && state !== 'disconnected' && ice !== 'disconnected';
@@ -81,6 +88,7 @@ export class RtcChannel implements Transport {
     const options = { signal: this.life.signal };
     const opened = () => {
       this.established = true;
+      clearInterval(this.sampling);
       clearTimeout(this.timer);
       clearTimeout(this.failing);
       this.resolveOpen(this);
@@ -210,6 +218,8 @@ export class RtcChannel implements Transport {
   private stop(error: Error): void {
     if (this.failure) return;
     this.failure = error;
+    this.trace.stop();
+    clearInterval(this.sampling);
     clearTimeout(this.timer);
     clearTimeout(this.failing);
     this.life.abort();

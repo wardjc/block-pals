@@ -2,6 +2,8 @@ import { SKY_GEN, insideWall } from '../core/bounds';
 import { canStep, GENTLE_DROP, isStandable, type Cell } from '../core/pathfind';
 import type { Land } from '../core/skySave';
 import { GEN_VERSION, type GeneratedWorld } from '../core/worldgen';
+import type { ConnectHint } from '../net/connectHint';
+import { browserName, localNetworkPermission } from '../net/connectTrace';
 import { HostSession } from '../net/hostSession';
 import { drawQr } from '../net/qr';
 import { answerVisit, openVisitDoor } from '../net/rtc';
@@ -105,6 +107,20 @@ export class PlayTogether {
     this.panel.button('Close', () => this.panel.close());
   }
 
+  /** The two devices never met. The small print is for a photo, to show what went wrong. */
+  private unmet(link: { hint(): ConnectHint; details(): string }): void {
+    const words = connectWords(link.hint());
+    const seen = link.details();
+    this.problem(words);
+    const note = document.createElement('p');
+    note.className = 'visit-details';
+    this.panel.add(note);
+    void localNetworkPermission().then(state => {
+      note.textContent = `Details: ${seen}, ${browserName()}, local network: ${state}`;
+      if (state === 'denied') this.panel.say(VISIT_WORDS.network);
+    });
+  }
+
   private waiting(title: string, words: string): void {
     this.panel.show(title, words);
     this.panel.button('Close', () => { this.stopAttempt(); this.panel.close(); });
@@ -132,7 +148,7 @@ export class PlayTogether {
     this.panel.button('Close', () => { this.stopAttempt(); this.panel.close(); });
   }
 
-  private async showCode(title: string, words: string, code: string, signal: AbortSignal, next?: () => void): Promise<void> {
+  private async showCode(title: string, words: string, code: string, signal: AbortSignal, next?: () => void, failed?: () => void): Promise<void> {
     const pixels = await drawQr(code);
     if (signal.aborted) return;
     this.panel.show(title, words);
@@ -151,6 +167,7 @@ export class PlayTogether {
     }
     if (next) this.panel.button('Scan code 2', next);
     this.panel.button(next ? 'Close' : 'Back to my world', () => { this.stopAttempt(); this.panel.close(); });
+    if (failed) this.panel.button('It didn’t connect', failed);
     if (!next) this.panel.button('Scan a new code 1', () => {
       this.stopAttempt();
       this.scanOffer((this.attempt = new AbortController()).signal);
@@ -200,7 +217,7 @@ export class PlayTogether {
             this.host = host;
             signal.removeEventListener('abort', close);
             signal.addEventListener('abort', () => host.close(), { once: true });
-          })().catch(() => { if (!signal.aborted) this.problem(connectWords(door.hint())); });
+          })().catch(() => { if (!signal.aborted) this.unmet(door); });
         });
       });
     } catch {
@@ -223,9 +240,9 @@ export class PlayTogether {
       const close = () => answer.close();
       signal.addEventListener('abort', close, { once: true });
       const connected = answer.connected.catch(() => null);
-      await this.showCode('Code 2', 'Let the other device scan this code.', reply, signal);
+      await this.showCode('Code 2', 'Let the other device scan this code.', reply, signal, undefined, () => this.unmet(answer));
       const transport = await connected;
-      if (!transport) { if (!signal.aborted) this.problem(connectWords(answer.hint())); return; }
+      if (!transport) { if (!signal.aborted) this.unmet(answer); return; }
       if (signal.aborted) return;
       this.waiting('Visit', 'Opening the other world…');
       let layout: GeneratedWorld | undefined;

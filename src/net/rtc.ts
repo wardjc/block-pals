@@ -5,6 +5,8 @@ import type { Transport } from './transport';
 import { OFFER_LIFETIME_MS, VisitOffer } from './visitOffer';
 
 type PeerFactory = (configuration: RTCConfiguration) => RTCPeerConnection;
+/** How often a waiting visitor is given one more address to try. */
+export const LISTEN_MS = 4_000;
 const browserPeer: PeerFactory = configuration => new RTCPeerConnection(configuration);
 
 export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
@@ -13,6 +15,8 @@ export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
   acceptAnswer(code: string): Promise<Transport>;
   /** After a failed connection: the likeliest reason. */
   hint(): ConnectHint;
+  /** After a failed connection: what this side saw. */
+  details(): string;
   close(): void;
 } {
   const offer = new VisitOffer();
@@ -52,6 +56,7 @@ export function openVisitDoor(createPeer: PeerFactory = browserPeer): {
       }
     },
     hint: () => connectHint(local, remote),
+    details: () => rtc.trace.words(),
     close: () => rtc.close(),
   };
 }
@@ -61,6 +66,7 @@ export function answerVisit(offerCode: string, createPeer: PeerFactory = browser
   code: Promise<string>;
   connected: Promise<Transport>;
   hint(): ConnectHint;
+  details(): string;
   close(): void;
 } {
   const offer = decodeSignal(offerCode);
@@ -77,9 +83,29 @@ export function answerVisit(offerCode: string, createPeer: PeerFactory = browser
     const answer = encodeSignal(description, offer.sessionId);
     // The host still has to scan this code, so wait as long as the door can stay open.
     rtc.startConnectLimit(OFFER_LIFETIME_MS);
+    keepListening(rtc, offer.description.sdp ?? '');
     return answer;
   });
   void code.catch(() => rtc.close());
   return { sessionId: offer.sessionId, code, connected: rtc.connected,
-    hint: () => connectHint(local, offer.description.sdp ?? ''), close: () => rtc.close() };
+    hint: () => connectHint(local, offer.description.sdp ?? ''), details: () => rtc.trace.words(), close: () => rtc.close() };
+}
+
+/**
+ * A browser gives up when nothing answers for a while: Firefox after about 11 seconds, for good. The host may not be able to
+ * answer until it has scanned code 2, so keep one more port of the same device to try until it calls. Nothing listens there.
+ */
+function keepListening(rtc: RtcChannel, sdp: string): void {
+  const address = /^a=candidate:\S+ 1 udp \d+ (\S+) /im.exec(sdp)?.[1];
+  const mid = /^a=mid:(\S+)/m.exec(sdp)?.[1];
+  if (!address) return;
+  let port = 20_000;
+  const timer = setInterval(() => {
+    port++;
+    void rtc.peer.addIceCandidate({ candidate: `candidate:${port} 1 udp ${port} ${address} ${port} typ host`, sdpMid: mid })
+      .catch(() => {});
+  }, LISTEN_MS);
+  const stop = () => clearInterval(timer);
+  rtc.onClose(stop);
+  void rtc.connected.then(stop, stop);
 }
