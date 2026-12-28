@@ -8,7 +8,7 @@ import { GrowthClock, STAGE_MS, TREE_STAGE_MS } from './growth';
 import { Inventory, MAX_STACK } from './inventory';
 import { cleanGrumpFields, grumpsOf, isDefaultStats, mergeGrumpProgress, type SavedFriend, type SavedGrump, type SavedGrumps, type SavedGrumpStats } from './grumpSave';
 import { isItemId } from './items';
-import { isStarBlock, STAR_BLOCKS } from './mythical';
+import { STAR_BLOCKS } from './mythical';
 import { isStandable, settleCell, type Cell } from './pathfind';
 import type { TowerInfo } from './tower';
 import type { Rect, VillageLayout } from './village';
@@ -704,8 +704,8 @@ interface Session {
   mode: 'ok' | 'unreadable' | 'conflict';
   pendingMigration: boolean;
   grumpStats?: SavedGrumpStats | null;
-  /** Last Star inventory/layout that this tab has actually seen in its own game. */
-  starSnapshot?: string;
+  /** Last inventory/layout of each prize group (PRIZES order) that this tab has actually seen in its own game. */
+  prizeSnapshots?: string[];
 }
 const sessions = new WeakMap<Storage, Session>();
 const sessionOf = (storage: Storage): Session => {
@@ -742,38 +742,62 @@ export function preserveBad(storage: Storage, raw: string, slots: readonly strin
   return false;
 }
 
-function starEdits(data: SaveData): SaveData['edits'] {
-  return data.edits.filter(e => isStarBlock(e[3]));
+/** The blocks only puzzles give, one group per wizard. Each is protected from stale tabs on its own. */
+const PRIZES = [
+  { ids: STAR_BLOCKS as readonly number[], counter: 'starBlocks' },
+  { ids: DINO_BLOCKS as readonly number[], counter: 'dinoBlocks' },
+] as const;
+export const PRIZE_BLOCK_IDS: readonly number[] = PRIZES.flatMap(p => p.ids);
+export const isPrizeBlock = (id: number): boolean => PRIZE_BLOCK_IDS.includes(id);
+
+const placedOf = (data: SaveData, ids: readonly number[]): SaveData['edits'] => data.edits.filter(e => ids.includes(e[3]));
+const cellOf = ([x, y, z]: SaveData['edits'][number]): string => `${x},${y},${z}`;
+
+function prizeSnapshots(data: SaveData): string[] {
+  return PRIZES.map(({ ids, counter }) =>
+    JSON.stringify([ids.map(id => data.inventory[id] ?? 0), placedOf(data, ids), data.wizard?.[counter] ?? {}]));
 }
 
-function starSnapshot(data: SaveData, placed = starEdits(data)): string {
-  return JSON.stringify([STAR_BLOCKS.map(id => data.inventory[id] ?? 0), placed, data.wizard?.starBlocks ?? {}]);
+type PrizeChange = Partial<Record<number, number>>;
+
+/** The ids of every prize group for which this tab is behind the stored save (or a prize has left the sky). */
+function behindPrizes(seen: string[] | undefined, next: SaveData, prev: SaveData, skyChange?: PrizeChange): number[] {
+  const local = prizeSnapshots(next);
+  const stored = prizeSnapshots(prev);
+  return PRIZES.flatMap(({ ids, counter }, i) => {
+    const countersBehind = ids.some(id => (next.wizard?.[counter]?.[id] ?? 0) < (prev.wizard?.[counter]?.[id] ?? 0));
+    const stale = (seen?.[i] !== stored[i] && local[i] !== stored[i]) || countersBehind;
+    const leftSky = skyChange !== undefined && ids.some(id => (skyChange[id] ?? 0) < 0);
+    const anything = leftSky || placedOf(prev, ids).length > 0 || ids.some(id => prev.inventory[id]! > 0);
+    return (stale || leftSky) && anything ? [...ids] : [];
+  });
 }
 
-/** A stale tab keeps the stored Star layout and preserves the larger total of each prize. */
-function keepStarBlocks(
-  next: SaveData, prev: SaveData, kept: SaveData['edits'], skyChange: Partial<Record<number, number>> = {},
+/** A stale tab keeps the stored prize layout and preserves the larger total of each prize in `ids`. */
+function keepPrizeBlocks(
+  next: SaveData, prev: SaveData, ids: readonly number[], skyChange: PrizeChange = {},
 ): Pick<SaveData, 'inventory' | 'edits' | 'order'> {
-  const at = ([x, y, z]: SaveData['edits'][number]) => `${x},${y},${z}`;
-  const cells = new Set(kept.map(at));
-  const local = starEdits(next);
-  const edits = [...next.edits.filter(e => !isStarBlock(e[3]) && !cells.has(at(e))), ...kept];
+  const kept = placedOf(prev, ids);
+  const cells = new Set(kept.map(cellOf));
+  const local = placedOf(next, ids);
+  const edits = [...next.edits.filter(e => !ids.includes(e[3]) && !cells.has(cellOf(e))), ...kept];
   const inventory = { ...next.inventory };
-  const order = [...new Set([...(next.order ?? Object.keys(next.inventory).map(Number)), ...(prev.order ?? []).filter(isStarBlock)])];
-  for (const id of STAR_BLOCKS) {
-    // Signed change in the sky's Star blocks since the stored sky was written: one placed there left the bag (positive),
+  const known = next.order ?? Object.keys(next.inventory).map(Number);
+  const order = [...new Set([...known, ...(prev.order ?? []).filter(id => ids.includes(id))])];
+  const hold = (id: number, n: number): void => {
+    if (n <= 0) { delete inventory[id]; return; }
+    inventory[id] = Math.min(MAX_STACK, n);
+    if (!order.includes(id)) order.push(id);
+  };
+  for (const id of ids) {
+    // Signed change in the sky's prize blocks since the stored sky was written: one placed there left the bag (positive),
     // one dug out came back to it (negative), so the stored bag is brought to what it would be without that change.
     const stored = Math.min(MAX_STACK, Math.max(0, (prev.inventory[id] ?? 0) - (skyChange[id] ?? 0)));
     const localTotal = (next.inventory[id] ?? 0) + local.filter(e => e[3] === id).length;
-    const storedPlaced = kept.filter(e => e[3] === id).length;
-    const n = Math.min(MAX_STACK, Math.max(stored, localTotal - storedPlaced));
-    if (n > 0) {
-      inventory[id] = n;
-      if (!order.includes(id)) order.push(id);
-    } else {
-      delete inventory[id];
-    }
+    hold(id, Math.max(stored, localTotal - kept.filter(e => e[3] === id).length));
   }
+  // A prize of the other group standing where a kept one goes back returns to the bag, never vanishes.
+  for (const e of next.edits) if (!ids.includes(e[3]) && isPrizeBlock(e[3]) && cells.has(cellOf(e))) hold(e[3], (inventory[e[3]] ?? 0) + 1);
   return { inventory, edits, order };
 }
 
@@ -788,12 +812,12 @@ function keepStarBlocks(
  */
 // Keep the read, merge and write synchronous so forced saves can use the current stored progress.
 /**
- * `opts.skyStars` is for the sky save only (skySave.ts): per Star block, the SIGNED change in how many sit in the sky
+ * `opts.skyPrizes` is for the sky save only (skySave.ts): per prize block (Star and dinosaur), the SIGNED change in how many sit in the sky
  * since the stored sky was written (placed there: positive; dug out: negative). The merge subtracts it from the stored
- * bag, and also runs whenever a Star left the sky, even if the stored bag holds none, so a Star is never lost between
+ * bag, and also runs whenever a prize left the sky, even if the stored bag holds none, so a prize is never lost between
  * two tabs. In that mode the merge leaves `edits` alone (the sky never changes the home edits).
  */
-export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyStars: Partial<Record<number, number>> }): boolean {
+export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyPrizes: PrizeChange }): boolean {
   if (!storage) return false;
   try {
     const session = sessionOf(storage);
@@ -812,8 +836,8 @@ export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyS
     let wizard = data.wizard;
     let flags = data.flags;
     let grumpProgress: Pick<SaveData, 'friends' | 'grumpStats'> = {};
-    let starFields: Partial<Pick<SaveData, 'inventory' | 'edits' | 'order'>> = {};
-    const localStarSnapshot = starSnapshot(data);
+    let prizeFields: Partial<Pick<SaveData, 'inventory' | 'edits' | 'order'>> = {};
+    const localSnapshots = prizeSnapshots(data);
     if (existing.raw !== null) {
       const stored = parseExisting(existing.raw);
       if (stored && typeof stored.version === 'number' && stored.version > 3) return false;
@@ -830,15 +854,10 @@ export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyS
           ? session.grumpStats?.every((n, i) => n === storedStats[i]) === true
           : session.grumpStats === null;
         grumpProgress = mergeGrumpProgress(data, checked.data, clockIsCurrent);
-        const placed = starEdits(checked.data);
-        const storedSnapshot = starSnapshot(checked.data, placed);
-        const storedPrizes = checked.data.wizard?.starBlocks;
-        const countersBehind = STAR_BLOCKS.some(id => (data.wizard?.starBlocks?.[id] ?? 0) < (storedPrizes?.[id] ?? 0));
-        const stale = (session.starSnapshot !== storedSnapshot && localStarSnapshot !== storedSnapshot) || countersBehind;
-        const leftSky = opts !== undefined && STAR_BLOCKS.some(id => (opts.skyStars[id] ?? 0) < 0);
-        if ((stale || leftSky) && (leftSky || placed.length > 0 || STAR_BLOCKS.some(id => checked.data.inventory[id] > 0))) {
-          starFields = keepStarBlocks(data, checked.data, placed, opts?.skyStars);
-          if (opts) delete starFields.edits;
+        const behind = behindPrizes(session.prizeSnapshots, data, checked.data, opts?.skyPrizes);
+        if (behind.length > 0) {
+          prizeFields = keepPrizeBlocks(data, checked.data, behind, opts?.skyPrizes);
+          if (opts) delete prizeFields.edits;
         }
       }
       if (checked?.data.wizard) {
@@ -846,10 +865,10 @@ export function storeSave(storage: Storage | null, data: SaveData, opts?: { skyS
         if (!sameWizard(merged, defaultWizard())) wizard = toSaved(merged);
       }
     }
-    const out: SaveData = { ...data, ...grumpProgress, ...starFields, gen, flags };
+    const out: SaveData = { ...data, ...grumpProgress, ...prizeFields, gen, flags };
     if (wizard) out.wizard = wizard; else delete out.wizard;
     storage.setItem(SAVE_KEY, JSON.stringify(out));
-    session.starSnapshot = localStarSnapshot;
+    session.prizeSnapshots = localSnapshots;
     session.grumpStats = data.grumpStats ? [...data.grumpStats] : null;
     session.pendingMigration = false;
     return true;
@@ -897,7 +916,7 @@ export function readSave(storage: Storage | null): SaveData | null {
     const v3 = readKey(storage, SAVE_KEY);
     if (!v3.ok) { session.mode = 'unreadable'; return null; }
     const current = inspectSave(v3.raw, [3]);
-    session.starSnapshot = current ? starSnapshot(current.data) : undefined;
+    session.prizeSnapshots = current ? prizeSnapshots(current.data) : undefined;
     const grumpStats = current?.data.grumpStats;
     session.grumpStats = grumpStats ? [...grumpStats] : null;
     if (current) {

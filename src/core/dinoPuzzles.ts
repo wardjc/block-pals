@@ -235,12 +235,16 @@ function makeCoins(level: number, rng: Rng): CoinsPuzzle {
 
 // ---- reading ----
 
-/** Later levels open later (longer) items: the first four at level 0, all of them at level 9. */
-const unlocked = <T>(items: readonly T[], level: number): readonly T[] =>
-  items.slice(0, 4 + Math.ceil((level * (items.length - 4)) / 9));
+/** How many reading items a level chooses between. */
+export const READING_WINDOW = 7;
+/** Each pool runs easy to hard; the window slides from the easy end at level 0 to the hard end at level 9. */
+const atLevel = <T>(items: readonly T[], level: number): readonly T[] => {
+  const from = Math.round((level * (items.length - READING_WINDOW)) / 9);
+  return items.slice(from, from + READING_WINDOW);
+};
 
 function makeWords(kind: DinoWordKind, level: number, rng: Rng): DinoWordPuzzle {
-  const { choices, ...prompt } = pick(rng, unlocked(DINO_QUESTIONS[kind], level));
+  const { choices, ...prompt } = pick(rng, atLevel(DINO_QUESTIONS[kind], level));
   const options = shuffle(rng, choices);
   return { kind, level, ...prompt, options, answer: options.indexOf(choices[0]!) };
 }
@@ -252,7 +256,7 @@ function muddle(rng: Rng, words: string[]): string[] {
 }
 
 function makeOrder(level: number, rng: Rng): OrderPuzzle {
-  const { text, image } = pick(rng, unlocked(ORDER_SENTENCES, level));
+  const { text, image } = pick(rng, atLevel(ORDER_SENTENCES, level));
   const words = text.split(' ');
   return {
     kind: 'order', level, display: ORDER_ASK, speech: [ORDER_ASK, text], picture: { image, label: 'picture' },

@@ -28,20 +28,31 @@ const TALE_ANSWERS: Record<string, string> = {
   'Where is the kite stuck?': 'in a tree', 'Where does the bug land?': 'on her nose', 'What colour is the dog?': 'white',
   'Where is the frog now?': 'in the pond', 'What is the den made of?': 'sticks', 'What does Rex pick?': 'a plum',
   'When does Dot see the star?': 'at night', 'Where does Spike have a drink?': 'at the top of the hill',
+  'Who found the sock?': 'Dot', 'Why did Spike put on boots?': 'the path was muddy', 'Who drew the star?': 'Spike',
+  'Why does his tummy rumble?': 'he is hungry', 'Who got the hat back?': 'Rex', 'Why did the seed grow?': 'it had water',
+  'Why did Dot shut the window?': 'the air was chilly', 'Who got to the gate first?': 'Rex',
 };
 const OPPOSITES: Record<string, string> = {
   big: 'small', hot: 'cold', up: 'down', day: 'night', wet: 'dry', happy: 'sad', fast: 'slow', open: 'shut', full: 'empty',
+  early: 'late', heavy: 'light', above: 'below', before: 'after', noisy: 'quiet', rough: 'smooth', first: 'last',
 };
-const RIMES: Record<string, string> = { cat: 'at', dog: 'og', bee: 'ee', sun: 'un', car: 'ar', cake: 'ake', frog: 'og' };
+/** The one card that rhymes with each word, spelt alike or not. */
+const RHYMES: Record<string, string> = {
+  cat: 'hat', dog: 'log', bee: 'tree', sun: 'bun', car: 'star', cake: 'snake', frog: 'fog', night: 'kite', chair: 'bear',
+  blue: 'shoe', snow: 'toe', door: 'floor',
+};
 const RIDDLE_ANSWERS: Record<string, string> = {
   'I say moo.': 'cow', 'I say woof.': 'dog', 'I lay eggs.': 'hen', 'I can buzz.': 'bee', 'I am green.': 'frog',
   'I swim all day.': 'fish', 'I say baa.': 'sheep', 'I say quack.': 'duck', 'I am very slow.': 'snail',
   'I hoot at night.': 'owl', 'I have long ears.': 'rabbit', 'I say neigh.': 'horse', 'I am very big and grey.': 'elephant',
-  'I say meow.': 'cat',
+  'I say meow.': 'cat', 'I am a bird that cannot fly.': 'penguin', 'My neck is very long.': 'giraffe',
+  'I sleep upside down.': 'bat', 'I walk sideways on the sand.': 'crab', 'I have eight legs.': 'spider',
+  'I have eight arms.': 'octopus', 'I carry my baby in a pouch.': 'kangaroo', 'I start as a caterpillar.': 'butterfly',
 };
 const PICTURE_WORDS: Record<string, string> = {
   '🐑': 'lamb', '👍': 'thumb', '👻': 'ghost', '🏰': 'castle', '🚀': 'rocket', '🌈': 'rainbow', '🏝️': 'island', '✍️': 'write',
-  '🐘': 'elephant', '☂️': 'umbrella', '🐙': 'octopus', '🦋': 'butterfly', '🎃': 'pumpkin', '🦕': 'dinosaur',
+  '🐘': 'elephant', '☂️': 'umbrella', '🐙': 'octopus', '🦋': 'butterfly', '🎃': 'pumpkin', '🦕': 'dinosaur', '🐋': 'whale', '👂': 'listen', '🌉': 'bridge', '🍪': 'biscuit', '🎸': 'guitar',
+  '🍂': 'autumn', '✂️': 'scissors', '🎄': 'Christmas',
 };
 
 describe('dinosaur maths, recomputed from the words on the card', () => {
@@ -131,6 +142,20 @@ describe('dinosaur reading', () => {
     expect(ORDER_SENTENCES.length).toBeGreaterThanOrEqual(12);
   });
 
+  it('gets harder: levels 0 and 9 share nothing, and every level has at least 6 items of each kind', () => {
+    for (const kind of ['tale', 'order', 'opposite', 'riddle', 'tricky'] as const) {
+      const pools = LEVELS.map(level => new Set(many(kind, level).map(p => p.speech.join(' ') + ('picture' in p ? p.picture?.image : ''))));
+      for (const pool of pools) expect(pool.size, kind).toBeGreaterThanOrEqual(6);
+      expect([...pools[0]!].filter(item => pools[9]!.has(item)), kind).toEqual([]);
+    }
+    const length = (level: number): number[] =>
+      many('order', level).map(p => (p.kind === 'order' ? p.words.length : 0));
+    expect(Math.max(...length(0))).toBeLessThanOrEqual(5);
+    expect(Math.min(...length(9))).toBeGreaterThanOrEqual(6);
+    expect(Math.max(...length(9))).toBeLessThanOrEqual(7);
+    for (const p of many('tale', 9)) if (p.kind === 'tale') expect(p.speech).toHaveLength(4);
+  });
+
   it('every item of every kind has exactly one right card', () => {
     const rightFor: Record<string, (p: DinoWordPuzzle, text: string) => boolean> = {
       tale: (p, text) => text === TALE_ANSWERS[p.speech.at(-1)!],
@@ -138,7 +163,7 @@ describe('dinosaur reading', () => {
       tricky: (p, text) => text === PICTURE_WORDS[p.picture!.image],
       opposite: (p, text) => {
         const asked = p.display.replace('?', '').split(' ').at(-1)!;
-        return p.display.startsWith('Which word rhymes') ? text.endsWith(RIMES[asked]!) : text === OPPOSITES[asked];
+        return p.display.startsWith('Which word rhymes') ? text === RHYMES[asked] : text === OPPOSITES[asked];
       },
     };
     for (const kind of ['tale', 'riddle', 'tricky', 'opposite'] as const) {

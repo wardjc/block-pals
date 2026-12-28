@@ -57,6 +57,57 @@ describe('dinosaur fields in the save', () => {
     expect(stored(s)).toMatchObject({ dino: { clean: 6, solved: 9 }, bones: 11, dinoBlocks: { 80: 6, 81: 4, 83: 2 } });
   });
 
+  describe('dinosaur blocks in the bag and in the world, like Star blocks', () => {
+    const AMBER = 80, HONEY = 48;
+    type Edits = SaveData['edits'];
+    const land = (inventory: Record<number, number>, edits: Edits, won = 0): SaveData =>
+      ({ ...save({ ...base, ...(won ? { dinoBlocks: { [AMBER]: won } } : {}) }), inventory, edits });
+    const read = (s: Storage) => JSON.parse(s.getItem(SAVE_KEY)!) as SaveData;
+    /** A tab that loaded `first`, while another tab has since written `second`. */
+    function twoTabs(first: SaveData, second: SaveData): Storage {
+      const s = memory();
+      s.setItem(SAVE_KEY, JSON.stringify(first));
+      readSave(s);
+      s.setItem(SAVE_KEY, JSON.stringify(second));
+      return s;
+    }
+
+    it('a stale tab keeps the blocks another tab won', () => {
+      const s = twoTabs(land({}, []), land({ [AMBER]: 2 }, [], 2));
+      expect(storeSave(s, land({}, []))).toBe(true);
+      expect(read(s).inventory[AMBER]).toBe(2);
+      expect(read(s).order).toContain(AMBER);
+    });
+
+    it('a stale tab keeps the blocks another tab placed, without doubling them', () => {
+      const placed: Edits = [[50, 50, 51, AMBER]];
+      const s = twoTabs(land({ [AMBER]: 2 }, [], 2), land({ [AMBER]: 1 }, placed, 2));
+      storeSave(s, land({ [AMBER]: 2 }, [], 2));
+      expect(read(s).edits).toEqual(placed);
+      expect(read(s).inventory[AMBER]).toBe(1);
+    });
+
+    it('the tab that is playing can place its own blocks', () => {
+      const s = twoTabs(land({ [AMBER]: 2 }, [], 2), land({ [AMBER]: 2 }, [], 2));
+      storeSave(s, land({ [AMBER]: 1 }, [[50, 50, 51, AMBER]], 2));
+      expect(read(s).inventory[AMBER]).toBe(1);
+    });
+
+    it.each([['dinosaur', AMBER, HONEY], ['Star', HONEY, AMBER]])(
+      'a kept %s block never makes the other prize in that cell vanish', (_, theirs, mine) => {
+        const s = twoTabs(land({ [mine]: 1 }, []), land({ [mine]: 1, [theirs]: 0 }, [[50, 50, 51, theirs]]));
+        storeSave(s, land({}, [[50, 50, 51, mine]]));
+        expect(read(s).edits).toEqual([[50, 50, 51, theirs]]);
+        expect(read(s).inventory[mine]).toBe(1);
+      });
+
+    it('a block dug from the sky is kept in the bag', () => {
+      const s = twoTabs(land({}, []), land({}, []));
+      storeSave(s, land({ [AMBER]: 1 }, []), { skyPrizes: { [AMBER]: -1 } });
+      expect(read(s).inventory[AMBER]).toBe(1);
+    });
+  });
+
   it.each([[V2_SAVE_KEY, 2], [LEGACY_SAVE_KEY, 1]])('never writes the old key %s, and ignores new fields there', (key, version) => {
     const s = memory();
     const raw = JSON.stringify({ ...save({ ...base, ...dinoFields }, version), player: { x: 10, y: 10, z: 10 }, edits: [] });
