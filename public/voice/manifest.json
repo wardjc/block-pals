@@ -149,6 +149,11 @@
   "text": "I knit all my own scarves, dear.",
   "duration": 2.54
  },
+ "granny/bd7938fd05ad": {
+  "file": "granny/bd7938fd05ad.ogg",
+  "text": "Sheep give us wool, dear. Try giving one a carrot.",
+  "duration": 4.46
+ },
  "granny/e988845c2349": {
   "file": "granny/e988845c2349.ogg",
   "text": "Welcome, dear. Make yourself at home.",
@@ -1388,6 +1393,11 @@
   "file": "pip/babe44c9f396.ogg",
   "text": "Something friendly might cheer it up. Let's make one.",
   "duration": 3.61
+ },
+ "pip/bb978dc718c9": {
+  "file": "pip/bb978dc718c9.ogg",
+  "text": "Dinosaurs have a town in the sky, through the star arch.",
+  "duration": 3.06
  },
  "pip/bc1f0d0ebf41": {
   "file": "pip/bc1f0d0ebf41.ogg",

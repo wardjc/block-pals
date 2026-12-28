@@ -86,6 +86,9 @@ import { startPwaUpdates } from './pwa';
 import { fillVoiceStore } from './voiceStore';
 import { startOfflineNotice } from './ui/offlineNotice';
 import { startUpdateNotice } from './ui/updateNotice';
+import { NEWS } from './content/news';
+import { markNewsSeen, pendingNews } from './core/news';
+import { NewsCard } from './ui/newsCard';
 import type { PlayTogether } from './game/playTogether';
 
 const gameLife = new AbortController();
@@ -536,7 +539,7 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function playOverlayOpen(): boolean {
-  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open || newsCard.open;
 }
 
 function syncOverlays(): void {
@@ -579,6 +582,19 @@ game.on(e => {
   renderHud();
   chestReveal.show(e.reward);
 });
+
+// Pip's "what's new" card: once after an update with news, at a quiet moment.
+const newsCard = new NewsCard(document.getElementById('ui')!, {
+  onOpenChange: open => { if (open) { clearTimeout(bubbleTimer); hud.hideBubble(); } syncOverlays(); },
+  say: text => { orloLast = false; voice.say(text, 'pip', { holdForAudio: true }); },
+  hush: text => { voice.stopIfCurrent(text, 'pip'); },
+  seen: id => markNewsSeen(storage, id),
+});
+newsCard.offer(pendingNews(storage, hadSave, NEWS));
+/** Not over the loading picture, a menu, a visit or anybody talking (his welcome comes first). */
+const newsMayShow = (): boolean => loadingHidden && !isAudioLocked() && !voice.speaking() && pendingPip === null
+  && !hud.blockingOverlayOpen && !hud.breakOpen && !heroPicker.isOpen && !homeFade.running && !gesture.busy
+  && !visitBusy() && !playTogether?.open && document.visibilityState === 'visible';
 
 const bagTray = new BagTray(document.getElementById('ui')!, {
   hero: { portrait: () => heroPortrait(hero), change: () => heroPicker.open(hero) },
@@ -1804,6 +1820,7 @@ function frame(now: number): void {
   } else if (hud.blockingOverlayOpen || homeFade.running) {
     game.player.setStick(0, 0);
     if (chestReveal.open && pressed.length > 0) chestReveal.hide(); // any pad button closes the chest cards too
+    if (newsCard.open && pressed.length > 0) newsCard.close(); // and the news card
   } else {
     if (stick[0] !== 0 || stick[1] !== 0) {
       const [sx, sz] = padStick(stick);
@@ -1833,6 +1850,7 @@ function frame(now: number): void {
   updateGrumps(dt, now / 1000);
   sparkles.update(dt);
   chestReveal.update(dt);
+  newsCard.update(Math.min(0.5, rawMs / 1000), newsMayShow()); // real time, so a slow tablet still gets there
   homeFade.update(rawMs / 1000);
   if (archCell) skyHome?.update(dt, game.player.feetCell(), archCell);
   hud.setHomeVisible(game.homeOffered() && !homeFade.running);

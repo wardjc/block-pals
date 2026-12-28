@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { HERO_KEY } from '../src/render/heroSetting';
+import { NEWS } from '../src/content/news';
+import { NEWS_KEY } from '../src/core/news';
 
 export const URL = '/block-pals/?debug';
 export type Cell = [number, number, number];
@@ -51,7 +53,7 @@ export async function frames(page: Page, n = 5): Promise<void> {
 }
 
 export async function gotoGame(page: Page, url = URL, initialStorage?: Record<string, string>): Promise<void> {
-  await page.addInitScript(({ heroKey, initialStorage }) => {
+  await page.addInitScript(({ heroKey, initialStorage, newsKey, newsId }) => {
     if (window !== window.top) return;
     if (initialStorage && !sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
@@ -59,7 +61,9 @@ export async function gotoGame(page: Page, url = URL, initialStorage?: Record<st
       for (const [key, value] of Object.entries(initialStorage)) localStorage.setItem(key, value);
     }
     if (localStorage.getItem(heroKey) === null) localStorage.setItem(heroKey, 'A');
-  }, { heroKey: HERO_KEY, initialStorage });
+    // Seeded saves have seen the news already, so its card never covers another test (seed the key to see it).
+    if (localStorage.getItem(newsKey) === null) localStorage.setItem(newsKey, newsId);
+  }, { heroKey: HERO_KEY, initialStorage, newsKey: NEWS_KEY, newsId: NEWS[0].id });
   await page.goto(url);
 }
 
