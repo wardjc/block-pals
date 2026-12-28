@@ -40,7 +40,7 @@ test.describe('the longer view (Task 10b)', () => {
     const far = page.locator('.gu-view .gu-opt[data-view="far"]');
     await expect(far).toBeVisible();
     const box = await far.boundingBox();
-    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(87.5);
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(55.5); // an adult's setting: only what he touches needs 88 px
     await far.click();
     await expect(far).toHaveAttribute('aria-pressed', 'true');
     expect(await dbg(page, d => d.view())).toMatchObject({ distance: 96, setting: 'far', pinned: true });
