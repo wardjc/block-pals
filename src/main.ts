@@ -14,6 +14,7 @@ import { makeDinoFolk } from './render/dinoFolk';
 import { DinoView } from './render/dinoView';
 import { SkyArch, archFits, archOpenGround, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
 import { generateAsync } from './render/genWorker';
+import { cachedWorld } from './render/worldCache';
 import { mouthCells } from './core/caves';
 import { GrowthClock } from './core/growth';
 import { cropBlock, seedFor, type CropKind } from './core/crops';
@@ -121,10 +122,15 @@ const arrived = takeArrival(session);
 // The world is made in a worker behind the loading picture (the main thread stays free to animate it);
 // without a worker the same generator runs here. His saved edits then replay on top, as before.
 const genStart = performance.now();
+/** This start used the kept copy of the world (debug and tests). */
+let worldKept = false;
 /** ?debug&skyfail=make or =start only: the sky cannot be made, or breaks while starting (home must open instead). */
 const skyFail = location.search.includes('debug') ? new URLSearchParams(location.search).get('skyfail') : null;
 const generate: typeof generateAsync = ((s: number, opts?: Parameters<typeof generateAsync>[1]) => (
-  skyFail === 'make' && opts?.land === 'sky' ? Promise.reject(new Error('skyfail')) : generateAsync(s, opts))) as typeof generateAsync;
+  skyFail === 'make' && opts?.land === 'sky' ? Promise.reject(new Error('skyfail'))
+    // The islands are quick to make. The dev server's code changes without a new build, so it always generates.
+    : opts?.land === 'sky' || import.meta.env.DEV ? generateAsync(s, opts)
+      : cachedWorld(s, () => generateAsync(s, opts), { build: __BUILD_DATE_TIME__, onHit: () => { worldKept = true; } }))) as typeof generateAsync;
 const opened = await openLand({
   storage, saved, trips: bootTrips, generate, onFallback: reason => console.warn(`Block Pals: generating on the main thread (${reason})`),
 }).catch((e: unknown) => {
@@ -1600,6 +1606,7 @@ if (debugOn) {
       .map(c => ({ ...c, open: world.get(c.cell[0], c.cell[1], c.cell[2]) === BlockId.ChestOpen })),
     chestReveal: () => ({ open: chestReveal.open, cards: document.querySelectorAll('.chest-card').length }),
     genMs: () => genMs,
+    worldKept: () => worldKept,
     caves: () => ({
       mouths: caves.mouths.map(m => ({ kind: m.kind, cell: m.cell, ramp: m.ramp })),
       rooms: caves.rooms.map(r => ({ id: r.id, layer: r.layer, centre: [r.cx, r.floorY, r.cz] })),

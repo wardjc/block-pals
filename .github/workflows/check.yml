@@ -1,0 +1,29 @@
+# The slow checks on clean machines: every browser test, shared out, for a branch pushed as check/<name>.
+# It never publishes anything.
+name: Check
+on:
+  push:
+    branches: ['check/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --workers=1 --fully-parallel --shard=${{ matrix.shard }}/8 --reporter=list
