@@ -1719,6 +1719,11 @@
   "text": "Eggs come from chickens.",
   "duration": 1.57
  },
+ "pip/1c5ee0c8c4b9": {
+  "file": "pip/1c5ee0c8c4b9.ogg",
+  "text": "Baby dinosaurs hatched out of eggs, just like baby birds.",
+  "duration": 3.42
+ },
  "pip/1e0ea467a208": {
   "file": "pip/1e0ea467a208.ogg",
   "text": "Let's go and meet the neighbours!",
@@ -1979,6 +1984,11 @@
   "text": "Shall we get some wood? Let's find a tree!",
   "duration": 3.09
  },
+ "pip/4082ff33bcd6": {
+  "file": "pip/4082ff33bcd6.ogg",
+  "text": "A kitten's whiskers help it feel what is close by.",
+  "duration": 2.92
+ },
  "pip/40c991482c5a": {
   "file": "pip/40c991482c5a.ogg",
   "text": "Let's give the dinosaur a gentle pat!",
@@ -1993,6 +2003,11 @@
   "file": "pip/426bb2ca9951.ogg",
   "text": "Magic wand. Orlo's magic makes this. It is make-believe, and it sparkles when you use it.",
   "duration": 6.58
+ },
+ "pip/43468886ec47": {
+  "file": "pip/43468886ec47.ogg",
+  "text": "A puppy can smell things much better than we can.",
+  "duration": 2.7
  },
  "pip/4364174554b2": {
   "file": "pip/4364174554b2.ogg",
@@ -2889,6 +2904,11 @@
   "text": "So many things glow here. How pretty!",
   "duration": 3.11
  },
+ "pip/d2846e4fb465": {
+  "file": "pip/d2846e4fb465.ogg",
+  "text": "I'm a make-believe fox, and I love exploring with you!",
+  "duration": 2.82
+ },
  "pip/d293ee33a54c": {
   "file": "pip/d293ee33a54c.ogg",
   "text": "Hiya! I'm Pip. Let's go exploring!",
@@ -2973,6 +2993,11 @@
   "file": "pip/e08a2e286120.ogg",
   "text": "Animals like food. Pick some and visit them.",
   "duration": 3.27
+ },
+ "pip/e1cd641d8a3d": {
+  "file": "pip/e1cd641d8a3d.ogg",
+  "text": "A bunny can turn its ears to hear all around.",
+  "duration": 2.6
  },
  "pip/e1fb5580fc4b": {
   "file": "pip/e1fb5580fc4b.ogg",
