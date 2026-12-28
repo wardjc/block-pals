@@ -11,6 +11,9 @@ import { BEACON_CLAMP, Beacon } from '../../src/render/beacon';
 import { WIZARD_MAX_TRIANGLES, WizardView, makeWizardModel } from '../../src/render/wizard';
 import { PixelCanvas } from './pixelCanvas';
 
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
+
 /**
  * The wizard step's numbers (plan Task 19, Tab A8): world triangles, the tower's own cost, the
  * wizard's and the beacon's draw calls, the per-frame CPU of the new views, the shimmer repaint and

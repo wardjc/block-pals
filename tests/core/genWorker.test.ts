@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applySave, serialise } from '../../src/core/save';
 import { generateSky } from '../../src/core/sky';
 import { generateWorld } from '../../src/core/worldgen';
 import { Game } from '../../src/game/game';
 import { generateAsync, handleGenRequest, type GenReply, type WorkerLike } from '../../src/render/genWorker';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 const hash = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 

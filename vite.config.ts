@@ -62,5 +62,8 @@ export default defineConfig({
     testTimeout: 30_000, // world-generating tests are slow when 60 test files start at once
     include: ['tests/**/*.test.ts'],
     exclude: ['e2e/**', 'node_modules/**'],
+    // Each world the tests share is built once per run, from the current code.
+    globalSetup: ['tests/setup/worldDir.ts'],
+    setupFiles: ['tests/setup/sharedWorlds.ts'],
   },
 });

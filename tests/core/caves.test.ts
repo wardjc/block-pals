@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { BLOCKS, BlockId } from '../../src/core/blocks';
 import { CARVE_MAX_Y } from '../../src/core/bounds';
 import {
@@ -7,6 +7,9 @@ import {
 } from '../../src/core/caves';
 import { mulberry32 } from '../../src/core/rng';
 import { airMask, caveWorld, floorIn, reached, SEEDS, walkCaves } from '../helpers/caveWorld';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 /** Plan Task 13: rooms and tunnels, on the real generated world, four seeds. */
 

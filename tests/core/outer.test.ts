@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { BLOCKS, BlockId } from '../../src/core/blocks';
 import { ORIGIN, V2_WORLD, WORLD, insideWall } from '../../src/core/bounds';
 import { OUTER_MARGIN, inOldRect, outerHeight } from '../../src/core/outer';
@@ -7,6 +7,9 @@ import { mulberry32 } from '../../src/core/rng';
 import type { World } from '../../src/core/world';
 import { generateWorld, heightAt, type GeneratedWorld } from '../../src/core/worldgen';
 import { decodeRle, loadWorldFixture } from '../helpers/fixtures';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 const OLD = { x0: ORIGIN.x, x1: ORIGIN.x + V2_WORLD.x - 1, z0: ORIGIN.z, z1: ORIGIN.z + V2_WORLD.z - 1 };
 /** Chebyshev distance from a column to the old rectangle (0 inside). */

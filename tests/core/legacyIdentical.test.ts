@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { BlockId } from '../../src/core/blocks';
 import { ORIGIN, V2_WORLD, WORLD } from '../../src/core/bounds';
 import { isStandable } from '../../src/core/pathfind';
 import type { Rect } from '../../src/core/village';
 import { GEN_VERSION, generateWorld, type GeneratedWorld } from '../../src/core/worldgen';
 import { decodeRle, loadWorldFixture } from '../helpers/fixtures';
+
+// About the generator itself: always built for real (see tests/setup/sharedWorlds.ts).
+vi.unmock('../../src/core/worldgen');
 
 // Gen 3: main's world with the wizard's tower, its hill and its path (frozen from main b6d77d7).
 const fixture = loadWorldFixture(3);
