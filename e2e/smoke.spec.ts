@@ -368,14 +368,36 @@ test.describe('the village', () => {
     await page.touchscreen.tap(640, 120); // unlocks audio (the first tap)
     const bakery = v.houses.find(h => h.id === 'bakery')!;
     await page.evaluate(([x, y, z]) => window.__debug.teleport(x + 0.5, y, z + 0.5), bakery.doorFront);
-    await walkTo(page, bakery.doorInside, 1.2, 15_000);
     const state = () => page.evaluate(() => window.__debug.audioState());
-    const picture = () => page.locator('.bubble-picture').textContent();
+    // A new player has nothing to sell, so Bramble's first hello gives him his starter coins (a coin picture).
+    // Every bubble is noted as it appears: Pip's next line may replace it before this side looks.
+    const hello = 'coin';
+    await page.evaluate(() => {
+      const w = window as unknown as { __bubbles: string[]; __said: string[] };
+      w.__bubbles = [];
+      w.__said = [];
+      setInterval(() => {
+        const v = window.__debug.voiceLast(), now = `${v.source}:${v.key}`;
+        if (w.__said.at(-1) !== now) w.__said.push(now);
+      }, 50);
+      const el = document.querySelector<HTMLElement>('.bubble')!;
+      const note = (): void => {
+        const pic = el.querySelector('.bubble-picture')!;
+        const now = pic.getAttribute('aria-label') ?? pic.textContent ?? '';
+        if (!el.hidden && w.__bubbles.at(-1) !== now) w.__bubbles.push(now);
+      };
+      new MutationObserver(note).observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
+      note();
+    });
+    const bubbles = () => page.evaluate(() => (window as unknown as { __bubbles: string[] }).__bubbles);
+    const coins = () => page.evaluate(() => window.__debug.game.inventory.count(124));
+    expect(await coins()).toBe(0);
+    await walkTo(page, bakery.doorInside, 1.2, 15_000);
     // While the audio context is suspended the hello is HELD (never spoken by the tablet voice, never spent).
     let sawHeld = false;
     for (let i = 0; i < 12 && (await state()).ctx !== 'running'; i++) {
       sawHeld = true;
-      expect(await picture()).not.toBe('🍞');
+      expect(await bubbles()).not.toContain(hello);
       expect(await page.evaluate(() => window.__debug.voiceLast().key)).not.toMatch(/^bramble\//);
       await page.waitForTimeout(500);
     }
@@ -388,13 +410,14 @@ test.describe('the village', () => {
       // Headless audio never woke: all that can be asserted is that the hello stayed held, quietly.
       test.info().annotations.push({ type: 'note', description: 'AudioContext stayed suspended in this browser; checked the hello was held' });
       expect(sawHeld).toBe(true);
-      expect(await picture()).not.toBe('🍞');
+      expect(await bubbles()).not.toContain(hello);
       return;
     }
     // Running: the neighbour (who waits for Pip's welcome to finish) now greets, as a clip.
-    await expect.poll(picture, { timeout: 40_000 }).toBe('🍞');
-    await expect(page.locator('.bubble')).toContainText('Hi!');
-    await expect.poll(() => page.evaluate(() => window.__debug.voiceLast()), { timeout: 15_000 }).toMatchObject({ source: 'clip', key: expect.stringMatching(/^bramble\//) });
+    await expect.poll(bubbles, { timeout: 40_000 }).toContain(hello);
+    expect(await coins()).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said), { timeout: 15_000 })
+      .toContainEqual(expect.stringMatching(/^clip:bramble\//));
     await expect(page.locator('.bubble')).toBeHidden({ timeout: 6000 });
   });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { villagerBox, villagerFaced, villagerHit } from '../../src/game/shopkeepers';
+import { BlockId } from '../../src/core/blocks';
+import { ItemId } from '../../src/core/items';
+import { busyHands, villagerBox, villagerFaced, villagerHit, villagerInSight } from '../../src/game/shopkeepers';
 import { pickEntityAlongRay } from '../../src/input/entityPick';
 import { resolveTap } from '../../src/input/tap';
 import { World } from '../../src/core/world';
@@ -21,6 +23,17 @@ describe('tapping a villager', () => {
     for (const at of [{ x: 15.5, y: 1, z: 5.5 }, { x: 6.5, y: 5, z: 5.5 }]) {
       expect(resolveTap(null, 'hand', feet, world, [], { villagerHit: villagerHit('bramble', at, { x: 5.5, y: 1, z: 5.5 }) }).kind).toBe('walk');
     }
+  });
+  it('a wall between them keeps the pad from opening the shop', () => {
+    const walled = new World(16, 8, 16);
+    const at = { x: 5.5, y: 1, z: 7.5 }, player = { x: 5.5, y: 1, z: 5.5 };
+    expect(villagerInSight(walled, at, player)).toBe(true);
+    walled.set(5, 2, 6, BlockId.Planks);
+    expect(villagerInSight(walled, at, player)).toBe(false);
+  });
+  it('blocks, seeds and weapons go past a strolling shopkeeper; a hand or food does not', () => {
+    for (const id of [BlockId.Planks, ItemId.CarrotSeed, ItemId.MagicWand]) expect(busyHands(id)).toBe(true);
+    for (const id of ['hand', ItemId.Apple, ItemId.Coin] as const) expect(busyHands(id)).toBe(false);
   });
   it('the pad needs them close and in front', () => {
     const player = { x: 5.5, y: 1, z: 5.5 };

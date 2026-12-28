@@ -69,6 +69,11 @@
   "text": "I pay one coin for a carrot.",
   "duration": 2.07
  },
+ "bramble/78a187777745": {
+  "file": "bramble/78a187777745.ogg",
+  "text": "Thank you, neighbour. Here is your pay.",
+  "duration": 2.8
+ },
  "bramble/7949b8a69c61": {
   "file": "bramble/7949b8a69c61.ogg",
   "text": "Bread costs two coins.",
@@ -123,11 +128,6 @@
   "file": "bramble/ce293ca18d9a.ogg",
   "text": "Bring me food from your farm, and I will pay.",
   "duration": 2.82
- },
- "bramble/dd12b2593a84": {
-  "file": "bramble/dd12b2593a84.ogg",
-  "text": "Thank you, neighbour. Here are your coins.",
-  "duration": 2.99
  },
  "bramble/e3083b3432a9": {
   "file": "bramble/e3083b3432a9.ogg",
@@ -1644,11 +1644,6 @@
   "text": "You need five more coins for that.",
   "duration": 2.24
  },
- "pebble/1c68cba11c49": {
-  "file": "pebble/1c68cba11c49.ogg",
-  "text": "Bring me ten spare blocks, and I will pay.",
-  "duration": 2.6
- },
  "pebble/1cb45faee9aa": {
   "file": "pebble/1cb45faee9aa.ogg",
   "text": "I pay one coin for ten planks.",
@@ -1718,6 +1713,11 @@
   "file": "pebble/68cb3860f5e5.ogg",
   "text": "Have you any spare blocks for me?",
   "duration": 1.98
+ },
+ "pebble/6d7f9b0d231d": {
+  "file": "pebble/6d7f9b0d231d.ogg",
+  "text": "Bring me ten dirt blocks, and I will pay.",
+  "duration": 2.47
  },
  "pebble/719ce3eca222": {
   "file": "pebble/719ce3eca222.ogg",

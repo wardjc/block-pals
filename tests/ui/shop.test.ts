@@ -8,6 +8,7 @@ import { SHOP_GIFT_LINE, SHOP_LINES, shopTexts } from '../../src/content/shopWor
 import { spokenLines } from '../../src/content/spoken';
 import { ShopScreen } from '../../src/ui/shop';
 
+let step = 1000;
 function setup(...stacks: Array<[StackId, number]>) {
   const inv = new Inventory();
   for (const [id, n] of stacks) inv.add(id, n);
@@ -17,7 +18,7 @@ function setup(...stacks: Array<[StackId, number]>) {
   document.body.replaceChildren();
   const screen = new ShopScreen(document.body, {
     inventory: inv, save: () => { counts.saves++; }, iconFor: id => `data:,${id}`,
-    say: (_shop, text) => said.push(text), onOpenChange: () => {}, now: () => (t += 1000),
+    say: (_shop, text) => said.push(text), onOpenChange: () => {}, now: () => (t += step),
   });
   const cards = () => [...screen.element.querySelectorAll<HTMLElement>('.shop-card')].map(c => Number(c.dataset.id));
   const tick = () => screen.element.querySelector<HTMLButtonElement>('.shop-tick');
@@ -35,6 +36,29 @@ describe('the shop screen', () => {
     expect([s.inv.count(ItemId.Cake), s.inv.count(ItemId.Coin), s.counts.saves]).toEqual([1, 2, 1]);
     expect(s.said.at(-1)).toBe(SHOP_LINES.bramble.bought);
     expect(s.tick()).toBeNull(); // the next purchase needs a card again
+  });
+  it('a quick double press on the pad picks a card but never pays', () => {
+    const s = setup([ItemId.Coin, 8]);
+    s.screen.open('bramble');
+    s.screen.padInput([0, 0], ['collect']);
+    step = 30;
+    try {
+      s.screen.padInput([0, 0], ['collect']);
+      expect(s.inv.count(ItemId.Coin)).toBe(8);
+      expect(s.tick()).not.toBeNull();
+    } finally { step = 1000; }
+    s.screen.padInput([0, 0], ['collect']);
+    expect(s.inv.count(ItemId.Coin)).toBe(6);
+  });
+  it('Escape still closes the shop after a trade', () => {
+    const s = setup([ItemId.Coin, 8]);
+    s.screen.open('bramble');
+    s.screen.pick(ItemId.Bread);
+    s.tick()!.focus();
+    s.tick()!.click();
+    expect(s.screen.element.contains(document.activeElement)).toBe(true);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(s.screen.isOpen).toBe(false);
   });
   it('too few coins: nothing changes and it shows how many more', () => {
     const s = setup([ItemId.Coin, 2]);

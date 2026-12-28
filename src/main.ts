@@ -104,7 +104,7 @@ import { makeCatModel } from './render/cat';
 import { renderPortraits } from './render/heroPortraits';
 import { SHOP_IDS, type ShopId } from './core/shops';
 import { ShopGift } from './game/shopTrade';
-import { villagerBox, villagerFaced, villagerHit } from './game/shopkeepers';
+import { busyHands, villagerBox, villagerFaced, villagerHit, villagerInSight } from './game/shopkeepers';
 import { SHOP_GIFT_LINE, SHOP_LINES, shopTexts } from './content/shopWords';
 import { discPickAllowed, pickEntity, pickEntityAlongRay, type EntityBox, type EntityType } from './input/entityPick';
 import { WIZARD_REACH } from './input/tap';
@@ -797,6 +797,12 @@ const shopScreen = new ShopScreen(document.getElementById('ui')!, {
 /** Where a home villager's model is now; nowhere in the sky. */
 const folkAt = (who: HomeVillagerId) => (atHome ? homeFolk.get(who)?.position : undefined);
 const shopkeeperModel = (shop: ShopId) => (atHome ? homeFolk.get(shop) : undefined);
+/** Where one can be tapped or faced: nowhere while out strolling and our player is building, planting or aiming. */
+const folkSpot = (who: HomeVillagerId) => {
+  const at = folkAt(who);
+  const out = at && villagers.find(v => v.model === homeFolk.get(who))?.stroller?.atSpot === false;
+  return out && busyHands(game.effectiveSelected()) ? undefined : at;
+};
 function openShop(shop: ShopId): void {
   if (!shopkeeperModel(shop) || pickerOpen() || playOverlayOpen() || hud.breakOpen || homeFade.running) return;
   const gift = shop === 'bramble' && shopGift.claim(game.inventory);
@@ -854,8 +860,8 @@ function openCard(who: HomeVillagerId): void {
 }
 game.on(e => { if (e.type === 'villager') openCard(e.who); });
 game.villagerInFront = () => VILLAGERS.find(def => {
-  const at = folkAt(def.id);
-  return !!at && villagerFaced(at, game.player.pos, game.player.heading);
+  const at = folkSpot(def.id);
+  return !!at && villagerFaced(at, game.player.pos, game.player.heading) && villagerInSight(world, at, game.player.pos);
 })?.id ?? null;
 
 /** The job he is doing, always in sight: its picture and how far he is. A tap says it again. */
@@ -1199,7 +1205,7 @@ const entityAt = (clientX: number, clientY: number): { type: EntityType; id: num
   // The arch likewise: only within the range where a wall in front of it would be seen.
   if (archCell && Math.hypot(archCell[0] - cam.x, archCell[2] - cam.z) <= PICK_RANGE - 4) boxes.push(...arch.boxes());
   for (const def of VILLAGERS) {
-    const at = folkAt(def.id);
+    const at = folkSpot(def.id);
     if (at && Math.hypot(at.x - cam.x, at.z - cam.z) <= PICK_RANGE - 4) boxes.push(villagerBox(def.id, at));
   }
   const c3 = catCell;
