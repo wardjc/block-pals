@@ -1917,7 +1917,7 @@ function frame(now: number): void {
   playTogether?.frame(now, dt);
   music.update({
     mood: moodFor(atHome, game.isDeep()), speaking: voice.speaking(),
-    silent: !loadingHidden || heroPicker.isOpen || hud.breakOpen || isAudioLocked(),
+    silent: !loadingHidden || pickerOpen() || hud.breakOpen || isAudioLocked(),
   });
 
   if (!loadingHidden && (loadingReady || pickerOpen()) && !finishLoading()) {
