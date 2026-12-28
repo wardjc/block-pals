@@ -80,6 +80,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
   return e;
 }
 
+/** One titled card on the page. */
+function section(kind: string, title: string, note = ''): HTMLElement {
+  const box = el('section', `gu-section gu-section-${kind}`);
+  box.append(el('h3', 'gu-heading', title));
+  if (note) box.append(el('p', 'gu-note', note));
+  return box;
+}
+
 function localKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -237,9 +245,10 @@ export class GrownUps {
 
   /** How smoothly the game has been running, to read out or photograph. */
   private speedSection(speed: NonNullable<GrownUpsDeps['speed']>): HTMLElement {
-    const box = el('div', 'gu-speed');
+    // Folded away: it is only wanted when the game feels slow.
+    const box = el('details', 'gu-speed');
     box.append(
-      el('h3', 'gu-sub', 'Speed'),
+      el('summary', '', 'Speed'),
       el('p', 'gu-note', 'The last half minute of play in each place. 30 or more pictures a second looks smooth.'),
     );
     for (const place of SPEED_PLACES) {
@@ -267,20 +276,14 @@ export class GrownUps {
     const { usage } = this.deps;
     const card = el('div', 'gu-card gu-panel');
     card.appendChild(el('h2', 'gu-title', 'Grown-ups'));
-    card.appendChild(el('p', 'gu-version', `Version: ${__BUILD_DATE_TIME__}`));
-    if (this.deps.updates) card.appendChild(this.updateRow(this.deps.updates));
-    if (this.deps.playTogether) {
-      card.append(el('h3', 'gu-sub', 'Play together'));
-      const door = el('button', 'gu-action', 'Open my door');
-      const visit = el('button', 'gu-action', 'Visit');
-      door.onclick = () => this.deps.playTogether?.('door');
-      visit.onclick = () => this.deps.playTogether?.('visit');
-      card.append(door, visit);
-    }
+    const sections = el('div', 'gu-sections');
+    card.appendChild(sections);
 
+    const time = section('time', 'Play time');
+    sections.append(time);
     const today = Math.round(usage.minutesOn(localKey(new Date())));
     const todayEl = el('p', 'gu-today', `Today: ${today} minute${today === 1 ? '' : 's'} played`);
-    card.appendChild(todayEl);
+    time.appendChild(todayEl);
 
     const days = usage.last7Days().map(d => ({ ...d, minutes: Math.round(d.minutes) }));
     const max = Math.max(1, ...days.map(d => d.minutes));
@@ -289,12 +292,12 @@ export class GrownUps {
       const row = el('div', 'gu-bar-row');
       const bar = el('div', 'gu-bar');
       bar.style.width = `${Math.round((d.minutes / max) * 100)}%`;
-      row.append(el('span', 'gu-bar-date', new Date(`${d.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })), bar, el('span', 'gu-bar-min', `${d.minutes} min`));
+      row.append(el('span', 'gu-bar-date', new Date(`${d.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })), bar, el('span', 'gu-bar-min', `${d.minutes} min`));
       bars.appendChild(row);
     }
-    card.appendChild(bars);
+    time.appendChild(bars);
 
-    card.appendChild(el('h3', 'gu-sub', 'Break reminder (a gentle suggestion only; the game is never locked)'));
+    time.append(el('h4', 'gu-sub', 'Break reminder'), el('p', 'gu-note', 'A gentle suggestion only. The game is never locked.'));
     const sel = el('div', 'gu-options');
     const mark = (): void => {
       sel.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.minutes) === usage.reminderMinutes));
@@ -305,11 +308,24 @@ export class GrownUps {
       b.addEventListener('click', () => { usage.reminderMinutes = m; usage.flush(); mark(); });
       sel.appendChild(b);
     }
-    card.appendChild(sel);
+    time.appendChild(sel);
     mark();
 
-    card.appendChild(el('h3', 'gu-sub', 'Music'));
-    card.appendChild(el('p', 'gu-note', 'Gentle background music, quieter still while anyone is talking'));
+    if (this.deps.playTogether) {
+      const together = section('together', 'Play together', 'Two devices on the same Wi-Fi. One opens the door, the other visits.');
+      const door = el('button', 'gu-action', 'Open my door');
+      const visit = el('button', 'gu-action', 'Visit');
+      door.onclick = () => this.deps.playTogether?.('door');
+      visit.onclick = () => this.deps.playTogether?.('visit');
+      const pair = el('div', 'gu-pair');
+      pair.append(door, visit);
+      together.append(pair);
+      sections.append(together);
+    }
+
+    const senses = section('senses', 'Sound and picture');
+    sections.append(senses);
+    senses.append(el('h4', 'gu-sub', 'Music'), el('p', 'gu-note', 'Gentle background music, quieter still while anyone is talking.'));
     const tunes = el('div', 'gu-options gu-music');
     const markMusic = (): void => {
       const current = this.deps.getMusicSetting?.() ?? 'quiet';
@@ -331,11 +347,10 @@ export class GrownUps {
       });
       tunes.appendChild(b);
     }
-    card.appendChild(tunes);
+    senses.appendChild(tunes);
     markMusic();
 
-    card.appendChild(el('h3', 'gu-sub', 'View distance'));
-    card.appendChild(el('p', 'gu-note', 'How far he can see (Auto adjusts to the tablet)'));
+    senses.append(el('h4', 'gu-sub', 'View distance'), el('p', 'gu-note', 'How far he can see. Auto adjusts to the tablet.'));
     const views = el('div', 'gu-options gu-view');
     const markView = (): void => {
       const current = this.deps.getViewSetting?.() ?? 'auto';
@@ -358,11 +373,13 @@ export class GrownUps {
       });
       views.appendChild(b);
     }
-    card.appendChild(views);
+    senses.appendChild(views);
     markView();
 
-    if (this.deps.speed) card.appendChild(this.speedSection(this.deps.speed));
+    if (this.deps.speed) senses.appendChild(this.speedSection(this.deps.speed));
 
+    const player = section('player', 'Player and controller');
+    sections.append(player);
     const character = this.deps.changeCharacter;
     if (character) {
       const change = el('button', 'gu-action gu-character', 'Change character');
@@ -374,15 +391,17 @@ export class GrownUps {
         character.open();
         this.close();
       });
-      card.appendChild(change);
+      player.appendChild(change);
     }
 
     const setup = el('button', 'gu-action', 'Set up controller');
     const status = el('p', 'gu-status');
     setup.addEventListener('click', () => this.setupController(status));
-    card.append(setup, status);
+    player.append(setup, status);
 
-    card.appendChild(createTransferSection({
+    const saved = section('saved', 'His saved game');
+    sections.append(saved);
+    saved.appendChild(createTransferSection({
       storage: this.deps.storage,
       now: () => Date.now(),
       host: {
@@ -400,6 +419,13 @@ export class GrownUps {
       isCurrent: () => token === this.session,
     }, note));
 
+    const version = section('version', 'Updates');
+    if (this.deps.updates) version.append(this.updateRow(this.deps.updates));
+    version.append(el('p', 'gu-version', `Version: ${__BUILD_DATE_TIME__}`));
+    sections.append(version);
+
+    // By itself at the very end, away from everything tapped day to day.
+    const danger = section('danger', 'Start again', 'Deletes his game from this device. Save a copy first.');
     const reset = el('button', 'gu-action gu-danger', 'Reset progress');
     const confirm = el('div', 'gu-confirm');
     confirm.hidden = true;
@@ -412,7 +438,8 @@ export class GrownUps {
     const no = el('button', 'gu-action', 'No, keep it');
     no.addEventListener('click', () => { confirm.hidden = true; reset.hidden = false; });
     confirm.append(yes, no);
-    card.append(reset, confirm);
+    danger.append(reset, confirm);
+    card.append(danger);
 
     const done = el('button', 'gu-close', 'Close');
     done.addEventListener('click', () => this.close());

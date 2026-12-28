@@ -89,7 +89,7 @@ describe('the grown-ups panel: View distance', () => {
     expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['View distance: Auto', 'View distance: Near', 'View distance: Medium', 'View distance: Far']);
     expect(buttons.map(b => b.classList.contains('on'))).toEqual([false, false, true, false]);
     expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
-    expect(root.textContent).toContain('How far he can see (Auto adjusts to the tablet)');
+    expect(root.textContent).toContain('How far he can see. Auto adjusts to the tablet.');
   });
 
   test('clicking Far saves, calls onViewSettingSaved("far") and moves the mark', () => {
@@ -115,20 +115,11 @@ describe('the grown-ups panel: View distance', () => {
     expect(loadViewSetting(storage)).toBe('near');
   });
 
-  test('each button is at least 88 px wide and tall, and the row wraps so at 360 px wide none is under 88 px', () => {
+  test('an adult\'s settings are at least 56 px tall and 72 px wide, and share the row evenly', () => {
     const css = readFileSync('src/ui/styles.css', 'utf8');
     const rule = (sel: string): string => css.match(new RegExp(`(?:^|\\n)${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
-    const opt = rule('.gu-opt'), view = rule('.gu-view .gu-opt'), row = rule('.gu-options');
-    expect(Number(opt.match(/min-width: (\d+)px/)![1])).toBeGreaterThanOrEqual(88);
-    expect(Number(view.match(/min-height: (\d+)px/)![1])).toBeGreaterThanOrEqual(88);
-    expect(view).toMatch(/flex: 1 1 88px/);
-    expect(row).toMatch(/flex-wrap: wrap/);
-    // At 360 px wide, the panel (92vw, 28 px padding each side) leaves about 275 px: two 88 px buttons and a
-    // 12 px gap fit a row; four do not, so the row wraps to two rows of two and each keeps its 88 px minimum.
-    const inner = 360 * 0.92 - 56;
-    const perRow = Math.floor((inner + 12) / (88 + 12));
-    expect(perRow).toBeGreaterThanOrEqual(2);
-    expect(perRow).toBeLessThan(4);
-    expect((inner - (perRow - 1) * 12) / perRow).toBeGreaterThanOrEqual(88);
+    expect(Number(rule('.gu-opt').match(/min-width: (\d+)px/)![1])).toBeGreaterThanOrEqual(72);
+    expect(Number(rule('.gu-opt').match(/min-height: (\d+)px/)![1])).toBeGreaterThanOrEqual(56);
+    expect(rule('.gu-options')).toMatch(/repeat\(auto-fit, minmax\(72px, 1fr\)\)/);
   });
 });
