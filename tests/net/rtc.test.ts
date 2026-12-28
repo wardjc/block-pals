@@ -130,3 +130,45 @@ test('an established RTC link keeps its ordered channel during a brief interrupt
     expect(transport.canSendFrame).toBe(false);
   } finally { rtc.close(); }
 });
+
+test('the visitor leaves the first call to the host, however long code 2 takes to scan', async () => {
+  const { peer, peerFactory } = adapter();
+  const visitor = answerVisit(encodeSignal(sample(), '1'.repeat(32)), peerFactory);
+  const closed = visitor.connected.catch(() => undefined);
+  try {
+    await vi.waitFor(() => expect(peer.remoteDescription).toBeDefined());
+    expect(peer.remoteDescription?.sdp).toContain('a=setup:active');
+    expect(peer.remoteDescription?.sdp).not.toContain('a=setup:actpass');
+  } finally { visitor.close(); await closed; }
+});
+
+test('a new link that says it failed for a moment still connects', async () => {
+  vi.useFakeTimers();
+  const { RtcChannel, FAILED_MS } = await import('../../src/net/rtcChannel');
+  const { peer, peerFactory } = adapter();
+  const rtc = new RtcChannel(peerFactory(), true);
+  const say = (state: string) => { peer.connectionState = state; peer.dispatchEvent(new Event('connectionstatechange')); };
+  try {
+    say('failed');
+    await vi.advanceTimersByTimeAsync(FAILED_MS - 1);
+    say('connecting');
+    await vi.advanceTimersByTimeAsync(FAILED_MS * 2);
+    peer.channel.open();
+    await expect(rtc.connected).resolves.toBe(rtc);
+  } finally { rtc.close(); vi.useRealTimers(); }
+});
+
+test('a new link that stays failed is given up', async () => {
+  vi.useFakeTimers();
+  const { RtcChannel, FAILED_MS } = await import('../../src/net/rtcChannel');
+  const { peer, peerFactory } = adapter();
+  const rtc = new RtcChannel(peerFactory(), true);
+  const ended = expect(rtc.connected).rejects.toThrow(/ended/);
+  try {
+    peer.connectionState = 'failed';
+    peer.dispatchEvent(new Event('connectionstatechange'));
+    await vi.advanceTimersByTimeAsync(FAILED_MS);
+    await ended;
+    expect(peer.connectionState).toBe('closed');
+  } finally { rtc.close(); vi.useRealTimers(); }
+});
