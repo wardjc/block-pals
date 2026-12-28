@@ -4,8 +4,10 @@ A gentle, Minecraft-style block-building game for a five-year-old. Your child
 walks around a small friendly world by tapping the ground, digs and collects
 blocks, builds with them, and crafts new ones. A little pal called Pip follows along and
 talks, preferring a British voice. There is no way to lose, no scary bits, no
-adverts, no accounts and no tracking, and the game itself makes no network
-calls once it has loaded. Progress is saved on the tablet. Pip's voice and the villagers' voices are pre-recorded with a free,
+adverts, no accounts and no tracking, and the game sends nothing about
+your child anywhere. Once it has loaded, it goes online only to check this site for
+updates and fetch voice clips, and, if a grown-up opens "Play together", to share
+the world straight with the other device on the same Wi-Fi. Progress is saved on the tablet. Pip's voice and the villagers' voices are pre-recorded with a free,
 open-source voice (Kokoro), so they sound the same on every tablet and work
 offline. If a recording is ever missing, the game falls back to the tablet's own
 speech (it prefers a British voice), and with no voice at all it still works in
@@ -72,7 +74,7 @@ The world is now four times bigger (96 by 96 blocks). Over the hill to the east 
 
 ## Eating and the farm (step 2)
 
-Everything here works with pictures, sounds and the voice. Nothing needs reading, nothing can be lost, and nothing can go wrong.
+The farm works with pictures, sounds and the voice. Nothing on it needs reading, nothing can be lost, and nothing can go wrong.
 
 - **Seeds from Fern.** The first time he walks into Fern's farmhouse she says hello in her own voice and gives him seeds (wheat, carrot, potato and two apple saplings), with a 🌱 picture. This happens once for each saved game. If he ever has no seeds at all and nothing growing, her next hello gives some more. Every harvest also gives seeds back, so he can never run out.
 - **Planting.** Select seeds on the bar, then a quick tap on grass, soil or dirt that is close by plants one. The soil turns dark and tilled. He can plant anywhere, so his own patch can be wherever he likes. Beside the farmhouse is a ready-made plot of three beds.
@@ -140,9 +142,10 @@ Every fifth cheered-up grump becomes a lasting **friend** that stays on the farm
 
 Far to the south, on a hill, stands a tall stone tower with a soft glowing star above its roof. A stone path leads there from the village square. **How to find it:** tilt the view up from the meadow to see the star, or follow the little ⭐ that sits on the edge of the screen and points towards it (it goes away for good once he has been inside). Once he has his first gem, Pip offers to walk him there, once per saved game. He can always walk there himself.
 
-Inside lives **Orlo the wizard**, with his floating orb **Glim**. Orlo greets him in his own voice. A quick tap on Orlo opens his screen, which is all pictures, digits and dots:
+Inside lives **Orlo the wizard**, with his floating orb **Glim**. Orlo greets him in his own voice. A quick tap on Orlo opens his screen, which uses pictures, digits and dots, with some words to read in the puzzles:
 
 - **💎 Trade.** The first time, every block shows a 🎁: he picks one magic block as a welcome gift. After that, gems buy a set of four blocks (one gem for Cloud, Rainbow, Sun and Moon; two for Starlight crystal, Star, Dragon-scale and Magic mirror). If he has too few gems the card only wobbles, Orlo says so kindly and the 🧩 tab glows. Nothing is ever spent unless the four blocks arrive.
+- **Reading and maths.** The puzzles are optional, and exploring and building need no reading. Orlo has everyday games (one star) and harder ones (three stars), which include spelling and finishing sentences. Professor Fossil, on the sky islands, sets story sums, clocks, coins, tiny stories and riddles. The 🔊 button says a question again, and hints appear if he is stuck.
 - **🧩 Puzzles.** Counting (fill the basket on the screen: his bag is never touched), "what comes next?" and matching shapes. A wrong card just gets "try again". After a while the right answer glows, then wrong cards fade, and in the end Orlo and Glim finish it with him. Every puzzle gives one magic block. They start very easy and get a little harder as he solves them; the level is saved and never goes down.
 
 The eight magic blocks (Starlight crystal, Rainbow, Cloud, Moon, Sun, Dragon-scale, Star, Magic mirror) build and dig like any other block. Starlight, Moon and Sun are always bright like a lamp; Rainbow, Starlight, Star and Magic mirror slowly shimmer. Gems come with the grumps step: until then the welcome gift and the puzzles work and the trade cards gently say "not yet". Orlo's voice is the `wizard` speaker in `tools/voice/voices.json` (see `tools/voice/README.md` to re-record it). The full tablet checklist is at the end of the [wizard's tower plan](docs/superpowers/plans/2026-11-08-wizards-tower.md#parent-playtest-checklist-galaxy-tab-a8-after-deploying-to-github-pages).
