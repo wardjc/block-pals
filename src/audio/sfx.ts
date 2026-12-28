@@ -153,6 +153,14 @@ function scrape(): void {
 const digLoop = new LoopScheduler(scrape, 130);
 const digStats = { starts: 0, stops: 0 };
 
+/** A stream nearby: tiny soft drips at random pitches, far quieter than any voice. */
+function drip(): void {
+  if (ctx?.state !== 'running') return;
+  const f = 700 + Math.random() * 700;
+  blip(f, Math.random() * 0.06, 0.07, 'sine', 0.022 + Math.random() * 0.018, f * 1.35);
+}
+const trickleLoop = new LoopScheduler(drip, 140);
+
 function play(fn: () => void): void {
   if (!ensure()) return;
   try {
@@ -316,6 +324,13 @@ export const sfx = {
   },
   /** For ?debug checks. */
   digState: () => ({ ...digStats, active: digLoop.running }),
+  /** The trickle of a stream near him: safe to call every frame. */
+  trickle: (on: boolean): void => {
+    if (!on) trickleLoop.stop();
+    else if (ensure()) trickleLoop.start();
+  },
+  /** For ?debug checks. */
+  trickling: (): boolean => trickleLoop.running,
   /** Call on the first user gesture (browsers keep audio suspended until then). */
   unlock: () => {
     const c = ensure();

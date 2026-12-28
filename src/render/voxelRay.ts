@@ -8,7 +8,7 @@ import type { World } from '../core/world';
  */
 export function blocksRay(id: BlockId, forCamera = false): boolean {
   if (id === BlockId.Air || id === BlockId.Water) return false;
-  return !(forCamera && BLOCKS[id].shape === 'cross');
+  return !(forCamera && (BLOCKS[id].shape === 'cross' || id === BlockId.Spring));
 }
 
 export interface VoxelHit {
@@ -38,6 +38,8 @@ export function castVoxelRay(
   skipStart: boolean,
   out: VoxelHit,
   forCamera = false,
+  /** Springs are not in the way (who is behind one can still be tapped). */
+  pastSprings = false,
 ): boolean {
   let x = Math.floor(ox);
   let y = Math.floor(oy);
@@ -56,7 +58,8 @@ export function castVoxelRay(
   const maxSteps = Math.ceil(maxT * 3) + 3;
 
   for (let i = 0; i < maxSteps; i++) {
-    if (!(first && skipStart) && world.inBounds(x, y, z) && blocksRay(world.get(x, y, z), forCamera)) {
+    if (!(first && skipStart) && world.inBounds(x, y, z) && blocksRay(world.get(x, y, z), forCamera)
+      && !(pastSprings && world.get(x, y, z) === BlockId.Spring)) {
       out.x = x; out.y = y; out.z = z;
       out.nx = nx; out.ny = ny; out.nz = nz;
       out.t = t;

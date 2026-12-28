@@ -217,6 +217,7 @@ const play = new GrumpPlay({
 const scene = new GameScene(document.getElementById('game')!, world);
 // Within reach of a cave mouth the layers below are drawn too, so looking into a tunnel never shows a hole.
 scene.setMouths(mouthCells(caves));
+scene.setWater(game.streams);
 if (!atHome) scene.setOpenSky();
 // How far he can see (Task 10b): Auto starts at 40 and grows with the tablet's speed; a grown-up can pin it.
 // The clock has an offset only the ?viewtest feed moves (fake frame times in the e2e test).
@@ -1264,6 +1265,7 @@ function handleGesture(events: GestureEvent[]): void {
         game.applyIntent(resolveTap(
           scene.pick(ev.x, ev.y), game.effectiveSelected(), game.player.feetCell(), world, occupied(),
           {
+            waterAt: game.effectiveSelected() === ItemId.Bucket ? scene.waterUnder(ev.x, ev.y) : null,
             grumpHit: tappedOn?.type === 'grump' ? bodyHit(play.system.grumps.find(o => o.id === tappedOn.id)) : null,
             friendHit: tappedOn?.type === 'friend' ? bodyHit(play.system.friends.find(o => o.id === tappedOn.id)) : null,
             plantAt: c => game.farm.isPlantCell(c),
@@ -1398,6 +1400,39 @@ game.on(e => {
     if (hints.reactionReady('treasureFound', Date.now())) queueCaveLine('treasureFound', 6, () => hints.reactionSaid('treasureFound', Date.now()));
   }
 });
+// The bucket: a splash for each use, and Pip's two once-only lines (kept as hint flags).
+const bucketLine = (key: 'bucketMade' | 'firstPour'): void => {
+  if (!hasHint(flags, key)) queueCaveLine(key, 60, () => { addHint(flags, key); saveNow(); });
+};
+game.on(e => {
+  if (e.type === 'crafted' && e.recipe === 'bucket') bucketLine('bucketMade');
+  if (e.type !== 'filled' && e.type !== 'poured' && e.type !== 'drained') return;
+  sfx.water();
+  burstAt(e.cell, 'water');
+  if (e.type === 'poured') bucketLine('firstPour');
+});
+/** Pond water a few steps away (for the once-only bucket hint). */
+const waterNear = ([cx, cy, cz]: Cell): boolean => {
+  for (let dy = -2; dy <= 0; dy++) {
+    for (let dz = -4; dz <= 4; dz++) {
+      for (let dx = -4; dx <= 4; dx++) if (world.get(cx + dx, cy + dy, cz + dz) === BlockId.Water) return true;
+    }
+  }
+  return false;
+};
+let trickleClock = 0;
+let streamNear = false;
+/** The trickle: within 6 blocks of a stream, and never over talking, menus or a rest. */
+const updateTrickle = (dt: number): void => {
+  trickleClock -= dt;
+  if (trickleClock <= 0) {
+    trickleClock = 0.3;
+    streamNear = game.streams.nearest(game.player.pos) <= 6;
+  }
+  sfx.trickle(streamNear && loadingHidden && !game.paused && !hud.breakOpen && !hud.blockingOverlayOpen && !pickerOpen()
+    && !playTogether?.open && !voice.speaking() && !isAudioLocked() && document.visibilityState === 'visible');
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') sfx.trickle(false); }, gameListener);
 // "Let's dig down and find caves": the second idle hint, once, after the village walk and before he has been deep.
 pal.setIdleLine(n => (atHome && digDownReady(flags, n) ? 'digDown' : null), k => {
   if (k === 'digDown' && lineSpoken) { addHint(flags, 'digDown'); saveNow(); }
@@ -1420,7 +1455,7 @@ let cosySaid = false;
 const cottage = village.houses.find(h => h.id === 'cottage');
 const saveNow = (): void => autosave.save();
 
-const HINT_ORDER: readonly HintKey[] = ['cropReady', 'tryMunch', 'plantSome', 'needWaterSun', 'holdOutFood', 'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade'];
+const HINT_ORDER: readonly HintKey[] = ['cropReady', 'tryMunch', 'plantSome', 'needWaterSun', 'holdOutFood', 'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade', 'pondBucket'];
 const isHintKey = (k: LineKey): k is HintKey => (HINT_ORDER as readonly string[]).includes(k);
 let hintClock = 0;
 let reactionsWarmed = false;
@@ -1453,6 +1488,7 @@ function hintContext(cell: Cell): HintContext {
     weaponSelected: sel !== 'hand' && weaponKind(sel as never) !== null,
     sulkyInView: play.system.grumps.some(g => g.mood === 0 && Math.hypot(g.x - cell[0], g.z - cell[2]) < 24),
     friendJustMade: friendHintFor > 0,
+    bucketByWater: game.inventory.count(ItemId.Bucket) > 0 && waterNear(cell),
   };
 }
 
@@ -2281,6 +2317,7 @@ function frame(now: number): void {
   if (archCell) skyHome?.update(dt, game.player.feetCell(), archCell);
   hud.setHomeVisible(game.homeOffered() && !homeFade.running);
   updateShimmer(dt);
+  updateTrickle(dt);
   // Usage is counted once a second, not every frame (it caps each tick at 5 s anyway).
   usageMs += rawMs;
   if (usageMs >= 1000) {

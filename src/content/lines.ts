@@ -78,10 +78,32 @@ export type LineKey =
   | 'archReady'
   | 'skyHello'
   | 'townHello'
-  | 'dinoHello';
+  | 'dinoHello'
+  | 'bucketMade'
+  | 'firstPour'
+  | 'pondBucket';
 
 /** Lines spoken by Pip. British English, short and warm. */
 export const LINES: Record<LineKey, string[]> = {
+  // The bucket: each is true whenever it can fire.
+  bucketMade: [
+    "A new bucket! Let's find some water to fill it.",
+    'Your bucket is ready. Shall we find some water?',
+    'What a good bucket! Ponds have lots of water.',
+    'Now you have a bucket. It can carry water.',
+  ],
+  firstPour: [
+    'You made a spring! Watch where the water goes.',
+    'Your very own water! It always runs downhill.',
+    'A spring! Shall we try one up high next?',
+    'Your empty bucket can scoop the spring up again.',
+  ],
+  pondBucket: [
+    'Your bucket can hold some of this water.',
+    'Your bucket is empty. This water could fill it.',
+    'Shall we fill your bucket with this water?',
+    'Water! Just right for filling your bucket.',
+  ],
   hello: [
     "Hiya! I'm Pip. Let's go exploring!",
     "Hello! I'm Pip. Shall we play?",
@@ -560,4 +582,7 @@ export const LINE_ICONS: Record<LineKey, string> = {
   skyHello: '⛅',
   townHello: '🏘️',
   dinoHello: '🦕',
+  bucketMade: '💧',
+  firstPour: '💧',
+  pondBucket: '💧',
 };
