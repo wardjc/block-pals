@@ -37,7 +37,7 @@ export const TOWNSFOLK: VillagerDef<TownsfolkId>[] = [
 
 /**
  * Hellos. Lines policy (tests enforce it): British, at most 12 words, no cheers or sound words,
- * four variants, true wherever and however often the greeting can fire (it repeats), nothing promised for
+ * four variants (Granny Willow has a fifth, her wool hint), true wherever and however often the greeting can fire (it repeats), nothing promised for
  * later steps and no claims about what he can see.
  */
 export const VILLAGER_LINES: Record<VillagerId, string[]> = {
@@ -64,6 +64,7 @@ export const VILLAGER_LINES: Record<VillagerId, string[]> = {
     'Hello, dear. I like to knit.',
     'I knit all my own scarves, dear.',
     'Hello, dear. Come in and sit down.',
+    'Sheep give us wool, dear. Try giving one a carrot.',
   ],
   mossy: [
     'Hello, neighbour! I am Mossy the gardener.',

@@ -14,6 +14,7 @@ import { makeDinoFolk } from './render/dinoFolk';
 import { DinoView } from './render/dinoView';
 import { SkyArch, archFits, archOpenGround, archFront, archSpot, homeArchPlace, skyArchSpot } from './render/skyArch';
 import { generateAsync } from './render/genWorker';
+import { cachedWorld } from './render/worldCache';
 import { mouthCells } from './core/caves';
 import { GrowthClock } from './core/growth';
 import { cropBlock, seedFor, type CropKind } from './core/crops';
@@ -85,6 +86,9 @@ import { startPwaUpdates } from './pwa';
 import { fillVoiceStore } from './voiceStore';
 import { startOfflineNotice } from './ui/offlineNotice';
 import { startUpdateNotice } from './ui/updateNotice';
+import { NEWS } from './content/news';
+import { markNewsSeen, pendingNews } from './core/news';
+import { NewsCard } from './ui/newsCard';
 import type { PlayTogether } from './game/playTogether';
 
 const gameLife = new AbortController();
@@ -121,10 +125,15 @@ const arrived = takeArrival(session);
 // The world is made in a worker behind the loading picture (the main thread stays free to animate it);
 // without a worker the same generator runs here. His saved edits then replay on top, as before.
 const genStart = performance.now();
+/** This start used the kept copy of the world (debug and tests). */
+let worldKept = false;
 /** ?debug&skyfail=make or =start only: the sky cannot be made, or breaks while starting (home must open instead). */
 const skyFail = location.search.includes('debug') ? new URLSearchParams(location.search).get('skyfail') : null;
 const generate: typeof generateAsync = ((s: number, opts?: Parameters<typeof generateAsync>[1]) => (
-  skyFail === 'make' && opts?.land === 'sky' ? Promise.reject(new Error('skyfail')) : generateAsync(s, opts))) as typeof generateAsync;
+  skyFail === 'make' && opts?.land === 'sky' ? Promise.reject(new Error('skyfail'))
+    // The islands are quick to make. The dev server's code changes without a new build, so it always generates.
+    : opts?.land === 'sky' || import.meta.env.DEV ? generateAsync(s, opts)
+      : cachedWorld(s, () => generateAsync(s, opts), { build: __BUILD_DATE_TIME__, onHit: () => { worldKept = true; } }))) as typeof generateAsync;
 const opened = await openLand({
   storage, saved, trips: bootTrips, generate, onFallback: reason => console.warn(`Block Pals: generating on the main thread (${reason})`),
 }).catch((e: unknown) => {
@@ -530,7 +539,7 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function playOverlayOpen(): boolean {
-  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open;
+  return craftScreen.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || chestReveal.open || newsCard.open;
 }
 
 function syncOverlays(): void {
@@ -573,6 +582,19 @@ game.on(e => {
   renderHud();
   chestReveal.show(e.reward);
 });
+
+// Pip's "what's new" card: once after an update with news, at a quiet moment.
+const newsCard = new NewsCard(document.getElementById('ui')!, {
+  onOpenChange: open => { if (open) { clearTimeout(bubbleTimer); hud.hideBubble(); } syncOverlays(); },
+  say: text => { orloLast = false; voice.say(text, 'pip', { holdForAudio: true }); },
+  hush: text => { voice.stopIfCurrent(text, 'pip'); },
+  seen: id => markNewsSeen(storage, id),
+});
+newsCard.offer(pendingNews(storage, hadSave, NEWS));
+/** Not over the loading picture, a menu, a visit or anybody talking (his welcome comes first). */
+const newsMayShow = (): boolean => loadingHidden && !isAudioLocked() && !voice.speaking() && pendingPip === null
+  && !hud.blockingOverlayOpen && !hud.breakOpen && !heroPicker.isOpen && !homeFade.running && !gesture.busy
+  && !visitBusy() && !playTogether?.open && document.visibilityState === 'visible';
 
 const bagTray = new BagTray(document.getElementById('ui')!, {
   hero: { portrait: () => heroPortrait(hero), change: () => heroPicker.open(hero) },
@@ -1600,6 +1622,7 @@ if (debugOn) {
       .map(c => ({ ...c, open: world.get(c.cell[0], c.cell[1], c.cell[2]) === BlockId.ChestOpen })),
     chestReveal: () => ({ open: chestReveal.open, cards: document.querySelectorAll('.chest-card').length }),
     genMs: () => genMs,
+    worldKept: () => worldKept,
     caves: () => ({
       mouths: caves.mouths.map(m => ({ kind: m.kind, cell: m.cell, ramp: m.ramp })),
       rooms: caves.rooms.map(r => ({ id: r.id, layer: r.layer, centre: [r.cx, r.floorY, r.cz] })),
@@ -1797,6 +1820,7 @@ function frame(now: number): void {
   } else if (hud.blockingOverlayOpen || homeFade.running) {
     game.player.setStick(0, 0);
     if (chestReveal.open && pressed.length > 0) chestReveal.hide(); // any pad button closes the chest cards too
+    if (newsCard.open && pressed.length > 0) newsCard.close(); // and the news card
   } else {
     if (stick[0] !== 0 || stick[1] !== 0) {
       const [sx, sz] = padStick(stick);
@@ -1826,6 +1850,7 @@ function frame(now: number): void {
   updateGrumps(dt, now / 1000);
   sparkles.update(dt);
   chestReveal.update(dt);
+  newsCard.update(Math.min(0.5, rawMs / 1000), newsMayShow()); // real time, so a slow tablet still gets there
   homeFade.update(rawMs / 1000);
   if (archCell) skyHome?.update(dt, game.player.feetCell(), archCell);
   hud.setHomeVisible(game.homeOffered() && !homeFade.running);
