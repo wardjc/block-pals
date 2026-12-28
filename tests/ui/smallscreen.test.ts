@@ -137,17 +137,17 @@ describe('the craft list follows the controller', () => {
     });
     screen.open();
     const rows = [...document.querySelectorAll('.craft-choice')];
-    expect(rows.length).toBe(10);
+    expect(rows.length).toBe(11);
     expect(revealed.at(-1)).toBe(rows[0]);
-    for (let i = 1; i < 10; i++) {
+    for (let i = 1; i < 11; i++) {
       screen.padInput([1, 0], []);
       screen.padInput([0, 0], []);
       expect(revealed.at(-1), `row ${i}`).toBe(rows[i]);
     }
     screen.padInput([-1, 0], []); // back round
-    expect(revealed.at(-1)).toBe(rows[8]);
-    rows[8].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(revealed.at(-1)).toBe(rows[9]);
+    rows[9].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(revealed.at(-1)).toBe(rows[10]);
   });
 });
 
