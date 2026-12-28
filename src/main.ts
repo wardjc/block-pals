@@ -68,6 +68,7 @@ import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
 import { HeroPicker } from './ui/heroPicker';
 import { GrownUps } from './ui/grownups';
+import { SpeedLog } from './game/speedLog';
 import { createAutosaveControl } from './game/autosaveControl';
 import type { Puzzle } from './core/puzzles';
 import { WIZARD_STOCK, newWizardState } from './game/wizardTrade';
@@ -775,6 +776,8 @@ function updateNow(): boolean | string {
   pwaUpdates.applyNow();
   return true;
 }
+const speedLog = new SpeedLog(session);
+window.addEventListener('pagehide', () => speedLog.save(), gameListener);
 const grownUps = new GrownUps(document.getElementById('ui')!, {
   usage,
   storage,
@@ -791,6 +794,10 @@ const grownUps = new GrownUps(document.getElementById('ui')!, {
   stopAutosave: () => { playTogether?.leave(); autosave.stop(); },
   resumeAutosave: () => { if (!gameLife.signal.aborted) autosave.resume(); },
   playTogether: role => void openPlayTogether(role),
+  speed: {
+    report: place => speedLog.report(place),
+    picture: () => `${scene.renderer.domElement.width} × ${scene.renderer.domElement.height}`,
+  },
   // "Save a copy" never hands out stale progress: write the game now, else copy the live game.
   flushSave: () => !autosave.frozen && saveGame(),
   snapshotSave: landSave.snapshot,
@@ -1837,6 +1844,7 @@ let last = performance.now();
 function frame(now: number): void {
   if (gameLife.signal.aborted) return;
   const rawMs = now - last;
+  const workFrom = performance.now();
   const dt = Math.min(0.1, rawMs / 1000);
   last = now;
   playTogether?.frame(now, dt);
@@ -1965,6 +1973,14 @@ function frame(now: number): void {
     loadingReady = true;
     landShown = true;
     finishLoading();
+  }
+
+  if (!loadingHidden || game.paused || grownUps.isOpen || playTogether?.open || hud.blockingOverlayOpen || homeFade.running) speedLog.pause();
+  else {
+    speedLog.frame(!sky ? 'home' : nearSkyTown(sky.town, game.player.feetCell()) ? 'town' : 'islands', {
+      frameMs: rawMs, workMs: performance.now() - workFrom,
+      triangles: scene.renderer.info.render.triangles, draws: scene.renderer.info.render.calls, view: viewDistance.distance,
+    });
   }
 
   // Redraw the hotbar only when a count or the selection changed.
