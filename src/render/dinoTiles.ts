@@ -1,20 +1,99 @@
-/** Placeholder 16×16 tiles for the dinosaur blocks: a flat colour, a rim and a few marks. The art chunk replaces them. */
 const TILES = {
-  amber: { base: '#f2a62a', rim: '#c07718', mark: '#ffe08a' },
-  fossilStone: { base: '#b9ab94', rim: '#8a7d68', mark: '#f3ead6' },
-  speckledShell: { base: '#efe3c8', rim: '#c7b492', mark: '#7a9bb0' },
-  fernBlock: { base: '#3f9a55', rim: '#2b6e3c', mark: '#9be07a' },
+  amber: {
+    colours: ['#ad4920', '#d86a16', '#f2961d', '#ffb92d', '#ffda5c', '#fff29a', '#fffde2'],
+    rows: [
+      '1234445555544321',
+      '2455544433333542',
+      '3556333322233342',
+      '4566632222334322',
+      '4566332223345321',
+      '4453322233343321',
+      '3433222333333221',
+      '3332223334432221',
+      '2322233345532221',
+      '2322333344332211',
+      '2323333333222611',
+      '2233433332226661',
+      '2234533322212611',
+      '1323332222111321',
+      '1232221111113210',
+      '0111112222221100',
+    ],
+  },
+  fossilStone: {
+    colours: ['#776558', '#96816d', '#b6a48b', '#cebea4', '#e5cea7', '#fff0cc', '#fff9e5'],
+    rows: [
+      '2333322333333232',
+      '3322222222332221',
+      '3222125555522221',
+      '3222566444552212',
+      '2225600000445222',
+      '3255025552044521',
+      '3250256445204521',
+      '2250250045204521',
+      '2240255440204521',
+      '3245020002055211',
+      '3244522220550221',
+      '2204455555502221',
+      '2220044440555221',
+      '3122200002444022',
+      '2322222212000221',
+      '1211122211121110',
+    ],
+  },
+  speckledShell: {
+    colours: ['#506a91', '#799cbe', '#a6ced6', '#c6aa8b', '#e6d1af', '#fff0cf', '#fffbe6'],
+    rows: [
+      '5666666556666665',
+      '6655555555551554',
+      '6552255555510554',
+      '6511105555554554',
+      '6510045555555525',
+      '6554455552555514',
+      '5655555511055544',
+      '6555155550455554',
+      '6550455555555554',
+      '6555555555522154',
+      '5525555555111044',
+      '5104551555100445',
+      '5445510555444544',
+      '4555544555555543',
+      '5455555545415443',
+      '3444434444443333',
+    ],
+  },
+  fernBlock: {
+    colours: ['#195b45', '#24764c', '#379552', '#56b557', '#80d95f', '#b5ef79', '#e1ffa0'],
+    rows: [
+      '1222112233211221',
+      '2321101222101561',
+      '3210122102105510',
+      '2102322101044021',
+      '1022211400340122',
+      '0121001540405521',
+      '1210540544454310',
+      '2301544044300012',
+      '2210035440555431',
+      '1105403444433100',
+      '2104540400001221',
+      '3210354455543221',
+      '1200034433310012',
+      '0155443011123321',
+      '1044330122222210',
+      '0124301221101100',
+    ],
+  },
 };
 export type DinoTile = keyof typeof TILES;
 export const DINO_TILES = Object.keys(TILES) as DinoTile[];
 export const isDinoTile = (name: string): name is DinoTile => Object.hasOwn(TILES, name);
 
 export function paintDinoTile(name: DinoTile, ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect'>): void {
-  const { base, rim, mark } = TILES[name];
-  ctx.fillStyle = rim;
-  ctx.fillRect(0, 0, 16, 16);
-  ctx.fillStyle = base;
-  ctx.fillRect(1, 1, 14, 14);
-  ctx.fillStyle = mark;
-  for (const [x, y] of [[3, 4], [10, 3], [7, 8], [4, 11], [11, 10]]) ctx.fillRect(x!, y!, 2, 2);
+  const { colours, rows } = TILES[name];
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      ctx.fillStyle = colours[Number(rows[y][x])];
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
 }
