@@ -1153,7 +1153,7 @@ html, body {
 @media (max-width: 620px) {
   .wizard-screen { padding-right: 8px; }
   /* As many cards and answers side by side as fit: nothing is ever off the side of a phone. */
-  .wiz-grid { width: 100%; grid-template-columns: repeat(auto-fit, minmax(100px, 120px)); justify-content: center; }
+  .wiz-grid { width: 100%; grid-template-columns: repeat(auto-fit, 108px); justify-content: center; }
   .wiz-grid .wiz-card { width: auto; }
   .wiz-shelf, .wiz-options, .wiz-ask { flex-wrap: wrap; justify-content: center; }
   .wiz-head { padding-right: 104px; box-sizing: border-box; flex-wrap: wrap; }

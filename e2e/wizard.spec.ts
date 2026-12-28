@@ -444,16 +444,18 @@ test.describe('the wizard\'s tower', () => {
       await page.screenshot({ path: `test-results/wizard-trade-${w}.png` });
       await ev(page, d => d.wizard().tab('puzzle'));
       await fits('doors');
-      await everyday(page);
+      // A tap in the menu's first moments is dropped on purpose: tap until the door opens.
+      await expect.poll(async () => { await everyday(page); return !!(await ev<any>(page, d => d.wizard().puzzle())); }).toBe(true);
       const kinds = new Set<string>();
       for (let i = 0; i < 40; i++) {
         await ev(page, d => { d.wizard().tab('trade'); d.wizard().tab('puzzle'); });
         await everyday(page);
-        const kind = (await ev<any>(page, d => d.wizard().puzzle())).kind;
-        if (kinds.has(kind)) continue;
+        const kind = (await ev<any>(page, d => d.wizard().puzzle()))?.kind;
+        if (!kind || kinds.has(kind)) continue;
         kinds.add(kind);
         await fits(kind);
       }
+      expect(kinds.size).toBeGreaterThan(2);
       await ev(page, d => d.wizard().play({ kind: 'count', level: 9, wants: [{ thing: 'apple', n: 20 }], shelf: ['apple', 'egg', 'carrot'] }));
       await fits('count');
       await page.screenshot({ path: `test-results/wizard-count-${w}.png` });
