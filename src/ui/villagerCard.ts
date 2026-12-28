@@ -44,7 +44,11 @@ const button = (cls: string, label: string, text?: string): HTMLButtonElement =>
   return b;
 };
 
+/** The hand-over tick takes the place of the yes tick: this long after a yes it does nothing. */
+export const ACCEPT_SETTLE_MS = 700;
+
 export class VillagerCard {
+  private acceptedAt = -Infinity;
   private readonly root = el('div', 'vcard');
   private readonly box = el('div', 'vcard-box');
   private who_: HomeVillagerId = 'bramble';
@@ -136,12 +140,14 @@ export class VillagerCard {
 
   private accept(): void {
     if (!this.deps.friends.accept(this.who_)) return;
+    this.acceptedAt = this.now();
     this.deps.changed();
     this.say(FRIEND_LINES[this.who_].accepted);
     this.render();
   }
 
   private finish(): void {
+    if (this.now() - this.acceptedAt < ACCEPT_SETTLE_MS) return; // the end of a double tap on the first tick
     if (this.deps.friends.finish(this.who_) !== 'done') {
       this.deps.sfx?.nudge();
       this.say(FRIEND_LINES[this.who_].notYet);
@@ -219,6 +225,7 @@ export class VillagerCard {
   }
 
   private render(): void {
+    const inside = this.root.contains(document.activeElement);
     const who = this.who_;
     const def = VILLAGERS.find(v => v.id === who)!;
     const head = el('div', 'vcard-head');
@@ -265,6 +272,8 @@ export class VillagerCard {
       this.box.appendChild(gift);
     }
     this.box.append(this.jobPanel(), actions, close);
+    // The button he pressed has gone: keep the keyboard (Escape) inside the card.
+    if (inside && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true });
     this.refreshFocus();
   }
 

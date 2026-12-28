@@ -1,12 +1,13 @@
 import { BlockId } from '../core/blocks';
 import { distance, type Rect } from '../core/village';
-import { findPath, isStandable, type Cell } from '../core/pathfind';
+import { findPath, isStandable, settleCell, type Cell } from '../core/pathfind';
 import type { World } from '../core/world';
 
 /** How far from Willow's house her cat may wander. */
 export const CAT_RANGE = 24;
 const CLOSEST = 5;
 const SEARCH_NODES = 6000;
+const NEAR_NODES = 60;
 
 /** On the surface (open sky overhead), somewhere he can stand. */
 export function catCanSit(world: World, [x, y, z]: Cell): boolean {
@@ -25,7 +26,8 @@ const inTheOpen = (world: World, [x, y, z]: Cell): boolean => {
 
 /**
  * A spot for the cat: outside every house, within CAT_RANGE of Willow's, on the surface and walkable
- * from her door. Null when he has built all the way round.
+ * from her door (or beside it, if a block or a hole is in the way). At most one path is searched for per call, so a
+ * null only means "not this time": the caller tries again, and after a while uses `catNear`.
  */
 export function catSpot(world: World, house: Rect, door: Cell, others: readonly Rect[], rng: () => number, tries = 120): Cell | null {
   for (let i = 0; i < tries; i++) {
@@ -36,7 +38,22 @@ export function catSpot(world: World, house: Rect, door: Cell, others: readonly 
     const cell: Cell = [x, world.topSolidY(x, z) + 1, z];
     // Never down a cave ramp or a pit: about the level of her door, with no walls of ground round her.
     if (cell[1] < door[1] - 1 || cell[1] > door[1] + 4 || !catCanSit(world, cell) || !inTheOpen(world, cell)) continue;
-    if (findPath(world, door, cell, SEARCH_NODES)) return cell;
+    return findPath(world, settleCell(world, door), cell, SEARCH_NODES) ? cell : null;
+  }
+  return null;
+}
+
+/** Her house is walled in: a spot in the open a few steps from him instead, so the job can always be finished. */
+export function catNear(world: World, feet: Cell): Cell | null {
+  for (let r = 2; r <= 6; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const x = feet[0] + dx, z = feet[2] + dz;
+        const cell: Cell = [x, world.topSolidY(x, z) + 1, z];
+        if (Math.abs(cell[1] - feet[1]) <= 2 && world.inBounds(...cell) && catCanSit(world, cell) && findPath(world, feet, cell, NEAR_NODES)) return cell;
+      }
+    }
   }
   return null;
 }

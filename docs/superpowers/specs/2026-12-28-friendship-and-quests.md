@@ -30,7 +30,7 @@ Giving always needs the food button: a tap with food in hand never gives it by a
 saplings, Willow 8 white wool blocks), given in full or kept waiting until his bag has room, a new hello, and a heart by
 their door. Best friends sometimes stroll as far as the player when he is in the village and wave. Visiting his cottage is not in this step.
 
-**Save.** One optional field on the v3 save: `friends?: { hearts, gifts (given), shared (last date), job? }`. Rules:
+**Save.** One optional field on the v3 save: `friendship?: { hearts, gifts, shared (last date), traded, turn, job? }` (`friends` already holds the grump friends). Rules:
 additive only; validated on load (bad parts dropped, never the save); hearts and gifts merge by maximum/true so a stale
 tab can never lower them; a present can never be given twice; absent field means zero hearts. The sky save path carries it
 untouched. Older saves load unchanged. v1 and v2 keys are never written.

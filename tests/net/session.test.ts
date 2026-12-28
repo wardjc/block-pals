@@ -66,6 +66,8 @@ test('visitor digs, plants, helps and builds independently, and refusals roll ba
     game.selected = BlockId.Bricks;
     const events: string[] = [];
     game.on(event => events.push(event.type));
+    const whose: string[] = []; // his picture jobs count only his own planting and picking
+    game.farm.onEvent(event => whose.push(`${event.type} ${game.visitorActing ? 'visitor' : 'his'}`));
     game.update(19);
     await vi.waitFor(() => expect(visitor.state).toBe('ready'));
     expect(visitor.request('dig', [14, 1, 12])).toBe(true);
@@ -104,6 +106,9 @@ test('visitor digs, plants, helps and builds independently, and refusals roll ba
     expect(game.selected).toBe(BlockId.Bricks);
     game.update(1);
     expect(events).toEqual(['idle']);
+    expect(whose).toContain('planted visitor');
+    expect(whose.filter(w => w.endsWith('his'))).toEqual([]);
+    expect(game.visitorActing).toBe(false);
   } finally { s.host.close(); }
 });
 

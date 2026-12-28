@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { JOB_LINES, friendTexts } from '../../src/content/friendWords';
 import { JOBS } from '../../src/content/jobs';
 import { BlockId } from '../../src/core/blocks';
-import { FOLK, friendState } from '../../src/core/friendSave';
+import { FOLK, friendState, mergeFriendship } from '../../src/core/friendSave';
 import { Inventory } from '../../src/core/inventory';
 import { ItemId } from '../../src/core/items';
 import { Friends, REST_SECONDS } from '../../src/game/friendship';
@@ -101,6 +101,17 @@ describe('hearts and presents', () => {
     expect(friends.foodFor('willow', 'hand')).toBeNull();
     expect(friends.foodFor('willow', ItemId.Apple)).toBe(ItemId.Apple);
     expect(friends.foodFor('willow', ItemId.Wheat)).toBeNull();
+  });
+
+  test('a date saved while the clock was far ahead never holds a heart back, and gives way to a real one', () => {
+    const { bag, friends } = make({ shared: { bramble: '2030-01-01' } });
+    bag.add(ItemId.Cake, 2);
+    expect(friends.share('bramble', ItemId.Cake)).toBe('heart');
+    expect(friends.share('bramble', ItemId.Cake)).toBe('thanks');
+    const merged = mergeFriendship(friends.state, { shared: { bramble: '2030-01-01' } }, '2026-12-28');
+    expect(merged?.shared?.bramble).toBe('2026-12-28');
+    // One day ahead may just be midnight in another tab.
+    expect(mergeFriendship({ shared: { fern: '2026-12-29' } }, { shared: { fern: '2026-12-28' } }, '2026-12-28')?.shared?.fern).toBe('2026-12-29');
   });
 
   test('the first trade is worth one heart, once', () => {

@@ -1,6 +1,6 @@
 import type { JobDef } from '../content/jobs';
 import type { HomeVillagerId } from '../content/villagers';
-import { MAX_HEARTS, PRESENTS, jobDef, type FriendState } from '../core/friendSave';
+import { MAX_HEARTS, PRESENTS, aheadOfTime, jobDef, localDay, type FriendState } from '../core/friendSave';
 import { MAX_STACK, type Inventory } from '../core/inventory';
 import { ITEMS, ItemId, isItemId, type StackId } from '../core/items';
 import type { ShopId } from '../core/shops';
@@ -21,9 +21,7 @@ export type FriendBag = Pick<Inventory, 'count' | 'add' | 'remove'>;
 
 export interface ActiveJob { who: HomeVillagerId; job: JobDef; have: number; ready: boolean }
 
-/** The local date, as saved: YYYY-MM-DD. */
-export const localDay = (now: Date = new Date()): string =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+export { localDay };
 
 export class Friends {
   private readonly rest = new Map<HomeVillagerId, number>();
@@ -125,7 +123,8 @@ export class Friends {
    */
   share(who: HomeVillagerId, food: ItemId): 'heart' | 'thanks' {
     const day = this.today();
-    if (food !== FAVOURITE[who] || this.bestFriend(who) || day <= (this.state.shared[who] ?? '') || !this.bag.remove(food, 1)) return 'thanks';
+    const last = this.state.shared[who] ?? '';
+    if (food !== FAVOURITE[who] || this.bestFriend(who) || (day <= last && !aheadOfTime(last, day)) || !this.bag.remove(food, 1)) return 'thanks';
     this.state.shared[who] = day;
     this.raise(who);
     return 'heart';
