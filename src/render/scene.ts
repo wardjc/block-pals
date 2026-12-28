@@ -3,6 +3,9 @@ import type { World } from '../core/world';
 import { createAtlas } from './atlas';
 import { CameraRig, clearance } from './cameraRig';
 import { castVoxelRay, type VoxelHit } from './voxelRay';
+import { BlockId } from '../core/blocks';
+import { waterAlong, type Streams } from '../core/flow';
+import { WaterView } from './water';
 import { DirtySections, sectionKey } from './chunkDirty';
 import { cameraZone, CULL_MARGIN, FOG_FAR, radialFactor, SectionQueue, visibleSections, type CameraZone } from './chunkCull';
 import { CAMERA_FAR, NEAR_MAX, cameraFar, cameraNear, easeNear, nearMaxFor, setCurrentCameraFar } from './depthPolicy';
@@ -92,6 +95,8 @@ export class GameScene {
   /** The far-terrain layer (one extra draw call, own pass) and whether this frame draws it. */
   private readonly horizon: Horizon;
   private horizonOn = false;
+  /** The springs' water, when the game has given it (one draw call, none while there is no water). */
+  private water: { view: WaterView; streams: Streams } | null = null;
   private readonly solidMat: THREE.MeshLambertMaterial;
   private readonly transMat: THREE.MeshLambertMaterial;
   /** Yaw, pitch and the wall-aware distance of the camera (spec §7c). */
@@ -240,6 +245,24 @@ export class GameScene {
    */
   snapFollow(): void {
     this.followed = false;
+  }
+
+  setWater(streams: Streams): void {
+    const view = new WaterView(this.world, streams, shader => {
+      shader.uniforms.uHaze = this.horizon.hazeUniform;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform float uHaze;\nvoid main() {')
+        .replace('#include <fog_fragment>', FOG_FRAGMENT);
+    });
+    this.water = { view, streams };
+    this.scene.add(view.mesh);
+  }
+
+  /** The water a finger is on (for the empty bucket), or null when a block is in front of it. */
+  waterUnder(clientX: number, clientY: number): [number, number, number] | null {
+    if (!this.water) return null;
+    const { origin, dir } = this.pickRay(clientX, clientY);
+    return waterAlong(this.world, this.water.streams, origin, dir, PICK_RANGE);
   }
 
   /** Cave mouths (world cells): within MOUTH_NEAR of one the underground layers are drawn too. */
@@ -652,7 +675,13 @@ export class GameScene {
     const dir = { x: d.x, y: d.y, z: d.z };
     // The start cell is skipped: only a block entered through a face can be picked.
     if (!castVoxelRay(this.world, o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE, true, h)) return { origin, dir, block: null, t: null };
-    return { origin, dir, block: { cell: [h.x, h.y, h.z], normal: [h.nx, h.ny, h.nz] }, t: h.t };
+    const block = { cell: [h.x, h.y, h.z] as [number, number, number], normal: [h.nx, h.ny, h.nz] as [number, number, number] };
+    // A spring can be picked, but an animal or a villager standing in or behind it still comes first.
+    let t: number | null = h.t;
+    if (this.world.get(h.x, h.y, h.z) === BlockId.Spring) {
+      t = castVoxelRay(this.world, o.x, o.y, o.z, d.x, d.y, d.z, PICK_RANGE, true, h, false, true) ? h.t : null;
+    }
+    return { origin, dir, block, t };
   }
 
   pick(clientX: number, clientY: number): { cell: [number, number, number]; normal: [number, number, number] } | null {
@@ -730,6 +759,7 @@ export class GameScene {
       dp.x = c.x; dp.z = c.z; dp.fog = this.fogEnd;
       this.disposeFar();
     }
+    this.water?.view.update(timeSeconds);
     if (this.anyVisibleShimmer() && this.atlas.shimmer(timeSeconds)) this.shimmerRepaints++;
     this.drawFrame();
   }

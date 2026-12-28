@@ -7,7 +7,7 @@ import { canCollect, canPlace, withinPickReach, withinReach } from '../core/plac
 import type { World } from '../core/world';
 import type { Farm } from './farm';
 
-export type DigEvent = { type: 'collected'; id: StackId } | { type: 'full'; id: StackId } | { type: 'gem' };
+export type DigEvent = { type: 'drained'; cell: Cell } | { type: 'collected'; id: StackId } | { type: 'full'; id: StackId } | { type: 'gem' };
 
 export function digBlock(
   world: World, farm: Farm, bag: Inventory, feet: Cell, occupied: () => Cell[], cell: Cell, emit?: (event: DigEvent) => void,
@@ -24,6 +24,12 @@ export function digBlock(
       emit?.({ type: 'full', id: yields(info?.kind ?? 'apple', info?.stage ?? 3)[0].id });
     }
     return result.type === 'harvested';
+  }
+  // A dug spring just goes: there is nothing to carry.
+  if (here === BlockId.Spring) {
+    world.set(...cell, BlockId.Air);
+    emit?.({ type: 'drained', cell });
+    return true;
   }
   const id = yieldOf(here);
   if (id === null) return false;

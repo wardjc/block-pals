@@ -52,7 +52,8 @@ describe('farm blocks', () => {
     }
     // The mythical blocks (40..47) and the cave blocks (56..64) follow; see mythical.test.ts and caveBlocks.test.ts.
     expect(Math.max(...Object.keys(BLOCKS).map(Number).filter(id => id <= 71))).toBe(64); // the sky blocks (72 up) come after
-    expect(Object.keys(BLOCKS).length).toBe(68); // with the eight star prizes (48..55), the three sky blocks (72..74) and the four dinosaur blocks (80..83)
+    expect(Object.keys(BLOCKS).length).toBe(69); // with the eight star prizes (48..55), the three sky blocks (72..74), the spring (75) and the four dinosaur blocks (80..83)
+    expect(BlockId.Spring).toBe(75);
   });
 
   test('plants are non-solid, collectable, transparent crosses with stage info', () => {

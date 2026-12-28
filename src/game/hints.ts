@@ -27,10 +27,10 @@ export function digDownReady(flags: Pick<SaveFlags, 'ledToVillage' | 'cavesSeen'
 
 /** Once-only hints, saved (`flags.hints`). Each is a plain-word line from Pip. */
 export type HintKey = 'plantSome' | 'needWaterSun' | 'cropReady' | 'holdOutFood' | 'tryMunch'
-  | 'grumpArrives' | 'plantsWaiting' | 'craftWeapon' | 'pickWeapon' | 'friendMade';
+  | 'grumpArrives' | 'plantsWaiting' | 'craftWeapon' | 'pickWeapon' | 'friendMade' | 'pondBucket';
 const HINT_KEYS: readonly HintKey[] = [
   'plantSome', 'needWaterSun', 'cropReady', 'holdOutFood', 'tryMunch',
-  'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade',
+  'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade', 'pondBucket',
 ];
 
 /** The facts a hint needs to be true when it is said. */
@@ -54,6 +54,8 @@ export interface HintContext {
   weaponSelected?: boolean;
   sulkyInView?: boolean;
   friendJustMade?: boolean;
+  /** An empty bucket, close to water. */
+  bucketByWater?: boolean;
 }
 
 /** Pip says the weapon hint this long after a grump arrives, if he still has no weapon. */
@@ -73,6 +75,7 @@ const READY: Record<HintKey, (c: HintContext) => boolean> = {
   craftWeapon: c => c.grumpHere === true && c.hasWeapon !== true && (c.grumpWaitedSeconds ?? 0) >= CRAFT_WEAPON_AFTER_SECONDS,
   pickWeapon: c => c.hasWeapon === true && c.sulkyInView === true && c.weaponSelected !== true,
   friendMade: c => c.friendJustMade === true,
+  pondBucket: c => c.bucketByWater === true,
 };
 
 export class FarmHints {

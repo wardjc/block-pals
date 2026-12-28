@@ -59,6 +59,8 @@ export class Farm {
   private plantSnapshot: readonly Cell[] | undefined;
   private readonly due = new Set<Crop | Tree>();
   private readonly listeners: Array<(e: FarmEvent) => void> = [];
+  /** The springs and streams, when the game has them: plants beside them grow faster. */
+  water: { watered(cell: Cell): boolean } | null = null;
 
   constructor(private readonly world: World, private readonly inv: Inventory) {}
 
@@ -415,13 +417,13 @@ export class Farm {
     const amount = Math.min(ms, OFFLINE_CAP_MS);
     for (const c of this.crops.values()) {
       if (c.stage >= 3 || paused?.(c.x, c.y, c.z)) continue;
-      const r = advanceStage(c.stage, c.p, amount * growthRateAt(this.world, [c.x, c.y, c.z]), STAGE_MS, 3);
+      const r = advanceStage(c.stage, c.p, amount * growthRateAt(this.world, [c.x, c.y, c.z], this.water), STAGE_MS, 3);
       c.p = r.progress;
       if (r.stage > c.stage) { c.stage = r.stage; this.due.add(c); }
     }
     for (const t of this.trees) {
       if (t.stage >= 3 || paused?.(t.x, t.y, t.z)) continue;
-      const r = advanceStage(t.stage, t.p, amount * growthRateAt(this.world, [t.x, t.y, t.z]), TREE_STAGE_MS, 3);
+      const r = advanceStage(t.stage, t.p, amount * growthRateAt(this.world, [t.x, t.y, t.z], this.water), TREE_STAGE_MS, 3);
       t.p = r.progress;
       if (r.stage > t.stage) { t.stage = r.stage; this.due.add(t); }
     }

@@ -75,7 +75,9 @@ export enum BlockId {
   CloudFloor,
   // Found in the rock of the sky islands (never in the home world).
   Diamond,
-  // Prizes for Professor Fossil's games. 75 to 79 stay spare.
+  // Where water wells up: poured from his bucket, never carried. 76 to 79 stay spare.
+  Spring,
+  // Prizes for Professor Fossil's games.
   Amber = 80,
   FossilStone,
   SpeckledShell,
@@ -192,6 +194,8 @@ export const BLOCKS: Record<BlockId, BlockDef> = {
   [BlockId.CloudFloor]: { id: BlockId.CloudFloor, name: 'cloud floor', solid: true, collectable: false, transparent: false, icon: 'skyFloor' },
   // Pale-blue and sparkly: solid, dug like stone, carried as itself, placed like any building block.
   [BlockId.Diamond]: { id: BlockId.Diamond, name: 'Diamond', solid: true, collectable: true, transparent: false, icon: 'diamond' },
+  // Walk-through, so water never traps anyone. Dug like a block (collectable) but gives nothing (isCarriable).
+  [BlockId.Spring]: { id: BlockId.Spring, name: 'spring', solid: false, collectable: true, transparent: true, icon: 'water' },
   [BlockId.Amber]: mythical(BlockId.Amber, 'amber', 'amber'),
   [BlockId.FossilStone]: mythical(BlockId.FossilStone, 'fossil stone', 'fossilStone'),
   [BlockId.SpeckledShell]: mythical(BlockId.SpeckledShell, 'speckled shell', 'speckledShell'),
@@ -226,5 +230,5 @@ export function isPlantBlock(id: BlockId): boolean {
 export function isCarriable(id: number): id is BlockId {
   return Number.isInteger(id) && Object.hasOwn(BLOCKS, id)
     && id !== BlockId.Air && id !== BlockId.Bedrock && id !== BlockId.AppleLeaves && !isPlantBlock(id)
-    && id !== BlockId.GemOre && id !== BlockId.Chest && id !== BlockId.CloudFloor;
+    && id !== BlockId.GemOre && id !== BlockId.Chest && id !== BlockId.CloudFloor && id !== BlockId.Spring;
 }

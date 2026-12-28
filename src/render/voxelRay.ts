@@ -8,7 +8,22 @@ import type { World } from '../core/world';
  */
 export function blocksRay(id: BlockId, forCamera = false): boolean {
   if (id === BlockId.Air || id === BlockId.Water) return false;
-  return !(forCamera && BLOCKS[id].shape === 'cross');
+  return !(forCamera && (BLOCKS[id].shape === 'cross' || id === BlockId.Spring));
+}
+
+/** A spring is tapped where its fountain is drawn, so the ground just past it can still be tapped. */
+function hitsFountain(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, x: number, y: number, z: number): boolean {
+  let t0 = 0, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const o = i === 0 ? ox - x : i === 1 ? oy - y : oz - z;
+    const d = i === 0 ? dx : i === 1 ? dy : dz;
+    const lo = i === 1 ? 0 : 0.12, hi = 0.88;
+    if (d === 0) { if (o < lo || o > hi) return false; continue; }
+    const a = (lo - o) / d, b = (hi - o) / d;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  return t0 <= t1;
 }
 
 export interface VoxelHit {
@@ -38,6 +53,8 @@ export function castVoxelRay(
   skipStart: boolean,
   out: VoxelHit,
   forCamera = false,
+  /** Springs are not in the way (who is behind one can still be tapped). */
+  pastSprings = false,
 ): boolean {
   let x = Math.floor(ox);
   let y = Math.floor(oy);
@@ -56,7 +73,8 @@ export function castVoxelRay(
   const maxSteps = Math.ceil(maxT * 3) + 3;
 
   for (let i = 0; i < maxSteps; i++) {
-    if (!(first && skipStart) && world.inBounds(x, y, z) && blocksRay(world.get(x, y, z), forCamera)) {
+    if (!(first && skipStart) && world.inBounds(x, y, z) && blocksRay(world.get(x, y, z), forCamera)
+      && !(world.get(x, y, z) === BlockId.Spring && (pastSprings || !hitsFountain(ox, oy, oz, dx, dy, dz, x, y, z)))) {
       out.x = x; out.y = y; out.z = z;
       out.nx = nx; out.ny = ny; out.nz = nz;
       out.t = t;

@@ -79,6 +79,8 @@ export const FACTS: Readonly<Record<string, Fact>> = {
   'fossil stone': { name: 'Fossil stone', fact: 'A fossil is the shape of a very old plant or animal left in rock.' },
   'speckled shell': { name: 'Speckled shell', fact: 'Many bird eggs have speckles on the shell. The spots can help them to hide.' },
   'fern block': { name: 'Fern block', fact: 'Ferns are very old plants. Ferns grew on Earth when dinosaurs were about.' },
+  'bucket': { name: 'Bucket', fact: 'A bucket carries water. Its handle helps you lift it.' },
+  'full bucket': { name: 'Full bucket', fact: 'Water is runny and takes the shape of the bucket. It flows downhill.' },
   'Diamond': { name: 'Diamond', fact: 'Most diamonds formed deep under the ground, long, long ago. Volcanoes carried them up near the top.' },
 };
 

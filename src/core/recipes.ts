@@ -8,11 +8,13 @@ export interface Recipe {
   word: string;
   /** A one-off (the friendly weapons): once owned it cannot be made again, so a spare is never wasted. */
   once?: boolean;
+  /** Another form of the same thing: holding it counts as owning the result. */
+  also?: StackId;
 }
 
 /** A once-only recipe whose result is already in the bag. */
 export const owns = (inv: { count(id: StackId): number }, r: Recipe): boolean =>
-  r.once === true && inv.count(r.output.id) > 0;
+  r.once === true && (inv.count(r.output.id) > 0 || (r.also !== undefined && inv.count(r.also) > 0));
 
 export const RECIPES: Recipe[] = [
   {
@@ -64,5 +66,13 @@ export const RECIPES: Recipe[] = [
     output: { id: ItemId.WaterSquirter, n: 1 },
     word: 'water squirter',
     once: true,
+  },
+  {
+    id: 'bucket',
+    inputs: [{ id: BlockId.Planks, n: 3 }],
+    output: { id: ItemId.Bucket, n: 1 },
+    word: 'bucket',
+    once: true,
+    also: ItemId.FullBucket,
   },
 ];

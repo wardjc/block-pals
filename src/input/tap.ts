@@ -1,7 +1,8 @@
 import { BLOCKS, BlockId } from '../core/blocks';
+import { canPour } from '../core/bucket';
 import { canPlant } from '../core/crops';
 import { WEAPON_REACH, weaponDistance } from '../core/grumpRules';
-import { FEEDS, isItemId, isWeapon, ITEMS, type StackId } from '../core/items';
+import { FEEDS, isItemId, isWeapon, ItemId, ITEMS, type StackId } from '../core/items';
 import type { Cell } from '../core/pathfind';
 import { isStandable } from '../core/pathfind';
 import { canCollect, canPlace, withinPickReach, withinReach } from '../core/placement';
@@ -12,6 +13,10 @@ import type { HomeVillagerId } from '../content/villagers';
 export type TapIntent =
   | { kind: 'walk'; to: Cell }
   | { kind: 'place'; cell: Cell }
+  /** The empty bucket fills from the water here (a spring is scooped up). */
+  | { kind: 'fill'; cell: Cell }
+  /** The full bucket pours a spring into this (free) cell. */
+  | { kind: 'pour'; cell: Cell }
   /** A seed or sapling goes into the soil at this (free) cell. */
   | { kind: 'plant'; cell: Cell }
   /** Water or sunshine for the plant in this cell (or a block of an apple tree). */
@@ -72,6 +77,8 @@ export interface TapExtras {
   catHit?: { dist: number; cell: Cell } | null;
   /** The finger is on the star arch itself. */
   archHit?: boolean;
+  /** The water under the finger, nearer than any block (only looked for with the empty bucket). */
+  waterAt?: Cell | null;
   /** Whether a cell is a plant or part of an apple tree. Defaults to "the block is a plant". */
   plantAt?: (cell: Cell) => boolean;
 }
@@ -135,7 +142,8 @@ export function approachCell(
  * pet; farther: walk next to it); (2) a plant or apple tree: in reach it is helped, farther the
  * player walks to the plant's own cell (plants are walkable); (3) a seed selected and room to
  * plant: plant in reach, walk otherwise; (4) with the hand walk to the cell in front of the tapped
- * face; with a block build on the tapped face if within reach and there is room, otherwise walk.
+ * face; the empty bucket fills from water under the finger (after any chest) and the full one pours where a
+ * block would go; with a block build on the tapped face if within reach and there is room, otherwise walk.
  * A closed treasure chest (plan Task 19) comes first among the blocks: in pick reach it opens,
  * whatever is selected, and is never built against; farther, he walks beside it. An open chest is
  * an ordinary block. A tap never digs or harvests.
@@ -176,10 +184,13 @@ export function resolveTap(
     }
     if (animal.cell) return { kind: 'walk', to: animal.cell };
   }
-  if (!hit) return { kind: 'none' };
-  if (world.get(...hit.cell) === BlockId.Chest) {
+  const water = selected === ItemId.Bucket ? extras.waterAt : null;
+  if (!hit && !water) return { kind: 'none' };
+  if (hit && world.get(...hit.cell) === BlockId.Chest) {
     return withinPickReach(world, playerFeet, hit.cell) ? { kind: 'open', cell: hit.cell } : { kind: 'walkNear', block: hit.cell };
   }
+  if (water) return withinReach(playerFeet, water) ? { kind: 'fill', cell: water } : { kind: 'walk', to: water };
+  if (!hit) return { kind: 'none' };
   const front = frontOf(hit);
   const isPlant = extras.plantAt ?? ((c: Cell) => BLOCKS[world.get(...c)].plant !== undefined);
   if (isPlant(hit.cell)) {
@@ -187,6 +198,9 @@ export function resolveTap(
   }
   if (selected !== 'hand' && isItemId(selected) && ITEMS[selected].kind === 'seed' && canPlant(world, front, occupied)) {
     return withinReach(playerFeet, front) ? { kind: 'plant', cell: front } : { kind: 'walk', to: front };
+  }
+  if (selected === ItemId.FullBucket && withinReach(playerFeet, hit.cell) && canPour(world, front, occupied)) {
+    return { kind: 'pour', cell: front };
   }
   if (selected !== 'hand' && !isItemId(selected) && withinReach(playerFeet, hit.cell) && canPlace(world, front, occupied, selected)) {
     return { kind: 'place', cell: front };

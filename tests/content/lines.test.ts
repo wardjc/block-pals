@@ -6,7 +6,7 @@ const keys = Object.keys(LINES) as LineKey[];
 
 describe('lines', () => {
   it('every LineKey has at least one line', () => {
-    expect(keys).toHaveLength(66); // Includes the three baked foods' munch lines.
+    expect(keys).toHaveLength(69); // Includes the three baked foods' munch lines and the three bucket lines.
     for (const k of keys) {
       expect(LINES[k].length).toBe(4);
       expect(new Set(LINES[k]).size).toBe(4);

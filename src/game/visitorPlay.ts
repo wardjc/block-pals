@@ -1,4 +1,5 @@
 import { mouthCells } from '../core/caves';
+import { Streams } from '../core/flow';
 import type { Cell } from '../core/pathfind';
 import type { SkyLayout } from '../core/sky';
 import type { Land } from '../core/skySave';
@@ -40,6 +41,9 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
   const { player } = controls;
   const visual = World.fromBuffer(world.sizeX, world.sizeY, world.sizeZ, world.buffer.slice());
   const scene = new GameScene(document.getElementById('game')!, visual);
+  // Each device works the streams out for itself, from the springs in the world it is shown.
+  const streams = new Streams(visual);
+  scene.setWater(streams);
   const root = document.getElementById('ui')!;
   const canvas = scene.renderer.domElement;
   const testMode = (import.meta.env.DEV || import.meta.env.MODE === 'e2e')
@@ -220,6 +224,7 @@ export function startVisitor({ session, layout, land, storage, panel }: Options)
       controls.step(dt);
     }
     updatePrediction();
+    streams.update();
     const { x, z } = player.pos;
     const distance = Math.hypot(x - model.position.x, z - model.position.z);
     model.position.set(x, player.visualY, z);

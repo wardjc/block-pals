@@ -64,7 +64,7 @@ describe('weapon recipes (grumps chunk A, task 2)', () => {
   });
 
   test('existing recipes behave exactly as before (not once, still repeatable)', () => {
-    for (const r of RECIPES.filter(r => !WEAPON_IDS.includes(r.id))) expect(r.once).toBeUndefined();
+    for (const r of RECIPES.filter(r => ![...WEAPON_IDS, 'bucket'].includes(r.id))) expect(r.once).toBeUndefined();
     const inv = new Inventory();
     inv.add(BlockId.Wood, 2);
     expect(craft(inv, recipe('planks'))).toBe(true);

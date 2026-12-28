@@ -1,11 +1,13 @@
 import { BlockId } from '../core/blocks';
 import type { HomeVillagerId } from '../content/villagers';
 import { insideWall } from '../core/bounds';
+import { fillBucket, pourBucket } from '../core/bucket';
 import { canCraft, craft } from '../core/crafting';
+import { Streams } from '../core/flow';
 import { Inventory, MAX_STACK } from '../core/inventory';
 import { FIRE_COOLDOWN, GRUMP_LEVEL_RANGE, WEAPON_ORIGIN_Y, WEAPON_REACH, WEAPON_TARGET_Y, becomesFriend, rewardFor, weaponDistance, type RewardEntry as GrumpReward } from '../core/grumpRules';
 import { castVoxelRay, type VoxelHit } from '../render/voxelRay';
-import { FEEDS, GIFT, isItemId, isWeapon, ITEMS, weaponKind, type ItemId, type StackId, type WeaponKind } from '../core/items';
+import { FEEDS, GIFT, isItemId, isWeapon, ItemId, ITEMS, weaponKind, type StackId, type WeaponKind } from '../core/items';
 import { findPath, GENTLE_DROP, isStandable, pathTowards, smoothPath, type Cell } from '../core/pathfind';
 import { EMPTY_CAVES, type CaveLayout } from '../core/caves';
 import { homeSpot, isDeep } from '../core/home';
@@ -34,6 +36,12 @@ export type GameEvent =
   | { type: 'chestOpened'; reward: readonly RewardEntry[]; cell: Cell }
   | { type: 'placed'; id: BlockId }
   | { type: 'crafted'; recipe: string }
+  /** The bucket was filled: from pond water or a stream, or by scooping a spring up (it is gone). */
+  | { type: 'filled'; from: 'water' | 'spring'; cell: Cell }
+  /** A spring was poured here. */
+  | { type: 'poured'; cell: Cell }
+  /** A spring was dug away. */
+  | { type: 'drained'; cell: Cell }
   | { type: 'full'; id: StackId }
   | { type: 'noPath' }
   /** A tap he cannot walk to while deep underground: the way-up hint, not the plain one. */
@@ -83,6 +91,8 @@ export class Game {
   readonly player: Player;
   /** Growth timers for the plants (the plants themselves are blocks in the world). */
   readonly farm: Farm;
+  /** The water the springs make, worked out from the blocks (never saved). */
+  readonly streams: Streams;
   /** The 1.3 s munch clock (animation only; it is also the debounce). */
   readonly eating = new EatState();
   /** The friendly herd in the pasture (set by main). Animals are not blocks: no dig path reaches them. */
@@ -151,6 +161,8 @@ export class Game {
     this.openSky = opts.sky !== undefined && opts.sky !== null;
     this.deep = this.deepAt(this.player.feetCell(), false);
     this.farm = new Farm(this.world, this.inventory);
+    this.streams = new Streams(this.world);
+    this.farm.water = this.streams;
     this.occupiedFn = () => {
       const [x, y, z] = this.player.feetCell();
       return [[x, y, z], [x, y + 1, z]];
@@ -201,6 +213,14 @@ export class Game {
       case 'place':
         this.active();
         this.place(intent.cell);
+        return;
+      case 'fill':
+        this.active();
+        this.fill(intent.cell);
+        return;
+      case 'pour':
+        this.active();
+        this.pour(intent.cell);
         return;
       case 'open':
         this.openChestAt(intent.cell);
@@ -540,6 +560,21 @@ export class Game {
     this.emit({ type: 'placed', id });
   }
 
+  private fill(cell: Cell): void {
+    if (this.effectiveSelected() !== ItemId.Bucket) return;
+    const from = fillBucket(this.world, this.streams, this.inventory, this.player.feetCell(), cell);
+    if (!from) return;
+    this.selected = ItemId.FullBucket; // the same bucket stays in his hand
+    this.emit({ type: 'filled', from, cell });
+  }
+
+  private pour(cell: Cell): void {
+    if (this.effectiveSelected() !== ItemId.FullBucket) return;
+    if (!pourBucket(this.world, this.inventory, this.player.feetCell(), this.occupied(), cell)) return;
+    this.selected = ItemId.Bucket;
+    this.emit({ type: 'poured', cell });
+  }
+
   /** A quick tap with a seed or sapling selected, on soil in reach: uses one seed. */
   private plant(cell: Cell): void {
     const seed = this.effectiveSelected();
@@ -586,6 +621,16 @@ export class Game {
           const held = this.effectiveSelected();
           if (held !== 'hand' && isWeapon(held)) { this.fireNearest(); return; }
         }
+        // The bucket: empty, it fills from water in front of him (or at his feet); full, it pours where a block would go.
+        {
+          const held = this.effectiveSelected();
+          if (held === ItemId.Bucket) {
+            const water = [this.frontCell(0), this.frontCell(-1), this.frontCell(1), this.player.feetCell()].find(c => this.hasWater(c));
+            if (water) this.applyIntent({ kind: 'fill', cell: water });
+            return;
+          }
+          if (held === ItemId.FullBucket) { this.applyIntent({ kind: 'pour', cell: this.frontCell(0) }); return; }
+        }
         // With a food selected: an animal right in front is fed; otherwise an edible is eaten. Blocks place as before.
         const sel = this.effectiveSelected();
         if (sel !== 'hand' && isItemId(sel)) {
@@ -620,6 +665,11 @@ export class Game {
     }
   }
 
+  private hasWater(cell: Cell): boolean {
+    const id = this.world.get(...cell);
+    return id === BlockId.Spring || id === BlockId.Water || this.streams.at(...cell) !== undefined;
+  }
+
   selectNext(): void {
     const order: Array<StackId | 'hand'> = ['hand', ...this.inventory.slots()];
     const i = order.indexOf(this.selected);
@@ -647,6 +697,7 @@ export class Game {
   }
 
   update(dt: number): void {
+    this.streams.update(); // at most one spring's worth of work a frame
     if (!this.paused) {
       this.player.update(this.world, dt);
       this.eating.update(dt);

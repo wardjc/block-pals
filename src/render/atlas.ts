@@ -477,7 +477,8 @@ export function tileFor(id: BlockId, face: Face): TileName {
     case BlockId.Wood: return face === 'top' || face === 'bottom' ? 'woodTop' : 'woodSide';
     case BlockId.Leaves: return 'leaves';
     case BlockId.Sand: return 'sand';
-    case BlockId.Water: return 'water';
+    case BlockId.Water:
+    case BlockId.Spring: return 'water'; // the spring is never meshed with the blocks (see water.ts)
     case BlockId.Planks: return 'planks';
     case BlockId.Glass: return 'glass';
     case BlockId.Bricks: return 'bricks';
