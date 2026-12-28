@@ -419,6 +419,47 @@ test.describe('the wizard\'s tower', () => {
     expect(v3.wizard).toEqual(wizard);
   });
 
+  for (const [w, h] of [[390, 780], [360, 640], [320, 568]] as const) {
+    test(`on an upright ${w}×${h} phone nothing in Orlo's menu is off the side`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: w, height: h });
+      await ready(page);
+      const offSide = () => page.evaluate(() => {
+        const wide = innerWidth + 0.5;
+        const seen = [...document.querySelectorAll('.wizard-screen button, .wizard-screen .wiz-gems, .wiz-body > *')]
+          .map(e => ({ name: e.className, box: e.getBoundingClientRect() })).filter(({ box }) => box.width > 0);
+        const body = document.querySelector('.wiz-body')!;
+        return { count: seen.length, scrolls: body.scrollWidth - body.clientWidth,
+          off: seen.filter(({ box }) => box.left < -0.5 || box.right > wide).map(({ name, box }) => `${name} ${box.left}-${box.right}`) };
+      });
+      const fits = async (what: string) => {
+        const r = await offSide();
+        expect(r.count, what).toBeGreaterThan(2);
+        expect(r.off, what).toEqual([]);
+        expect(r.scrolls, what).toBeLessThanOrEqual(0);
+      };
+      await ev(page, d => { d.wizard().open(); d.wizard().tab('trade'); });
+      await expect(page.locator('.wiz-card')).not.toHaveCount(0);
+      await fits('trade');
+      await page.screenshot({ path: `test-results/wizard-trade-${w}.png` });
+      await ev(page, d => d.wizard().tab('puzzle'));
+      await fits('doors');
+      await everyday(page);
+      const kinds = new Set<string>();
+      for (let i = 0; i < 40; i++) {
+        await ev(page, d => { d.wizard().tab('trade'); d.wizard().tab('puzzle'); });
+        await everyday(page);
+        const kind = (await ev<any>(page, d => d.wizard().puzzle())).kind;
+        if (kinds.has(kind)) continue;
+        kinds.add(kind);
+        await fits(kind);
+      }
+      await ev(page, d => d.wizard().play({ kind: 'count', level: 9, wants: [{ thing: 'apple', n: 20 }], shelf: ['apple', 'egg', 'carrot'] }));
+      await fits('count');
+      await page.screenshot({ path: `test-results/wizard-count-${w}.png` });
+    });
+  }
+
   for (const [w, h] of [[800, 600], [667, 375]] as const) {
     test(`a 20-picture counting puzzle fits a ${w}×${h} screen: every control at least 88 px and reachable`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
