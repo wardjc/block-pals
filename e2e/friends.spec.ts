@@ -119,6 +119,19 @@ test('screenshots: Willow, her cat, and the card on a small screen', async ({ pa
   await lookAt(page, await positionOf(page, 'willow'), 0.35);
   await shot(page, 'hearts-willow-1200x750');
 
+  // A best friend has a heart by their door.
+  await page.evaluate(() => { (window.__debug as unknown as FriendDbg).friendship().state.hearts.fern = 5; });
+  const door = await page.evaluate(() => (window.__debug as unknown as FriendDbg).village().houses.find(h => h.id === 'farmhouse')!.doorFront);
+  const inside = await page.evaluate(() => (window.__debug as unknown as FriendDbg).village().houses.find(h => h.id === 'farmhouse')!.doorInside);
+  await page.evaluate(([f, i]) => {
+    const d = window.__debug as unknown as FriendDbg;
+    const dx = f[0] - i[0], dz = f[2] - i[2], n = Math.hypot(dx, dz);
+    d.teleport(f[0] + (dx / n) * 5 + 0.5, f[1], f[2] + (dz / n) * 5 + 0.5);
+    d.setCamera(Math.atan2(-dx, -dz), 0.15);
+  }, [door, inside] as const);
+  await frames(page, 40);
+  await shot(page, 'door-heart-1200x750');
+
   await page.evaluate(() => { const d = window.__debug as unknown as FriendDbg; d.giveItem(113, 3); d.friendship().open('bramble'); });
   await page.setViewportSize({ width: 320, height: 568 });
   await frames(page, 10);

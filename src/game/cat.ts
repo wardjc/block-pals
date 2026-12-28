@@ -15,14 +15,19 @@ export function catCanSit(world: World, [x, y, z]: Cell): boolean {
   return true;
 }
 
-const inTheOpen = (world: World, [x, y, z]: Cell): boolean =>
-  [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => Math.abs(world.topSolidY(x + dx, z + dz) + 1 - y) <= 1);
+/** Level ground all round (two blocks each way): never in a trench, a cave mouth or on a roof edge. */
+const inTheOpen = (world: World, [x, y, z]: Cell): boolean => {
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) if (Math.abs(world.topSolidY(x + dx, z + dz) + 1 - y) > 1) return false;
+  }
+  return true;
+};
 
 /**
  * A spot for the cat: outside every house, within CAT_RANGE of Willow's, on the surface and walkable
  * from her door. Null when he has built all the way round.
  */
-export function catSpot(world: World, house: Rect, door: Cell, others: readonly Rect[], rng: () => number, tries = 40): Cell | null {
+export function catSpot(world: World, house: Rect, door: Cell, others: readonly Rect[], rng: () => number, tries = 120): Cell | null {
   for (let i = 0; i < tries; i++) {
     const x = Math.floor(house.x0 - CAT_RANGE + rng() * (house.x1 - house.x0 + 2 * CAT_RANGE + 1));
     const z = Math.floor(house.z0 - CAT_RANGE + rng() * (house.z1 - house.z0 + 2 * CAT_RANGE + 1));
