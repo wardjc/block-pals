@@ -14,7 +14,7 @@ type GreetHouse = Pick<HouseInfo, 'id' | 'greetRect' | 'groundY'>;
 /**
  * Decides when a neighbour says hello. Pure: no audio, no DOM. The caller passes `busy` (a voice
  * line is playing, an overlay is open, he is holding or dragging) and speaks what it returns.
- * Neighbours are not solid and never move; this only reads where he stands.
+ * Neighbours are not solid; a hello goes by their house, wherever they have strolled to.
  */
 export class GreetTracker {
   private readonly lastGreeted = new Map<VillagerId, number>();
@@ -89,6 +89,11 @@ export class GreetTracker {
       const house = houses.find(h => h.id === v.house);
       if (house && GreetTracker.inZone(house, playerCell)) this.visited.add(v.id);
     }
+  }
+
+  /** Whether this one has said hello at all since the game opened (a held, skipped hello does not count). */
+  hasGreeted(id: VillagerId): boolean {
+    return this.lastGreeted.has(id);
   }
 
   /** True once after he walked away from a hello that was still being spoken. */

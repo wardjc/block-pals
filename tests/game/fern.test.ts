@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { Inventory } from '../../src/core/inventory';
 import { ItemId } from '../../src/core/items';
 import { FERN_LINES } from '../../src/content/villagers';
-import { fernGift } from '../../src/game/fern';
+import { fernGift, fernGiftDue } from '../../src/game/fern';
 
 describe('Fern', () => {
+  it('knows when a gift is waiting, without giving it', () => {
+    expect(fernGiftDue({}, { seeds: 3, growing: 1 })).toBe(true);
+    expect(fernGiftDue({ fernSeeds: true }, { seeds: 0, growing: 0 })).toBe(true);
+    expect(fernGiftDue({ fernSeeds: true }, { seeds: 1, growing: 0 })).toBe(false);
+    expect(fernGiftDue({ fernSeeds: true }, { seeds: 0, growing: 1 })).toBe(false);
+  });
   it('her first hello gives 5/5/5 seeds and 2 saplings, once, and sets the flag', () => {
     const inv = new Inventory();
     const flags: { fernSeeds?: boolean } = {};
