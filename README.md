@@ -209,8 +209,11 @@ sum (the sum screen closes itself after 20 seconds of nobody touching it; once y
 
 - Minutes played today, and a list of the last 7 days.
 - **Break reminder:** choose how often Pip suggests a break. He pops up with a
-  tick button (✔) that your child taps to dismiss. It is only a suggestion; the
-  game is never locked.
+  tick button (✔) that your child taps to dismiss. It is only a suggestion; it
+  never stops the game.
+- **Daily play time:** Off (the default), 30, 45, 60 or 90 minutes. Pip says when five minutes are left; then the game saves and
+  shows "See you tomorrow!" until the next day. It never cuts into a puzzle, a menu or a visit. To give more, hold "Grown-ups" on that
+  screen for 3 seconds and choose "10 more minutes today". It counts play on that device only.
 - **Music:** Off, Quiet (the default) or Normal. Gentle tunes made by the game itself (no files to download), with rests in between; they drop down while anyone is talking.
 - **Reset progress:** wipes the saved world (it asks you to confirm). It clears all three save entries: the current save, the old version 1 save and its backup.
 - **Saves and rolling back:** the bigger-world version saves under its own name (`blockpals.save.v2`). The earlier version's save (`blockpals.save.v1`) is left exactly as it was and a one-time backup copy is kept, so going back to an older build of the app never loses his world.

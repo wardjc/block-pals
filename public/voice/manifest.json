@@ -2094,6 +2094,11 @@
   "text": "Carrots grow under the ground.",
   "duration": 1.67
  },
+ "pip/0169e834965d": {
+  "file": "pip/0169e834965d.ogg",
+  "text": "Time to stop for today. I'll be here tomorrow!",
+  "duration": 3.43
+ },
  "pip/04bf07c47adf": {
   "file": "pip/04bf07c47adf.ogg",
   "text": "You've got a present.",
@@ -2529,6 +2534,11 @@
   "text": "Look, someone small and sulky has wobbled onto the farm.",
   "duration": 3.16
  },
+ "pip/3de2db7878f9": {
+  "file": "pip/3de2db7878f9.ogg",
+  "text": "Soon it will be time to stop. One more thing first!",
+  "duration": 3.53
+ },
  "pip/3f594576448c": {
   "file": "pip/3f594576448c.ogg",
   "text": "Lovely bread! Thank you for sharing.",
@@ -2698,6 +2708,11 @@
   "file": "pip/565de355df57.ogg",
   "text": "They loved that!",
   "duration": 1.07
+ },
+ "pip/568109aacc8b": {
+  "file": "pip/568109aacc8b.ogg",
+  "text": "It will soon be time to finish. What shall we do last?",
+  "duration": 3.79
  },
  "pip/56b4d9272931": {
   "file": "pip/56b4d9272931.ogg",
@@ -3114,6 +3129,11 @@
   "text": "Mossy bricks. Moss is a tiny soft plant. It likes to grow on old bricks in damp, shady places.",
   "duration": 7.06
  },
+ "pip/93222dfab77f": {
+  "file": "pip/93222dfab77f.ogg",
+  "text": "Your world is safe and sound. See you tomorrow!",
+  "duration": 3.39
+ },
  "pip/94fefa40b4cd": {
   "file": "pip/94fefa40b4cd.ogg",
   "text": "All the stars are shining! Let's go through the arch!",
@@ -3258,6 +3278,11 @@
   "file": "pip/a47505f6294e.ogg",
   "text": "Your little friend is helping the plants.",
   "duration": 2.23
+ },
+ "pip/a490543289f9": {
+  "file": "pip/a490543289f9.ogg",
+  "text": "We can play a little bit more, then it's time to stop.",
+  "duration": 2.84
  },
  "pip/a7182c15ff05": {
   "file": "pip/a7182c15ff05.ogg",
@@ -3404,6 +3429,11 @@
   "text": "Your very own water! It always runs downhill.",
   "duration": 3.37
  },
+ "pip/b8b8ab15dc08": {
+  "file": "pip/b8b8ab15dc08.ogg",
+  "text": "What a lovely day we had. See you tomorrow!",
+  "duration": 3.27
+ },
  "pip/b8d10e37bd13": {
   "file": "pip/b8d10e37bd13.ogg",
   "text": "Your bucket is empty. This water could fill it.",
@@ -3533,6 +3563,11 @@
   "file": "pip/ca9c7fe37988.ogg",
   "text": "Shall we go back up to the sunshine?",
   "duration": 2.07
+ },
+ "pip/cd02713e78a9": {
+  "file": "pip/cd02713e78a9.ogg",
+  "text": "That's all for today. See you tomorrow!",
+  "duration": 3.01
  },
  "pip/cd791cacf6bd": {
   "file": "pip/cd791cacf6bd.ogg",
@@ -3708,6 +3743,11 @@
   "file": "pip/e61a24bcbe1d.ogg",
   "text": "Magic mirror. Orlo's magic makes this. It is make-believe, and it shimmers like a puddle in the sun.",
   "duration": 6.86
+ },
+ "pip/e6acee431831": {
+  "file": "pip/e6acee431831.ogg",
+  "text": "Not long left today. Let's pick one last job.",
+  "duration": 3.67
  },
  "pip/e6addc2dc895": {
   "file": "pip/e6addc2dc895.ogg",

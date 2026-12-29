@@ -139,3 +139,23 @@ describe('the speed section', () => {
       .toEqual(['Play time', 'Sound and picture', 'Player and controller', 'His saved game', 'Updates', 'Start again']);
   });
 });
+
+describe('daily play time', () => {
+  test('starts off, shows what is left once chosen, and gives ten more minutes', () => {
+    const { root, gu } = make();
+    openGate(gu);
+    const [a, b] = root.querySelector('[data-testid="gate-sum"]')!.textContent!.match(/\d+/g)!.map(Number);
+    const keys = [...root.querySelectorAll<HTMLButtonElement>('.gu-key')];
+    for (const c of `${a! + b!}`) keys.find(k => k.textContent === c)!.click();
+    keys.find(k => k.textContent === 'OK')!.click();
+    const left = root.querySelector<HTMLElement>('.gu-left')!;
+    const more = root.querySelector<HTMLButtonElement>('.gu-more')!;
+    expect(root.querySelector('.gu-daily .on')!.textContent).toBe('Off');
+    expect([left.hidden, more.hidden]).toEqual([true, true]);
+    root.querySelector<HTMLButtonElement>('[data-daily="30"]')!.click();
+    expect(root.querySelector('.gu-daily .on')!.textContent).toBe('30 min');
+    expect(left.textContent).toBe('30 minutes left today.');
+    more.click();
+    expect(left.textContent).toBe('40 minutes left today.');
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { REMINDER_OPTIONS, USAGE_KEY, UsageTracker } from '../../src/core/usage';
+import { DAILY_OPTIONS, REMINDER_OPTIONS, USAGE_KEY, UsageTracker } from '../../src/core/usage';
 
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
@@ -212,5 +212,61 @@ describe('UsageTracker', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('daily play time', () => {
+  const MIN = 60_000;
+  const play = (tick: (ms: number, visible?: boolean) => unknown, minutes: number): void => {
+    for (let s = 0; s < minutes * 60; s += 5) tick(5000);
+  };
+
+  test('is off until a grown-up chooses one, and only offers its own choices', () => {
+    const { tracker } = setup();
+    expect(DAILY_OPTIONS).toEqual([0, 30, 45, 60, 90]);
+    expect(tracker.dailyMinutes).toBe(0);
+    expect(tracker.leftMs()).toBeNull();
+    tracker.addToday(10);
+    expect(tracker.leftMs()).toBeNull();
+    tracker.dailyMinutes = 7;
+    expect(tracker.dailyMinutes).toBe(0);
+  });
+
+  test('counts the whole day across closing and reopening, and starts afresh the next day', () => {
+    const storage = memoryStorage();
+    const first = setup(storage);
+    first.tracker.dailyMinutes = 30;
+    play(first.tick, 20);
+    first.tracker.flush();
+    const again = setup(storage, new Date(2026, 10, 5, 15));
+    expect(again.tracker.dailyMinutes).toBe(30);
+    expect(again.tracker.leftMs()).toBeCloseTo(10 * MIN, -1);
+    play(again.tick, 11);
+    expect(again.tracker.leftMs()).toBe(0);
+    again.setDate(new Date(2026, 10, 6, 7));
+    expect(again.tracker.leftMs()).toBe(30 * MIN);
+  });
+
+  test('10 more minutes means ten from now, even when he is far over, and for today only', () => {
+    const storage = memoryStorage();
+    const { tracker, tick, setDate } = setup(storage);
+    play(tick, 50);
+    tracker.dailyMinutes = 30;
+    expect(tracker.leftMs()).toBe(0);
+    tracker.addToday(10);
+    expect(tracker.leftMs()).toBeCloseTo(10 * MIN, -1);
+    tracker.addToday(10);
+    expect(tracker.leftMs()).toBeCloseTo(20 * MIN, -1);
+    tracker.flush();
+    expect(setup(storage, new Date(2026, 10, 5, 18)).tracker.leftMs()).toBeCloseTo(20 * MIN, -1);
+    setDate(new Date(2026, 10, 6, 9));
+    expect(tracker.leftMs()).toBe(30 * MIN);
+  });
+
+  test.each([{ dailyMinutes: 'x', extra: 3 }, { dailyMinutes: 30, extra: { date: '2026-11-05', ms: -4 } }, { dailyMinutes: 30, extra: null }])('a spoilt entry is ignored: %j', bad => {
+    const storage = memoryStorage();
+    storage.setItem(USAGE_KEY, JSON.stringify(bad));
+    const { tracker } = setup(storage);
+    expect(tracker.leftMs()).toBe(bad.dailyMinutes === 30 ? 30 * MIN : null);
   });
 });
