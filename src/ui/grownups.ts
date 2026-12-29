@@ -2,7 +2,7 @@ import type { UpdateState } from '../pwa';
 import { checkSum, HoldGate, makeSum } from '../core/gate';
 import { ALL_SAVE_KEYS } from '../core/save';
 import { transferResetKeys } from '../core/saveTransfer';
-import { REMINDER_OPTIONS, type UsageTracker } from '../core/usage';
+import { DAILY_OPTIONS, REMINDER_OPTIONS, type UsageTracker } from '../core/usage';
 import { saveMapping, type ButtonMapping } from '../input/mapping';
 import { createTransferSection } from './transferSection';
 import { VIEW_SETTINGS, type ViewSetting } from '../render/viewDistance';
@@ -243,6 +243,36 @@ export class GrownUps {
     return row;
   }
 
+  /** The daily play time, what is left of it, and a way to give more. */
+  private dailySection(time: HTMLElement, usage: UsageTracker): void {
+    const options = el('div', 'gu-options gu-daily');
+    const left = el('p', 'gu-note gu-left');
+    left.setAttribute('role', 'status');
+    const more = el('button', 'gu-action gu-more', '10 more minutes today');
+    const refresh = (): void => {
+      options.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.daily) === usage.dailyMinutes));
+      const ms = usage.leftMs();
+      const n = Math.ceil((ms ?? 0) / 60_000);
+      left.hidden = more.hidden = ms === null;
+      left.textContent = n === 0
+        ? 'Today’s time is used up. The game will finish when you close this menu.'
+        : `${n} minute${n === 1 ? '' : 's'} left today.`;
+    };
+    for (const m of DAILY_OPTIONS) {
+      const b = el('button', 'gu-opt', m === 0 ? 'Off' : `${m} min`);
+      b.dataset.daily = String(m);
+      b.addEventListener('click', () => { usage.dailyMinutes = m; usage.flush(); refresh(); });
+      options.append(b);
+    }
+    more.addEventListener('click', () => { usage.addToday(10); usage.flush(); refresh(); });
+    time.append(
+      el('h4', 'gu-sub', 'Daily play time'),
+      el('p', 'gu-note', 'Pip says when five minutes are left. Then the game saves and stops until tomorrow. It waits for a puzzle to be finished. Counts play on this device only.'),
+      options, left, more,
+    );
+    refresh();
+  }
+
   /** How smoothly the game has been running, to read out or photograph. */
   private speedSection(speed: NonNullable<GrownUpsDeps['speed']>): HTMLElement {
     // Folded away: it is only wanted when the game feels slow.
@@ -297,7 +327,8 @@ export class GrownUps {
     }
     time.appendChild(bars);
 
-    time.append(el('h4', 'gu-sub', 'Break reminder'), el('p', 'gu-note', 'A gentle suggestion only. The game is never locked.'));
+    this.dailySection(time, usage);
+    time.append(el('h4', 'gu-sub', 'Break reminder'), el('p', 'gu-note', 'A gentle suggestion only. It never stops the game.'));
     const sel = el('div', 'gu-options');
     const mark = (): void => {
       sel.querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.minutes) === usage.reminderMinutes));

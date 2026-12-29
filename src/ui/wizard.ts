@@ -178,6 +178,10 @@ export class WizardScreen {
   /** The puzzle being played (debug and tests), or null. */
   get session(): PuzzleSession | null { return this.sessionNow; }
   get element(): HTMLElement { return this.root; }
+  /** At the puzzles with none on the go: the doors, or the last one solved and its prize seen. */
+  get betweenPuzzles(): boolean {
+    return this.open_ && this.tab_ === 'puzzle' && (!this.sessionNow || (this.sessionNow.solved && this.nextIn < 0.7));
+  }
 
   private now(): number { return this.deps.now ? this.deps.now() : performance.now(); }
   private gemCount(): number { return this.deps.inventory.count(this.stock.gem); }

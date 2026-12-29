@@ -9,6 +9,7 @@ export const HELD_KEYS: ReadonlySet<LineKey> = new Set<LineKey>([
   'grumpArrives', 'plantsWaiting', 'craftWeapon', 'pickWeapon', 'friendMade',
   'cheerHalf', 'cheeredUp', 'grumpGift', 'friendHelps',
   'openBackpack', 'openWorkbench', 'christmasTree',
+  'nearlyDone', 'dayDone',
   'archUnlit', 'archReady', 'skyHello', 'dinoHello', 'townHello',
 ]);
 

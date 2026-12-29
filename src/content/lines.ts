@@ -12,6 +12,9 @@ export type LineKey =
   | 'openWorkbench'
   | 'craftNeedMore'
   | 'breakTime'
+  // The daily play time: nearly over, and over.
+  | 'nearlyDone'
+  | 'dayDone'
   | 'welcomeBack'
   | 'upYouCome'
   | 'letsMeetNeighbours'
@@ -181,6 +184,18 @@ export const LINES: Record<LineKey, string[]> = {
     'Time for a wiggle! Jump up and down!',
     'Time for a little rest! Wiggle your toes!',
     "Let's stretch up high! Reach for the sky!",
+  ],
+  nearlyDone: [
+    'It will soon be time to finish. What shall we do last?',
+    "We can play a little bit more, then it's time to stop.",
+    "Not long left today. Let's pick one last job.",
+    'Soon it will be time to stop. One more thing first!',
+  ],
+  dayDone: [
+    "That's all for today. See you tomorrow!",
+    'What a lovely day we had. See you tomorrow!',
+    'Your world is safe and sound. See you tomorrow!',
+    "Time to stop for today. I'll be here tomorrow!",
   ],
   welcomeBack: [
     "You're back! I missed you!",
@@ -529,6 +544,8 @@ export const LINE_ICONS: Record<LineKey, string> = {
   openWorkbench: '🔨',
   craftNeedMore: '➕',
   breakTime: '🤸',
+  nearlyDone: '⏳',
+  dayDone: '👋',
   welcomeBack: '🥰',
   upYouCome: '⬆️',
   letsMeetNeighbours: '🏘️',

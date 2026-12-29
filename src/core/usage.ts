@@ -1,5 +1,7 @@
 export const USAGE_KEY = 'blockpals.usage.v1';
 export const REMINDER_OPTIONS = [0, 10, 15, 20, 30, 45, 60] as const;
+/** The daily play time a grown-up can choose, in minutes; 0 is off, and is what everyone starts with. */
+export const DAILY_OPTIONS = [0, 30, 45, 60, 90] as const;
 
 const MINUTE_MS = 60_000;
 
@@ -22,10 +24,17 @@ function reminderOption(value: unknown): number {
   return REMINDER_OPTIONS.some(option => option === value) ? value as number : 20;
 }
 
+function dailyOption(value: unknown): number {
+  return DAILY_OPTIONS.some(option => option === value) ? value as number : 0;
+}
+
 export class UsageTracker {
   // Persisted days contain milliseconds; only the public reporting API uses minutes.
   private days: Record<string, number> = {};
   private intervalMinutes = 20;
+  private dailyLimit = 0;
+  /** Time a grown-up has added on one day; it means nothing on any other. */
+  private extra = { date: '', ms: 0 };
   private sessionMs = 0;
   private reminded = false;
 
@@ -35,6 +44,11 @@ export class UsageTracker {
       const saved: unknown = raw ? JSON.parse(raw) : null;
       if (isRecord(saved)) {
         this.intervalMinutes = reminderOption(saved.reminderMinutes);
+        this.dailyLimit = dailyOption(saved.dailyMinutes);
+        if (isRecord(saved.extra) && typeof saved.extra.date === 'string'
+          && typeof saved.extra.ms === 'number' && Number.isFinite(saved.extra.ms) && saved.extra.ms >= 0) {
+          this.extra = { date: saved.extra.date, ms: saved.extra.ms };
+        }
         if (isRecord(saved.days)) {
           for (const [key, ms] of Object.entries(saved.days)) {
             if (/^\d{4}-\d{2}-\d{2}$/.test(key)
@@ -57,6 +71,33 @@ export class UsageTracker {
 
   set reminderMinutes(value: number) {
     this.intervalMinutes = reminderOption(value);
+  }
+
+  get dailyMinutes(): number {
+    return this.dailyLimit;
+  }
+
+  set dailyMinutes(value: number) {
+    this.dailyLimit = dailyOption(value);
+  }
+
+  /** Play time left today in ms (0 when it is used up), or null when there is no daily play time. */
+  leftMs(): number | null {
+    if (this.dailyLimit === 0) return null;
+    const today = dateKey(this.now());
+    return Math.max(0, this.dailyLimit * MINUTE_MS + this.extraOn(today) - (this.days[today] ?? 0));
+  }
+
+  /** Adds this much to what is left today, even when he is already over. */
+  addToday(minutes: number): void {
+    if (this.dailyLimit === 0 || !(minutes > 0)) return;
+    const today = dateKey(this.now());
+    const over = Math.max(0, (this.days[today] ?? 0) - this.dailyLimit * MINUTE_MS - this.extraOn(today));
+    this.extra = { date: today, ms: this.extraOn(today) + over + minutes * MINUTE_MS };
+  }
+
+  private extraOn(day: string): number {
+    return this.extra.date === day ? this.extra.ms : 0;
   }
 
   tick(deltaMs: number, visible: boolean): { remind: boolean } {
@@ -110,6 +151,8 @@ export class UsageTracker {
       this.storage?.setItem(USAGE_KEY, JSON.stringify({
         days: this.days,
         reminderMinutes: this.intervalMinutes,
+        dailyMinutes: this.dailyLimit,
+        extra: this.extra,
       }));
     } catch {
       // Keep the in-memory history so a later flush can retry.

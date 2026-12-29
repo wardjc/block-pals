@@ -77,6 +77,8 @@ import { isStandable, settleCell } from './core/pathfind';
 import { UsageTracker } from './core/usage';
 import { HeroPicker } from './ui/heroPicker';
 import { GrownUps } from './ui/grownups';
+import { DayEndScreen } from './ui/dayEnd';
+import { DayLimit } from './game/dayLimit';
 import { SpeedLog } from './game/speedLog';
 import { createAutosaveControl } from './game/autosaveControl';
 import type { Puzzle } from './core/puzzles';
@@ -126,7 +128,7 @@ const visitBusy = (): boolean => openingVisit || (playTogether?.busy ?? false);
 
 let updateUiReady = false;
 const pwaUpdates = startPwaUpdates(interacted => updateUiReady && (
-  playOverlayOpen() || hud.breakOpen || homeFade.running || (pickerOpen() && interacted)
+  menuOpen() || hud.breakOpen || homeFade.running || (pickerOpen() && interacted)
 ), visitBusy);
 
 let storage: Storage | null = null;
@@ -386,7 +388,7 @@ game.on(e => pal.handle(e));
 // The welcome is marked delivered only when it is admitted; an open break bubble holds it until it closes.
 const welcome = new DeferredOnce();
 const tryWelcome = (): void => {
-  if (welcome.take(hud.breakOpen || pickerOpen())) pal.greet(hadSave, arrived && !atHome ? 'skyHello' : undefined);
+  if (welcome.take(hud.breakOpen || pickerOpen() || dayEnd.open)) pal.greet(hadSave, arrived && !atHome ? 'skyHello' : undefined);
 };
 const greetOnce = (): void => {
   welcome.want();
@@ -591,6 +593,9 @@ game.onHomeRequest = startHomeLift;
 hud.onMunch(() => game.applyIntent({ kind: 'eat' }));
 
 function playOverlayOpen(): boolean {
+  return menuOpen() || dayEnd.open;
+}
+function menuOpen(): boolean {
   return craftScreen.isOpen || villagerCard.isOpen || grownUps.isOpen || bagTray.isOpen || wizardScreen.isOpen || shopScreen.isOpen || chestReveal.open || newsCard.open;
 }
 
@@ -647,6 +652,35 @@ newsCard.offer(pendingNews(storage, hadSave, NEWS));
 const newsMayShow = (): boolean => loadingHidden && !isAudioLocked() && !voice.speaking() && pendingPip === null
   && !hud.blockingOverlayOpen && !hud.breakOpen && !pickerOpen() && !homeFade.running && !gesture.busy
   && !visitBusy() && !playTogether?.open && document.visibilityState === 'visible';
+
+// The daily play time (off unless a grown-up chose one): Pip's warning, then "See you tomorrow!".
+const dayLimit = new DayLimit();
+const dayEnd = new DayEndScreen(document.getElementById('ui')!, {
+  portrait: () => companionPortrait(companion),
+  onOpenChange: syncOverlays,
+  say: tappedPip => { if (tappedPip) unlockMenuAudio(); speakVariant('dayDone'); },
+  hold: id => grownUps.holdStart(id),
+});
+function updateDayLimit(): void {
+  const free = loadingHidden && !visitBusy() && !playTogether?.open && !pickerOpen() && !homeFade.running;
+  const step = dayLimit.next({
+    left: usage.leftMs(), ended: dayEnd.open,
+    mayWarn: free && !menuOpen() && !hud.breakOpen && !voice.speaking(),
+    mayEnd: free && !gesture.busy && (!menuOpen() || wizardScreen.betweenPuzzles),
+  });
+  if (step === 'warn') {
+    sayLine('nearlyDone');
+    if (lineSpoken) dayLimit.told();
+  } else if (step === 'end') {
+    wizardScreen.close();
+    if (hud.breakOpen) { hud.hideBreak(); usage.resetSessionTimer(); }
+    clearTimeout(bubbleTimer);
+    hud.hideBubble();
+    saveNow();
+    usage.flush();
+    dayEnd.show();
+  } else if (step === 'resume') dayEnd.close();
+}
 
 const bagTray = new BagTray(document.getElementById('ui')!, {
   hero: { portrait: () => heroPortrait(hero), change: () => heroPicker.open(hero) },
@@ -2329,9 +2363,11 @@ function frame(now: number): void {
   // Usage is counted once a second, not every frame (it caps each tick at 5 s anyway).
   usageMs += rawMs;
   if (usageMs >= 1000) {
-    if (usage.tick(usageMs, document.visibilityState === 'visible').remind) pal.remindBreak();
+    // The "See you tomorrow!" screen is not play.
+    if (usage.tick(usageMs, document.visibilityState === 'visible' && !dayEnd.open).remind) pal.remindBreak();
     usageMs = 0;
   }
+  updateDayLimit();
   const p = game.player.pos;
   playerModel.position.set(p.x, game.player.visualY, p.z); // a gentle drop is a glide
   playerModel.rotation.y = game.player.heading;
