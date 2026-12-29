@@ -51,7 +51,14 @@ test('a puzzle on the go is never cut off', async ({ page }) => {
     const d = (window as any).__debug;
     d.wizard().open();
     d.wizard().tab('puzzle');
-    document.querySelector<HTMLElement>('.wiz-door[data-track="everyday"]')!.click();
+  });
+  // His screen ignores taps for a moment after it opens, so tap until the puzzle is really there.
+  await expect.poll(() => page.evaluate(() => {
+    document.querySelector<HTMLElement>('.wiz-door[data-track="everyday"]')?.click();
+    return (window as any).__debug.wizard().puzzle()?.solved;
+  }), { timeout: 15_000 }).toBe(false);
+  await page.evaluate(() => {
+    const d = (window as any).__debug;
     for (let i = 0; i < 130; i++) d.usage.tick(5000, true);
   });
   const now = () => page.evaluate(() => {
