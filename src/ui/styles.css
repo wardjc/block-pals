@@ -598,6 +598,7 @@ html, body {
 .day-end p { margin: 0; font: 700 min(28px, 6vh)/1.3 system-ui, sans-serif; }
 .day-end-adults { flex: none; min-height: 56px; padding: 8px 20px; border: 2px solid #b98a5c; border-radius: 16px; background: transparent; color: #6d4527; font: 700 17px system-ui, sans-serif; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .gu-ring { z-index: 57; }
+.gu-note.gu-left { margin: 14px 0 10px; font-weight: 700; color: #223; }
 
 /* Break reminder */
 .break-bubble {
