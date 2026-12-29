@@ -7,6 +7,12 @@ async function open(page: Page, playedMinutes: number): Promise<void> {
   const d = new Date();
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   await gotoGame(page, URL, { [USAGE_KEY]: JSON.stringify({ days: { [day]: playedMinutes * 60_000 }, reminderMinutes: 0, dailyMinutes: 30 }) });
+  await started(page);
+}
+
+/** The world is made behind the loading picture first. */
+async function started(page: Page): Promise<void> {
+  await page.waitForFunction(() => !!(window as any).__debug, undefined, { timeout: 90_000 });
 }
 
 test('used up: "See you tomorrow!" stays through a reload, and a grown-up can give ten more minutes', async ({ page }) => {
@@ -17,6 +23,7 @@ test('used up: "See you tomorrow!" stays through a reload, and a grown-up can gi
   await expect(end).toContainText('See you tomorrow!');
   await page.screenshot({ path: 'test-results/day-end.png' });
   await page.reload();
+  await started(page);
   await expect(end).toBeVisible({ timeout: 60_000 });
 
   const hold = await page.locator('.day-end-adults').boundingBox();
